@@ -65,9 +65,16 @@
     {
       "id": "group-note-draft-lifecycle",
       "priority": 2,
-      "status": "finding_to_review",
-      "finding": "노트 입력은 컴포넌트 상태라 탭 변경·상위 조회 실패 후 유실 가능. 그룹 영구 캐시 제외 정책을 유지하면서 권한 회수와 초안 보존 경계를 설계해야 한다.",
-      "acceptance": "계정·권한 경계를 지키면서 우발적인 이동이나 일시 오류로 작성 중 입력이 사라지지 않는다."
+      "status": "released_virtual_and_web_verified",
+      "finding": "그룹 내부 메뉴·일시 오류 동안 초안을 메모리에 유지하고, 권한 거절·사용자 변경 시 폐기한다. 저장 중 추가 입력을 잘못 승인하지 않는다. 실제 컴포넌트 가상 검사 3개와 배포 웹 메뉴 전환·권한 회수·저장 상태 검증 완료. 화면/앱 종료 이후 영구 초안 보존은 지원하지 않으며 화면에 명시한다.",
+      "acceptance": "계정·권한 경계를 지키면서 그룹 내부 메뉴 전환이나 일시 오류로 작성 중 입력이 사라지지 않는다."
+    },
+    {
+      "id": "short-label-translation",
+      "priority": 1,
+      "status": "released_live_verified",
+      "finding": "Section 4 같은 짧은 표제가 길이 검사에서 빠지는 문제를 버전 5에서 보완했다. 번역 21개·작업 서버 10개 검사, 실제 모델 13개 표제와 실제 HTTPS 저장 파이프라인을 확인했다. 제한된 일반 표제 목록에 적용하며 기존 글은 일괄 재번역하지 않았다.",
+      "acceptance": "일반 표제의 미번역은 제한 횟수로 재시도하고 제품명·API 식별자·코드는 보존한다."
     },
     {
       "id": "native-runtime",
@@ -78,16 +85,20 @@
     }
   ],
   "latestCheckpoint": {
-    "at": "2026-10-23T13:26:00Z",
-    "android": "0.4.3 (8)",
-    "apkSha256": "7b9d9b6b71ac7d7c9591a7a56743c91614a5d35d80ccb7416eabe48c3e52ffc7",
-    "mobileTests": 102,
+    "at": "2026-10-23T13:55:41Z",
+    "android": "0.4.4 (9)",
+    "apkSha256": "412c90ee5851d2afc71fe01f23db69110bd08fe49bf258f92f25422bb68ea272",
+    "mobileTests": 105,
     "httpsAppChecks": 14,
     "httpsGroupChecks": 13,
     "sharedTransportTests": 22,
     "httpsReadingChecks": 7,
-    "backup": ".local/backups/full/snapshot-2026-10-23T13-05-42-779Z",
-    "restoredTo": ".local/restored-042-20261023",
+    "translationVersion": 5,
+    "translationTests": 21,
+    "workerTranslationTests": 10,
+    "translationLivePipelineVerified": true,
+    "backup": ".local/backups/full/snapshot-2026-10-23T13-46-57-521Z",
+    "restoredTo": ".local/restored-044-20261023",
     "nativeRuntimeVerified": false,
     "sessionComplete": false
   }

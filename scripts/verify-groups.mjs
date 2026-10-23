@@ -45,13 +45,9 @@ if (process.argv.includes("--cleanup")) {
   unlinkSync(statePath);
   const report = JSON.parse(readFileSync(reportPath, "utf8"));
   report.cleaned = true;
-  report.uiChecks = [
-    "390x844 group library",
-    "explicit share preview excludes personal note",
-    "joint note save",
-    "member role controls",
-    "article reader and comment save",
-  ];
+  // Cleanup does not prove that any browser interaction was performed.
+  // Record visual checks separately, with the actual observed evidence.
+  report.cleanedAt = new Date().toISOString();
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
   console.log("Disposable group UI accounts and groups removed.");
 } else {

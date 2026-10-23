@@ -16,6 +16,49 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("repairs short document labels without translating product names or API identifiers", async () => {
+    const replacements: Record<string, string> = {
+      "Section 4": "4절",
+      Overview: "개요",
+      "Table 2": "표 2",
+    };
+    const provider = vi.fn<TranslationProvider>(
+      async (segments, _signal, request) => ({
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: request?.repair ? (replacements[s.text] ?? s.text) : s.text,
+        })),
+      }),
+    );
+    const result = await translateDocument(
+      {
+        url,
+        html: "<h2>Section 4</h2><h3>Overview</h3><p>Table 2</p><p>OpenAI</p><p>API</p><code>const version = 4;</code>",
+      },
+      provider,
+    );
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider.mock.calls[1][0].map((s) => s.text)).toEqual([
+      "Section 4",
+      "Overview",
+      "Table 2",
+    ]);
+    expect(result.html).toContain("4절");
+    expect(result.html).toContain("개요");
+    expect(result.html).toContain("표 2");
+    expect(result.html).toContain("OpenAI");
+    expect(result.html).toContain("API");
+    expect(result.html).toContain("const version = 4;");
+  });
+  it("rejects unrepaired short labels after the bounded retry budget", async () => {
+    const provider = vi.fn<TranslationProvider>(async (segments) => ({
+      segments,
+    }));
+    await expect(
+      translateDocument({ url, html: "<h2>Section 4</h2>" }, provider),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    expect(provider).toHaveBeenCalledTimes(3);
+  });
   it("bounds corrective attempts and counts them against the total model request budget", async () => {
     let repairs = 0;
     const provider: TranslationProvider = async (
@@ -299,7 +342,7 @@ describe("Korean-only document translation", () => {
     );
     const result = await translateDocument(input, provider);
     expect(result.html).toContain(output);
-    expect(result.version).toBe(4);
+    expect(result.version).toBe(5);
     expect(provider).toHaveBeenCalledTimes(2);
   });
 

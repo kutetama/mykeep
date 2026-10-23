@@ -60,7 +60,7 @@ function fixture() {
       },
     ],
   };
-  const files = [
+  const files: Awaited<ReturnType<GoogleDriveClient["listFiles"]>> = [
     {
       id: "manifest-file",
       appProperties: { mykeepLibrary: libraryId, kind: "manifest" },
