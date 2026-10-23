@@ -15,6 +15,16 @@
 
 모바일 TypeScript 검사와 Vitest 70개 테스트 통과. 새 검사는 서버 응답과 번역 완료 구분, 번역 실패 안내, 45초 응답 누락·재시도, JavaScript 모듈 재시작 후 저장 복구, 수정 응답 도중 연결 변경, 최근 읽기 계정 격리·삭제·보관 한도 및 로그아웃 뒤 늦은 읽기 기록 차단을 다룬다. MMKV와 네트워크는 가상 환경에서 대체한다.
 
-검증 파일: `.local/mobile-041-typecheck.log`, `.local/mobile-041-tests.log`. APK 빌드·인증 다운로드 검증은 배포 후 기록한다.
+검증 파일: `.local/mobile-041-typecheck.log`, `.local/mobile-041-tests.log`, `.local/mobile-041-lint.log`.
+
+## 배포 결과 · 2026-10-23
+
+- Android `0.4.1`, versionCode `6`, `arm64-v8a`, 62,481,803바이트.
+- APK 소스 커밋: `c3d88456f4e0bdbf8c4bae74ed3d9510e2aabec2`.
+- SHA-256: `7f9c0b5d0a3eb68c0b4a59c3415734fc697e70b4f3e137ace8b99af766b24610`.
+- 0.4.0과 동일한 서명 인증서, v2/v3 서명, release 패키지/버전, 새 모바일 로직을 포함한 Hermes 번들을 확인했다.
+- 실제 HTTPS 검사 14개 통과: 로그인·권한·모바일 API 접근, 중복 전송, 인증된 APK 다운로드의 바이트/해시 일치. 일회용 검사 계정은 삭제했다.
+- 배포 파일은 기존 서비스 `/settings/mobile`에서 웹 로그인 후 내려받는다. 검증 결과는 `.local/mobile-041-apk-verification.json`, `.local/mobile-041-https.log`, `.local/mykeep-app-verification.json`에 기록했다.
+- 비공개 GitHub `kutetama/mykeep`에 모바일 소스와 같은 파일 트리를 반영했다. 노트북 데이터 백업은 `.local/backups/full/snapshot-2026-10-23T11-58-17-118Z`이며 글 7개·지식 노트 0개·자산 1개, 15파일을 보존했다. 이번 버전은 DB 구조를 변경하지 않는다.
 
 현재 Android SDK에 emulator/system-images/AVD가 없어 Android OS 안에서 공유 메뉴·화면 이동·강제 종료를 실행한 검증은 미완료다. 실제 휴대폰과 사용자의 원격 연결·OS 설정은 변경하지 않는다. 이는 로직 시뮬레이션·컴파일·APK 빌드 검증과 구분한다.
