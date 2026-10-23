@@ -16,6 +16,34 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("repairs an empty translation without publishing a missing segment", async () => {
+    const provider = vi.fn<TranslationProvider>(
+      async (segments, _signal, request) => ({
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: request?.repair ? "주간 및 월간 요약을 보관합니다." : "",
+        })),
+      }),
+    );
+    const result = await translateDocument(
+      { url, html: "<p>Stores weekly and monthly summaries.</p>" },
+      provider,
+    );
+    expect(result.html).toContain("주간 및 월간 요약을 보관합니다.");
+    expect(result.metrics).toMatchObject({
+      segments: 1,
+      validated: 1,
+      failed: 0,
+      repairRequests: 1,
+    });
+    const empty = vi.fn<TranslationProvider>(async (segments) => ({
+      segments: segments.map((s) => ({ id: s.id, text: " " })),
+    }));
+    await expect(
+      translateDocument({ url, html: "<p>API</p>" }, empty),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+    expect(empty).toHaveBeenCalledTimes(3);
+  });
   it("reports all long-document segments including the last paragraph without retaining source text in metrics", async () => {
     const html = Array.from(
       { length: 80 },
