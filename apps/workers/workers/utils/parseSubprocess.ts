@@ -44,10 +44,16 @@ function getSubprocessCommand(): { cmd: string; args: string[] } {
   const maxOldSpaceSize = serverConfig.crawler.parserMemLimitMb;
 
   if (scriptPath.endsWith(".ts")) {
-    // Dev mode: use tsx to run TypeScript directly
+    // Use this runtime directly: a scheduled Windows task may not have the
+    // workspace's tsx command shim on PATH (or may resolve another node).
     return {
-      cmd: "tsx",
-      args: [`--max-old-space-size=${maxOldSpaceSize}`, scriptPath],
+      cmd: process.execPath,
+      args: [
+        `--max-old-space-size=${maxOldSpaceSize}`,
+        "--import",
+        "tsx",
+        scriptPath,
+      ],
     };
   }
 
