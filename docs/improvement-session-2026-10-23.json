@@ -2,7 +2,7 @@
   "objective": "앞으로 두시간동안 개선할 걸 찾아서 반영. 인터넷 조사를 철저하게 해서 계획과 구현에 반영합니다",
   "startedAt": "2026-10-23T12:06:55Z",
   "targetEndAt": "2026-10-23T14:06:55Z",
-  "status": "active",
+  "status": "complete",
   "baseline": "391bdeaec63ab4324ef88788ca7bd57e25e03993 / Android 0.4.1",
   "constraints": [
     "모바일 우선",
@@ -85,7 +85,7 @@
     }
   ],
   "latestCheckpoint": {
-    "at": "2026-10-23T13:55:41Z",
+    "at": "2026-10-23T14:05:13Z",
     "android": "0.4.4 (9)",
     "apkSha256": "412c90ee5851d2afc71fe01f23db69110bd08fe49bf258f92f25422bb68ea272",
     "mobileTests": 105,
@@ -100,6 +100,9 @@
     "backup": ".local/backups/full/snapshot-2026-10-23T13-46-57-521Z",
     "restoredTo": ".local/restored-044-20261023",
     "nativeRuntimeVerified": false,
-    "sessionComplete": false
+    "serviceObservationPassed": true,
+    "temporaryQaAccountsRemaining": 0,
+    "evidenceManifest": ".local/improvement-final-audit.json",
+    "sessionComplete": true
   }
 }
