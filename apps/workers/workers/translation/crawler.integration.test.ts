@@ -111,6 +111,36 @@ beforeEach(async () => {
 });
 
 describe("crawler persistence boundary", () => {
+  it("does not translate or overwrite a saved body when only an incomplete X preview is available", async () => {
+    const { parsePublicPost } = await import("../utils/publicSources");
+    const url = "https://x.com/person/status/1234";
+    await db
+      .update(bookmarkLinks)
+      .set({ htmlContent: "<p>이전에 저장한 번역</p>", title: "기존 제목" })
+      .where(eq(bookmarkLinks.id, ctx.bookmarkId));
+    vi.mocked(fetchPublicPost).mockResolvedValueOnce(
+      parsePublicPost(
+        {
+          url,
+          html: '<blockquote class="twitter-tweet"><p>A long post starts here… <a href="https://t.co/image">pic.twitter.com/image</a></p></blockquote>',
+        },
+        url,
+      ),
+    );
+    await expect(crawlAndParseUrl({ ...ctx, url }, args)).rejects.toMatchObject(
+      { code: "source_incomplete" },
+    );
+    expect(createTranslationProvider).not.toHaveBeenCalled();
+    expect(await db.query.bookmarkLinks.findFirst()).toMatchObject({
+      htmlContent: "<p>이전에 저장한 번역</p>",
+      title: "기존 제목",
+      translationStatus: "failed",
+      translationError: "source_incomplete",
+    });
+    expect((await db.query.bookmarks.findFirst())?.note).toBe(
+      "내가 직접 남긴 생각",
+    );
+  });
   it("does not mix a generic platform description into an exact public post", async () => {
     const { parsePublicPost } = await import("../utils/publicSources");
     const postUrl = "https://x.com/person/status/1234";

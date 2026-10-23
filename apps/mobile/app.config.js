@@ -12,7 +12,7 @@ export default {
           scheme: "mykeep",
         }),
     slug: "mykeep",
-    version: "0.1.0",
+    version: "0.1.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
@@ -67,7 +67,7 @@ export default {
         },
       },
       package: IS_DEV ? "app.kutetama.mykeep.dev" : "app.kutetama.mykeep",
-      versionCode: 1,
+      versionCode: 2,
     },
     plugins: [
       "./plugins/short-native-paths.js",

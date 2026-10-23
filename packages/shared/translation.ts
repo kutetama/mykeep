@@ -12,6 +12,7 @@ export type TranslationErrorCode =
   | "no_content"
   | "unsupported_content"
   | "source_blocked"
+  | "source_incomplete"
   | "storage_failed";
 
 // Never attach a provider error/cause: queues and telemetry persist Error objects.

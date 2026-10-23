@@ -106,7 +106,10 @@ export default function LinkCard({
         <div className="min-w-0 space-y-1">
           {bookmarkLink.content.translationStatus && (
             <p className="text-xs text-muted-foreground">
-              {getTranslationLabel(bookmarkLink.content.translationStatus)}
+              {getTranslationLabel(
+                bookmarkLink.content.translationStatus,
+                bookmarkLink.content.translationError,
+              )}
             </p>
           )}
           <FooterLinkURL url={getSourceUrl(bookmarkLink)} />

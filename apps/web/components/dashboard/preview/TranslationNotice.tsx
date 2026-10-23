@@ -39,7 +39,9 @@ export default function TranslationNotice({
         <Languages className="mt-0.5 size-4 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{getTranslationLabel(status)}</p>
+        <p className="font-medium">
+          {getTranslationLabel(status, link.translationError)}
+        </p>
         {unsuccessful && (
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {getTranslationDescription(link.translationError)}

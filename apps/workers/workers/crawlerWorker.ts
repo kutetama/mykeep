@@ -1136,6 +1136,8 @@ export const crawlAndParseUrl = traced(
         .set({ translationStatus: "translating" })
         .where(eq(bookmarkLinks.id, bookmarkId));
       try {
+        if (publishedSource?.contentCompleteness === "incomplete")
+          throw new TranslationError("source_incomplete");
         // Error/challenge screens are never article content, even on the last
         // retry or when a site returns its login/error shell with HTTP 200.
         if (

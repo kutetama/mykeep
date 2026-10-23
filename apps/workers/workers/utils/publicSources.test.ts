@@ -4,12 +4,28 @@ import {
   fetchPublicPost,
   fetchPublishedFeed,
   parsePublicPost,
+  parseExpandedPublicPost,
   parsePublishedFeed,
 } from "./publicSources";
 
 vi.mock("network", () => ({ fetchWithProxy: vi.fn() }));
 const url = "https://example.com/article";
 const tweet = "https://x.com/person/status/12345";
+const excerpt = {
+  url: tweet,
+  html: '<blockquote class="twitter-tweet"><p>Here are 10 useful projects.<br>1. First project.<br>2. Second project is… <a href="https://t.co/picture">pic.twitter.com/picture</a></p>Author and date</blockquote>',
+};
+const fullText =
+  "Here are 10 useful projects.\n1. First project.\n2. Second project is useful.\n\n" +
+  Array.from(
+    { length: 8 },
+    (_, i) => `${i + 3}. Another useful project. https://example.com/${i + 3}`,
+  ).join("\n") +
+  "\n\nThe final paragraph is present.";
+const expanded = (text = fullText) => ({
+  code: 200,
+  tweet: { id: "12345", url: tweet, text, is_note_tweet: true },
+});
 const xml = `<rss><channel><item><title>Another article</title><link>https://example.com/newest</link><content:encoded><![CDATA[<p>Not the requested article.</p>]]></content:encoded></item><item><title>Requested article</title><link>${url}?source=rss----publication</link><content:encoded><![CDATA[<h2>Entire article</h2><p>The requested published body.</p>]]></content:encoded></item></channel></rss>`;
 const options = () => ({
   signal: new AbortController().signal,
@@ -18,6 +34,169 @@ const options = () => ({
 beforeEach(() => vi.resetAllMocks());
 
 describe("publicly published content sources", () => {
+  it("recognizes a truncated oEmbed paragraph even when media links follow the ellipsis", () => {
+    expect(parsePublicPost(excerpt, tweet)?.contentCompleteness).toBe(
+      "incomplete",
+    );
+    expect(
+      parsePublicPost(
+        {
+          url: tweet,
+          html: '<blockquote class="twitter-tweet"><p>A complete post. <a href="https://example.com">example.com/long…</a></p></blockquote>',
+        },
+        tweet,
+      )?.contentCompleteness,
+    ).toBe("complete");
+  });
+  it("recovers all long-post paragraphs and links rather than importing only the preview", () => {
+    const result = parseExpandedPublicPost(
+      expanded(),
+      tweet,
+      parsePublicPost(excerpt, tweet),
+    );
+    expect(result?.contentCompleteness).toBe("complete");
+    expect(result?.readableHtml).toContain("10. Another useful project.");
+    expect(result?.readableHtml).toContain("The final paragraph is present.");
+    expect(result?.readableHtml).toContain('href="https://example.com/10"');
+    expect(result?.readableHtml).toContain("<br>");
+  });
+  it("rejects a different post, mismatched prefix, another truncated note, and article previews", () => {
+    const preview = parsePublicPost(excerpt, tweet);
+    expect(
+      parseExpandedPublicPost(
+        { ...expanded(), tweet: { ...expanded().tweet, id: "999" } },
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+    expect(
+      parseExpandedPublicPost(
+        {
+          ...expanded(),
+          tweet: {
+            ...expanded().tweet,
+            url: "https://evil.example/status/12345",
+          },
+        },
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+    expect(
+      parseExpandedPublicPost(
+        expanded("A completely different long text.".repeat(20)),
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+    expect(
+      parseExpandedPublicPost(
+        expanded(
+          "Here are 10 useful projects.\n1. First project.\n2. Second project is…",
+        ),
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+    expect(
+      parseExpandedPublicPost(
+        { ...expanded(), tweet: { ...expanded().tweet, is_article: true } },
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+    expect(
+      parseExpandedPublicPost(
+        { ...expanded(), tweet: { ...expanded().tweet, truncated: true } },
+        tweet,
+        preview,
+      ),
+    ).toBeNull();
+  });
+  it("escapes provider markup and accepts a deliberately short post ending in an ellipsis", () => {
+    const result = parseExpandedPublicPost(
+      {
+        code: 200,
+        tweet: {
+          id: "12345",
+          url: tweet,
+          is_note_tweet: false,
+          text: "A short post with <script>unsafe()</script> & literal markup…",
+        },
+      },
+      tweet,
+    );
+    // Unknown incomplete text is rejected; an exact official prefix plus the
+    // provider's short-post flag can distinguish an intentional ellipsis.
+    expect(result).toBeNull();
+    const safe = parseExpandedPublicPost(
+      {
+        code: 200,
+        tweet: {
+          id: "12345",
+          url: tweet,
+          is_note_tweet: false,
+          text: "A short post with <script>unsafe()</script> & literal markup.",
+        },
+      },
+      tweet,
+    );
+    expect(safe?.readableHtml).toContain("&lt;script&gt;");
+    expect(safe?.readableHtml).not.toContain("<script>");
+    const intentional = {
+      url: tweet,
+      html: '<blockquote class="twitter-tweet"><p>Thinking…</p></blockquote>',
+    };
+    expect(
+      parseExpandedPublicPost(
+        {
+          code: 200,
+          tweet: {
+            id: "12345",
+            url: tweet,
+            is_note_tweet: false,
+            text: "Thinking…",
+          },
+        },
+        tweet,
+        parsePublicPost(intentional, tweet),
+      )?.contentCompleteness,
+    ).toBe("complete");
+  });
+  it("fetches full text for a truncated official preview, with bounded fixed-origin requests and no credentials", async () => {
+    vi.mocked(fetchWithProxy)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => excerpt,
+      } as Awaited<ReturnType<typeof fetchWithProxy>>)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => expanded(),
+      } as Awaited<ReturnType<typeof fetchWithProxy>>);
+    const result = await fetchPublicPost(tweet, options());
+    expect(result?.readableHtml).toContain("The final paragraph is present.");
+    const [request, requestOptions] = vi.mocked(fetchWithProxy).mock.calls[1];
+    expect(request).toBe("https://api.fxtwitter.com/status/12345");
+    expect(requestOptions).toMatchObject({
+      size: 2000000,
+      redirect: "manual",
+      maxRedirects: 0,
+    });
+    expect(requestOptions?.headers).toBeUndefined();
+  });
+  it("retains incomplete-source evidence when full-text retrieval fails instead of accepting the preview", async () => {
+    vi.mocked(fetchWithProxy)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => excerpt,
+      } as Awaited<ReturnType<typeof fetchWithProxy>>)
+      .mockResolvedValueOnce({ status: 429 } as Awaited<
+        ReturnType<typeof fetchWithProxy>
+      >);
+    expect((await fetchPublicPost(tweet, options()))?.contentCompleteness).toBe(
+      "incomplete",
+    );
+  });
   it("extracts only the requested post paragraph, excluding the author/date footer and scripts", () => {
     const result = parsePublicPost(
       {

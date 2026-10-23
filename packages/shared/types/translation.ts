@@ -10,7 +10,12 @@ export const zTranslationStatus = z.enum([
 ]);
 export type TranslationStatus = z.infer<typeof zTranslationStatus>;
 
-export function getTranslationLabel(status: TranslationStatus): string {
+export function getTranslationLabel(
+  status: TranslationStatus,
+  error?: string | null,
+): string {
+  if (status === "failed" && error === "source_incomplete")
+    return "본문 수집 미완료";
   return {
     pending: "본문 수집 중",
     translating: "한국어로 번역 중",
@@ -31,6 +36,8 @@ export function getTranslationDescription(error?: string | null): string {
       return "읽을 수 있는 본문을 찾지 못했습니다. 출처 링크에서 내용을 확인해 주세요.";
     case "source_blocked":
       return "출처 사이트에서 본문 수집을 차단했습니다. 차단 안내 화면은 본문으로 저장하지 않았습니다. 출처에서 글이 열리는지 확인해 주세요.";
+    case "source_incomplete":
+      return "출처에서 본문 일부만 제공했습니다. 전체 글을 확보하지 못해 번역 완료로 처리하지 않았습니다. 다시 시도하면 전체 본문 수집을 재시도합니다.";
     case "too_large":
       return "글이 현재 번역 한도를 넘었습니다. 번역 한도를 조정한 뒤 다시 시도해 주세요.";
     case "storage_failed":

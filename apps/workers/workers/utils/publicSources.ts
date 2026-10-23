@@ -10,6 +10,7 @@ export interface PublishedSource {
   readableHtml: string;
   htmlContent: string;
   statusCode: number;
+  contentCompleteness: "complete" | "incomplete";
   screenshot: undefined;
   pdf: undefined;
 }
@@ -18,6 +19,7 @@ function article(
   url: string,
   title: string,
   readableHtml: string,
+  contentCompleteness: PublishedSource["contentCompleteness"] = "complete",
 ): PublishedSource {
   const $ = load(
     "<html><head><title></title></head><body><article></article></body></html>",
@@ -30,9 +32,23 @@ function article(
     readableHtml,
     htmlContent: $.html(),
     statusCode: 200,
+    contentCompleteness,
     screenshot: undefined,
     pdf: undefined,
   };
+}
+
+function postId(value: string): string | null {
+  if (!isXPost(value)) return null;
+  return new URL(value).pathname.match(/\/status\/(\d+)/)?.[1] ?? null;
+}
+
+function postText(html: string): string {
+  const $ = load(html, {}, false);
+  $("br").replaceWith("\n");
+  // Media and shortened URL labels can themselves end in an ellipsis.
+  $("a").remove();
+  return $.root().text().trim();
 }
 
 // oEmbed is X's public publication interface, not a logged-in session. Never
@@ -54,12 +70,89 @@ export function parsePublicPost(
   const body = $("blockquote.twitter-tweet > p").first();
   if (!body.length || !body.text().trim()) return null;
   body.find("script,style,iframe,object,embed").remove();
+  const text = postText(body.html() ?? "");
+  const incomplete =
+    /(?:…|\.{3})\s*$/.test(text) ||
+    body
+      .find("a")
+      .toArray()
+      .some((link) => {
+        const href = $(link).attr("href");
+        return (
+          href &&
+          postId(href) === postId(url) &&
+          /^(?:read more|show more|continue reading|더 보기)/i.test(
+            $(link).text().trim(),
+          )
+        );
+      });
   // The author/date footer is outside the post paragraph and is not the body.
   return article(
     url,
     body.text().trim().slice(0, 180),
     `<p>${body.html()}</p>`,
+    incomplete ? "incomplete" : "complete",
   );
+}
+
+// FxEmbed's public, credential-free endpoint returns expanded note-tweet text.
+// Treat it as untrusted data: require the exact post ID and a longer matching
+// prefix when replacing an official excerpt. Never import quotes or replies.
+export function parseExpandedPublicPost(
+  input: unknown,
+  url: string,
+  preview: PublishedSource | null = null,
+): PublishedSource | null {
+  if (!input || typeof input !== "object" || !postId(url)) return null;
+  const data = input as Record<string, unknown>;
+  if (data.code !== 200 || !data.tweet || typeof data.tweet !== "object")
+    return null;
+  const tweet = data.tweet as Record<string, unknown>;
+  if (
+    tweet.id !== postId(url) ||
+    typeof tweet.url !== "string" ||
+    postId(tweet.url) !== postId(url) ||
+    typeof tweet.text !== "string" ||
+    !tweet.text.trim() ||
+    tweet.text.length > 500_000 ||
+    typeof tweet.is_note_tweet !== "boolean" ||
+    tweet.truncated === true ||
+    tweet.is_article === true ||
+    tweet.article
+  )
+    return null;
+  const normalize = (text: string) =>
+    text
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const text = tweet.text.trim();
+  if (preview) {
+    const prefix = normalize(
+      postText(preview.readableHtml).replace(/(?:…|\.{3})\s*$/, ""),
+    );
+    const expanded = normalize(text);
+    if (!prefix || !expanded.startsWith(prefix.slice(0, 120))) return null;
+    if (
+      tweet.is_note_tweet &&
+      (expanded.length <= prefix.length + 30 ||
+        /(?:…|\.{3})\s*$/.test(expanded))
+    )
+      return null;
+  } else if (/(?:…|\.{3})\s*$/.test(text)) return null;
+  const $ = load("<article></article>", {}, false);
+  for (const paragraph of text.split(/\n{2,}/)) {
+    const p = $("<p></p>");
+    // Build DOM nodes rather than trusting provider HTML or link attributes.
+    for (const part of paragraph.split(/(https?:\/\/[^\s<>"']+|\n)/g)) {
+      if (part === "\n") p.append("<br>");
+      else if (/^https?:\/\//.test(part)) {
+        p.append($("<a></a>").attr("href", part).text(part));
+      } else if (part) p.append($("<span></span>").text(part).contents());
+    }
+    $("article").append(p);
+  }
+  return article(url, text.slice(0, 180), $("article").html() ?? "");
 }
 
 function articleKey(value: string): string | null {
@@ -129,6 +222,7 @@ export async function fetchPublicPost(
   endpoint.searchParams.set("url", normalizeCaptureUrl(url)!);
   endpoint.searchParams.set("omit_script", "true");
   endpoint.searchParams.set("dnt", "true");
+  let preview: PublishedSource | null = null;
   try {
     const response = await fetchWithProxy(
       endpoint.href,
@@ -138,12 +232,37 @@ export async function fetchPublicPost(
       },
       options.runProxy,
     );
-    if (response.status !== 200) return null;
-    return parsePublicPost(await response.json(), url);
+    if (response.status === 200)
+      preview = parsePublicPost(await response.json(), url);
   } catch {
     options.signal.throwIfAborted();
-    return null;
   }
+  if (preview?.contentCompleteness === "complete") return preview;
+  try {
+    const response = await fetchWithProxy(
+      `https://api.fxtwitter.com/status/${postId(url)}`,
+      {
+        signal: AbortSignal.any([options.signal, AbortSignal.timeout(15000)]),
+        size: 2_000_000,
+        redirect: "manual",
+        maxRedirects: 0,
+      },
+      options.runProxy,
+    );
+    if (response.status === 200) {
+      const expanded = parseExpandedPublicPost(
+        await response.json(),
+        url,
+        preview,
+      );
+      if (expanded) return expanded;
+    }
+  } catch {
+    options.signal.throwIfAborted();
+  }
+  // Preserve evidence of truncation so the crawler reports an incomplete
+  // source instead of translating the preview or a generic X login screen.
+  return preview;
 }
 
 export async function fetchPublishedFeed(

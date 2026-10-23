@@ -242,6 +242,7 @@ export function BookmarkLinkReaderPreview({
           <Text className="text-sm font-medium">
             {getTranslationLabel(
               displayedBookmarkWithContent.content.translationStatus,
+              displayedBookmarkWithContent.content.translationError,
             )}
           </Text>
           {["waiting", "failed"].includes(

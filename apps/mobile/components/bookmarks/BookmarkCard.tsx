@@ -140,7 +140,7 @@ function useLinkCardContext({
     footerExtras: (
       <Text className="my-auto shrink" numberOfLines={1} selectable>
         {bookmark.content.translationStatus
-          ? `${getTranslationLabel(bookmark.content.translationStatus)} · `
+          ? `${getTranslationLabel(bookmark.content.translationStatus, bookmark.content.translationError)} · `
           : ""}
         {parsedUrl.host}
       </Text>
