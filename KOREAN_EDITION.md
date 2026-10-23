@@ -2,6 +2,8 @@
 
 Karakeep v0.34.1을 기반으로 만든 개인용 초기 버전이다. 링크를 접수하면 읽기용 본문을 추출하고, 한국어로 번역한 결과를 저장한다. 요약·태그·검색은 저장된 한국어 본문을 사용한다. 상위 프로젝트의 AGPL-3.0 라이선스를 유지한다.
 
+현재 개인 브랜드는 **mykeep**이며 Android APK는 **0.4.4**, 서버 번역은 **버전 5**다. 설치 방법과 최신 모바일 변경은 [Android 앱 안내](docs/ANDROID_APP.md), 조사 근거·배포 검증·남은 제한은 [2026-10-23 개선 기록](docs/IMPROVEMENT_RESEARCH_2026_10_23.md)을 따른다. 이 문서의 웹 사용 설명과 Android 앱의 오프라인 동작은 구분한다.
+
 ## 이 노트북에서 사용
 
 현재 실행 주소는 Git에서 제외한 `.env.local`의 `NEXTAUTH_URL`에 있다. Tailscale 개인 HTTPS 주소를 연결했으므로 노트북과 휴대폰에서 같은 Tailscale 계정으로 연결한 뒤 이 주소를 사용한다. 번역 API 서버 주소와 앱 접속 주소는 서로 다르다. `http://localhost:3000`은 로컬 상태 점검용이며 로그인과 사용에는 설정된 HTTPS 주소를 사용한다.
@@ -62,7 +64,7 @@ X의 `twitter.com`, 모바일 주소와 사진/동영상 접미 주소는 게시
 
 설치형 웹 앱의 `share_target`은 `/capture`로 공유 내용을 받는다. 원문 제목은 무시하고 공유 문장에서 URL만 추출한다. 로그인 전이면 URL만 15분짜리 HttpOnly 쿠키에 보관하고 로그인 후 입력 화면으로 복원한다. **사용자가 저장 버튼을 누르기 전에는 자료를 만들지 않는다.** 링크 수신 후에는 303 응답으로 같은 접속 주소의 화면을 연다.
 
-OS 공유 메뉴의 웹 앱 지원은 브라우저마다 다르며, 설치된 PWA에서 사용하는 기능이다. 현재 [MDN 지원 표](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target)는 Chrome Android 지원, Safari iOS 미지원을 표시한다. 현재 LAN HTTP 환경에서 모든 휴대폰의 설치·공유 메뉴가 동작한다고 검증한 것은 아니다. 링크 붙여 넣기와 서버 공유 수신·로그인 복원은 가상 환경에서 검증했다.
+OS 공유 메뉴의 웹 앱 지원은 브라우저마다 다르며, 설치된 PWA에서 사용하는 기능이다. [MDN 지원 표](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target)를 참고한다. 운영 주소는 Tailscale HTTPS이지만 모든 휴대폰의 설치·공유 메뉴가 동작한다고 검증한 것은 아니다. 링크 붙여 넣기와 서버 공유 수신·로그인 복원은 가상 환경에서 검증했다. Android APK 설치·공유 안내는 별도 문서를 따른다.
 
 검색 API를 나중에 한꺼번에 연결할 때 사용하는 서버 설정:
 
