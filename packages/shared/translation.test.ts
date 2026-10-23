@@ -16,6 +16,40 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("splits malformed batch responses and revalidates every source id before publication", async () => {
+    const provider = vi.fn<TranslationProvider>(async (segments) =>
+      segments.length > 1
+        ? {
+            segments: segments
+              .slice(1)
+              .map((s) => ({ id: s.id, text: "잘못된 묶음 응답" })),
+          }
+        : {
+            segments: segments.map((s) => ({
+              id: s.id,
+              text: `정상 번역 ${s.id}`,
+            })),
+          },
+    );
+    const input = {
+      url,
+      html: "<p>Source 0</p><p>Source 1</p><p>Source 2</p>",
+    };
+    const result = await translateDocument(input, provider);
+    expect(result.html).toContain("정상 번역 0");
+    expect(result.html).toContain("정상 번역 2");
+    expect(result.html).not.toContain("잘못된");
+    expect(result.metrics).toMatchObject({
+      segments: 3,
+      validated: 3,
+      failed: 0,
+      requests: 5,
+      repairRequests: 4,
+    });
+    await expect(
+      translateDocument(input, provider, { maxChunks: 2 }),
+    ).rejects.toMatchObject({ code: "too_large" });
+  });
   it("repairs an empty translation without publishing a missing segment", async () => {
     const provider = vi.fn<TranslationProvider>(
       async (segments, _signal, request) => ({

@@ -360,7 +360,10 @@ export async function translateDocument(
       throw new TranslationError("provider_not_configured");
     const results = new Map<number, string>();
     let requestCount = 0;
-    const inferBatch = async (batch: TranslationSegment[], repair = false) => {
+    const inferBatch = async (
+      batch: TranslationSegment[],
+      repair = false,
+    ): Promise<TranslationSegment[]> => {
       if (++requestCount > (options.maxChunks ?? 200))
         throw new TranslationError("too_large");
       metrics.requests++;
@@ -376,8 +379,19 @@ export async function translateDocument(
         !parsed.success ||
         parsed.data.segments.length !== batch.length ||
         parsed.data.segments.some((segment, i) => segment.id !== batch[i].id)
-      )
+      ) {
+        // Large collections of short fragments can cause missing or reordered
+        // ids. Retry smaller requests, never guess which source an output belongs
+        // to. Every response still passes the same schema, id and content checks.
+        if (batch.length > 1) {
+          const middle = Math.ceil(batch.length / 2);
+          return [
+            ...(await inferBatch(batch.slice(0, middle), true)),
+            ...(await inferBatch(batch.slice(middle), true)),
+          ];
+        }
         throw new TranslationError("invalid_response");
+      }
       return parsed.data.segments;
     };
     const complete = (original: string, translated: string) =>
