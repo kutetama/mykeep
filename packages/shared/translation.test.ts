@@ -16,6 +16,23 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("preserves safe image positions without passing image data to the model", async () => {
+    const provider = vi.fn(translated);
+    const result = await translateDocument(
+      {
+        url,
+        html: '<p>Introductory paragraph.</p><picture><img data-src="/photo.png" alt="untranslated original" onerror="bad()"></picture><pre><code>const n = 1;</code></pre><img src="javascript:alert(1)">',
+      },
+      provider,
+      { preserveImages: true },
+    );
+    expect(result.html).toContain('src="https://example.com/photo.png"');
+    expect(result.html).toContain("const n = 1;");
+    expect(result.html).not.toMatch(
+      /untranslated original|onerror|javascript|<picture/,
+    );
+    expect(JSON.stringify(provider.mock.calls)).not.toContain("photo.png");
+  });
   it("splits malformed batch responses and revalidates every source id before publication", async () => {
     const provider = vi.fn<TranslationProvider>(async (segments) =>
       segments.length > 1
@@ -448,7 +465,7 @@ describe("Korean-only document translation", () => {
     );
     const result = await translateDocument(input, provider);
     expect(result.html).toContain(output);
-    expect(result.version).toBe(5);
+    expect(result.version).toBe(6);
     expect(provider).toHaveBeenCalledTimes(2);
   });
 

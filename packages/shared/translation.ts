@@ -3,7 +3,7 @@ import { load } from "cheerio";
 import { z } from "zod";
 import type { TranslationMetrics } from "./types/capture-quality";
 
-export const TRANSLATION_VERSION = 5;
+export const TRANSLATION_VERSION = 6;
 export type TranslationErrorCode =
   | "provider_not_configured"
   | "provider_failed"
@@ -234,6 +234,7 @@ export async function translateDocument(
     maxChunks?: number;
     signal?: AbortSignal;
     onProgress?: (done: number, total: number) => void;
+    preserveImages?: boolean;
   } = {},
 ) {
   const chunkChars = Math.max(100, options.chunkChars ?? 1500);
@@ -247,8 +248,13 @@ export async function translateDocument(
   }
   const $ = load(input.html, {}, false);
   $(
-    "script,style,noscript,iframe,object,embed,form,input,button,img,picture,svg,video,audio,source,canvas,link,meta,template",
+    "script,style,noscript,iframe,object,embed,form,input,button,svg,video,audio,source,canvas,link,meta,template",
   ).remove();
+  if (!options.preserveImages) $("img,picture").remove();
+  else
+    $("picture").each((_, el) => {
+      $(el).replaceWith($(el).contents());
+    });
   // Comments may contain source prose even though they are invisible in the reader.
   $.root()
     .find("*")
@@ -261,10 +267,36 @@ export async function translateDocument(
   $("*").each((_, el) => {
     if (!("tagName" in el) || !("attribs" in el)) return;
     const href = el.tagName === "a" ? $(el).attr("href") : undefined;
+    const imageSrc =
+      el.tagName === "img"
+        ? ["data-src", "data-original", "data-lazy-src", "src"]
+            .map((a) => $(el).attr(a))
+            .find(Boolean)
+        : undefined;
     const language = ["code", "pre"].includes(el.tagName)
       ? $(el).attr("class")
       : undefined;
     for (const attr of Object.keys(el.attribs)) $(el).removeAttr(attr);
+    if (el.tagName === "img") {
+      try {
+        const src = new URL(imageSrc ?? "", input.url);
+        if (
+          !imageSrc ||
+          src.username ||
+          src.password ||
+          !(
+            ["http:", "https:"].includes(src.protocol) ||
+            /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(
+              imageSrc,
+            )
+          )
+        )
+          throw Error();
+        $(el).attr("src", src.href);
+      } catch {
+        $(el).remove();
+      }
+    }
     if (href) {
       try {
         const url = new URL(href, input.url);

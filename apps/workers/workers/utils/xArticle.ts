@@ -13,6 +13,17 @@ const schema = z.object({
   id: z.string().regex(/^\d+$/),
   title: z.string().trim().min(1).max(10000),
   truncated: z.boolean().optional(),
+  media_entities: z
+    .array(
+      z.object({
+        media_id: z.string(),
+        media_info: z
+          .object({ original_img_url: z.string().optional() })
+          .passthrough(),
+      }),
+    )
+    .max(1000)
+    .default([]),
   content: z.object({
     blocks: z
       .array(
@@ -50,11 +61,15 @@ const schema = z.object({
 });
 
 // X Articles use Draft-style blocks. Build only safe DOM nodes; neither provider
-// markup nor embedded scripts/media are imported into the translated library.
+// markup nor embedded scripts are imported. Raster image URLs are downloaded
+// and validated separately before they reach the translated library.
 export function parseXArticle(input: unknown) {
   const parsed = schema.safeParse(input);
   if (!parsed.success || parsed.data.truncated) return null;
-  const { title, content } = parsed.data;
+  const { title, content, media_entities } = parsed.data;
+  const media = new Map(
+    media_entities.map((m) => [m.media_id, m.media_info.original_img_url]),
+  );
   const entities = new Map(
     Array.isArray(content.entityMap)
       ? content.entityMap.map((e) => [String(e.key), e.value] as const)
@@ -82,7 +97,31 @@ export function parseXArticle(input: unknown) {
         const e = entities.get(String(r.key));
         if (e?.type === "DIVIDER") $("article").append("<hr>");
         else if (e?.type === "MEDIA") {
-          // Images/video are outside the text-only retention policy.
+          const items = z
+            .array(z.object({ mediaId: z.string(), mediaCategory: z.string() }))
+            .safeParse(e.data.mediaItems);
+          if (!items.success || !items.data.length) {
+            complete = false;
+            continue;
+          }
+          for (const item of items.data) {
+            if (item.mediaCategory !== "DraftTweetImage") continue;
+            const src = media.get(item.mediaId);
+            try {
+              const url = new URL(src ?? "");
+              if (
+                !["http:", "https:"].includes(url.protocol) ||
+                url.username ||
+                url.password
+              )
+                throw Error();
+              $("article").append(
+                $("<figure></figure>").append($("<img>").attr("src", url.href)),
+              );
+            } catch {
+              complete = false;
+            }
+          }
         } else if (
           e?.type === "MARKDOWN" &&
           typeof e.data.markdown === "string"

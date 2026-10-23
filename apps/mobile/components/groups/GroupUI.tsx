@@ -50,12 +50,22 @@ export function GroupMarkdown({ children }: { children: string }) {
           body: { color: colors.foreground, fontSize: 17, lineHeight: 28 },
           link: { color: colors.primary },
           fence: { color: colors.foreground, backgroundColor: colors.grey6 },
+          code_block: {
+            color: colors.foreground,
+            backgroundColor: colors.grey6,
+          },
           code_inline: {
             color: colors.foreground,
             backgroundColor: colors.grey6,
           },
         }}
-        rules={{ image: () => null }}
+        allowedImageHandlers={[
+          "data:image/webp;base64,",
+          "data:image/png;base64,",
+          "data:image/jpeg;base64,",
+          "data:image/gif;base64,",
+        ]}
+        defaultImageHandler={null}
         onLinkPress={(url) => {
           const safe = normalizeCaptureUrl(url);
           if (safe) void Linking.openURL(safe);

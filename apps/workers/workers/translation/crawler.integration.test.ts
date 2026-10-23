@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TranslationProvider } from "@karakeep/shared/translation";
@@ -111,6 +112,31 @@ beforeEach(async () => {
 });
 
 describe("crawler persistence boundary", () => {
+  it("persists translated text, local image bytes and code together", async () => {
+    const png = await sharp({
+      create: { width: 12, height: 12, channels: 3, background: "red" },
+    })
+      .png()
+      .toBuffer();
+    const parsed = await runParseSubprocess(
+      "",
+      ctx.url,
+      ctx.jobId,
+      ctx.abortSignal,
+    );
+    vi.mocked(runParseSubprocess).mockResolvedValueOnce({
+      ...parsed,
+      readableContent: {
+        content: `<p>Complete source paragraph.</p><img src="data:image/png;base64,${png.toString("base64")}"><pre><code>const value = 7;</code></pre>`,
+      },
+    } as never);
+    await crawlAndParseUrl(ctx, args);
+    const saved = await db.query.bookmarkLinks.findFirst();
+    expect(saved?.translationStatus).toBe("translated");
+    expect(saved?.htmlContent).toContain("data:image/webp;base64,");
+    expect(saved?.htmlContent).toContain("const value = 7;");
+    expect(saved?.htmlContent).not.toContain("Complete source paragraph");
+  });
   it("does not translate or overwrite a saved body when only an incomplete X preview is available", async () => {
     const { parsePublicPost } = await import("../utils/publicSources");
     const url = "https://x.com/person/status/1234";

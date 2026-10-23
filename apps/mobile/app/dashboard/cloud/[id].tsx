@@ -53,6 +53,7 @@ function Reader({
     link: { color: colors.primary },
     code_inline: { color: colors.foreground, backgroundColor: colors.grey6 },
     fence: { color: colors.foreground, backgroundColor: colors.grey6 },
+    code_block: { color: colors.foreground, backgroundColor: colors.grey6 },
   };
   const section = (name: string, title: string, body: string) => (
     <View
@@ -66,7 +67,13 @@ function Reader({
       </Text>
       <Markdown
         style={style}
-        rules={{ image: () => null }}
+        allowedImageHandlers={[
+          "data:image/webp;base64,",
+          "data:image/png;base64,",
+          "data:image/jpeg;base64,",
+          "data:image/gif;base64,",
+        ]}
+        defaultImageHandler={null}
         onLinkPress={(url) => {
           const safe = normalizeCaptureUrl(url);
           if (safe) void Linking.openURL(safe);

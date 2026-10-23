@@ -167,6 +167,25 @@ export function parseExpandedPublicPost(
     }
     $("article").append(p);
   }
+  const media = tweet.media as { photos?: { url?: unknown }[] } | undefined;
+  if (Array.isArray(media?.photos)) {
+    for (const photo of media.photos.slice(0, 32)) {
+      if (typeof photo?.url !== "string") continue;
+      try {
+        const src = new URL(photo.url);
+        if (
+          ["http:", "https:"].includes(src.protocol) &&
+          !src.username &&
+          !src.password
+        )
+          $("article").append(
+            $("<figure></figure>").append($("<img>").attr("src", src.href)),
+          );
+      } catch {
+        /* Not an image URL. */
+      }
+    }
+  }
   return article(url, text.slice(0, 180), $("article").html() ?? "");
 }
 

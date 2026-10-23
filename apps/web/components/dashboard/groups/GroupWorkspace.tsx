@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Markdown from "react-markdown";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   useInfiniteQuery,
@@ -33,8 +33,24 @@ function Body({ text }: { text: string }) {
       className="prose max-w-none break-words dark:prose-invert"
       skipHtml
       remarkPlugins={[remarkGfm]}
+      urlTransform={(url, key) =>
+        key === "src"
+          ? /^data:image\/(?:webp|png|jpeg|gif);base64,[A-Za-z0-9+/]+=*$/.test(
+              url,
+            )
+            ? url
+            : ""
+          : defaultUrlTransform(url)
+      }
       components={{
-        img: () => null,
+        img: ({ src, alt }) =>
+          src ? (
+            <img
+              src={src}
+              alt={alt ?? "본문 이미지"}
+              className="h-auto max-w-full"
+            />
+          ) : null,
         a: ({ href, children }) =>
           href && /^https?:\/\//i.test(href) ? (
             <a href={href} target="_blank" rel="noopener noreferrer">

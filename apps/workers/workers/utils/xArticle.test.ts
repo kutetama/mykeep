@@ -121,9 +121,9 @@ describe("X article text extraction", () => {
       )?.complete,
     ).toBe(false);
   });
-  it("omits media while preserving text and dividers in document order", () => {
-    const r = parseXArticle(
-      document(
+  it("preserves images and dividers in document order", () => {
+    const r = parseXArticle({
+      ...document(
         [
           block("First"),
           block(" ", "atomic", {
@@ -135,13 +135,29 @@ describe("X article text extraction", () => {
           block("Last"),
         ],
         {
-          0: { type: "MEDIA", data: { url: "https://example.com/image.jpg" } },
+          0: {
+            type: "MEDIA",
+            data: {
+              mediaItems: [
+                { mediaId: "123", mediaCategory: "DraftTweetImage" },
+              ],
+            },
+          },
           1: { type: "DIVIDER", data: {} },
         },
       ),
-    );
+      media_entities: [
+        {
+          media_id: "123",
+          media_info: { original_img_url: "https://example.com/image.jpg" },
+        },
+      ],
+    });
     expect(r?.complete).toBe(true);
-    expect(r?.html).not.toContain("image.jpg");
+    expect(r?.html).toContain("image.jpg");
+    expect(load(r!.html)("img").attr("src")).toBe(
+      "https://example.com/image.jpg",
+    );
     expect(r?.html).toContain("<hr>");
   });
 });

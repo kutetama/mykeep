@@ -110,6 +110,7 @@ import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
 
 import type { ParseSubprocessOutput } from "./utils/parseHtmlSubprocessIpc";
 import { createTranslationProvider } from "./translation/provider";
+import { embedArticleImages } from "./utils/articleImages";
 import {
   installAutoconsent,
   waitForPageLoadAndAutoconsent,
@@ -1212,6 +1213,7 @@ export const crawlAndParseUrl = traced(
             : await translateDocument(input, createTranslationProvider(), {
                 ...serverConfig.translation,
                 signal: abortSignal,
+                preserveImages: true,
               });
         captureQuality.translation = translated.metrics;
         captureQuality.reusedTranslation = !!(canReuse && cachedHtml);
@@ -1221,7 +1223,15 @@ export const crawlAndParseUrl = traced(
           description: translated.description,
           image: null,
         };
-        readableContent = { content: translated.html };
+        readableContent = {
+          content:
+            canReuse && cachedHtml
+              ? translated.html
+              : await embedArticleImages(translated.html, {
+                  signal: abortSignal,
+                  runProxy: ctx.runProxy,
+                }),
+        };
         translationFields = {
           captureQuality,
           translationStatus: translated.status,
