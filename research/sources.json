@@ -232,6 +232,16 @@
   ],
   "implementation_sources": [
     {
+      "id": "windows-scheduled-task-principal",
+      "title": "Microsoft Learn New-ScheduledTaskPrincipal",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal?view=windowsserver2025-ps",
+      "source_type": "primary",
+      "checked_on": "2026-10-23",
+      "confirmed_summary": "예약 작업의 사용자 보안 컨텍스트와 LogonType을 지정한다. Interactive 로그인 유형과 최소 권한의 Limited 실행 수준을 지원한다.",
+      "design_implication": "현재 사용자 계정으로 로그인 이후 실행하는 전용 예약 작업을 등록한다. 비밀번호·관리자 권한·시스템 실행 정책 변경 없이 앱 관리 프로그램을 복구한다.",
+      "limitations": "실제 작업 등록·수동 트리거·주기 실행·관리 프로그램 복구를 점검했지만 노트북 재부팅·로그아웃은 하지 않았다. 전원 꺼짐·절전·로그인 전 실행을 보장하지 않는다."
+    },
+    {
       "id": "mdn-pwa-share-target",
       "title": "MDN 웹 앱 매니페스트 share_target",
       "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target",

@@ -11,10 +11,12 @@ import {
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withServiceControlLock } from "./service-control-lock.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const script = resolve(root, "scripts/run-local.mjs");
 const statePath = resolve(root, ".local/service.json");
+const disabledPath = resolve(root, ".local/service-disabled");
 const action = process.argv[2] ?? "start";
 if (process.platform !== "win32")
   throw new Error(
@@ -48,6 +50,66 @@ function ownedRuntime() {
     );
   }
   return state;
+}
+
+function stopOrphanedComponents() {
+  if (!existsSync(statePath)) return;
+  const previous = JSON.parse(readFileSync(statePath, "utf8"));
+  const runtime = runtimeState(previous.pid);
+  if (!runtime?.components?.length) return;
+  if (resolve(previous.script).toLowerCase() !== script.toLowerCase())
+    throw new Error("Previous runtime belongs to another workspace.");
+  const targets = [];
+  for (const component of runtime.components) {
+    if (!Number.isSafeInteger(component.pid) || component.pid <= 0)
+      throw new Error("Invalid previous component PID.");
+    const raw = execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `(Get-CimInstance Win32_Process -Filter 'ProcessId=${component.pid}') | Select-Object ParentProcessId,ExecutablePath,CommandLine,@{Name='Created';Expression={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress`,
+      ],
+      { encoding: "utf8", windowsHide: true },
+    ).trim();
+    if (!raw) continue;
+    const info = JSON.parse(raw);
+    const expectedExecutable =
+      component.name === "search"
+        ? resolve(root, ".local/bin/meilisearch-windows-amd64.exe")
+        : process.execPath;
+    const correctCommand =
+      component.name === "search" ||
+      (component.name === "web" &&
+        info.CommandLine?.toLowerCase().includes(
+          resolve(root, "node_modules/next/dist/bin/next").toLowerCase(),
+        )) ||
+      (component.name === "workers" &&
+        /--import\s+tsx\s+index\.ts/.test(info.CommandLine ?? ""));
+    const created = Date.parse(info.Created);
+    if (
+      !["search", "web", "workers"].includes(component.name) ||
+      info.ParentProcessId !== previous.pid ||
+      info.ExecutablePath?.toLowerCase() !== expectedExecutable.toLowerCase() ||
+      !correctCommand ||
+      !(
+        created >= Date.parse(previous.startedAt) - 1000 &&
+        created <= Date.parse(runtime.updatedAt) + 1000
+      )
+    ) {
+      throw new Error(
+        "A previous component could not be verified; refusing to control it.",
+      );
+    }
+    targets.push(component.pid);
+  }
+  // Validate every target before stopping any. PID reuse never grants ownership.
+  for (const pid of targets)
+    execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+    });
 }
 
 function runtimeState(pid) {
@@ -108,68 +170,85 @@ async function serviceStatus(current) {
   };
 }
 
-const current = ownedRuntime();
-if (action === "status") {
-  console.log(JSON.stringify(await serviceStatus(current), null, 2));
-} else if (action === "stop") {
-  if (current)
-    execFileSync("taskkill.exe", ["/PID", String(current.pid), "/T", "/F"], {
-      windowsHide: true,
-      stdio: "ignore",
-    });
-  rmSync(statePath, { force: true });
-  console.log("Karakeep stopped. Saved data was preserved.");
-} else if (action === "start") {
-  if (current) {
-    const status = await serviceStatus(current);
-    console.log(
-      status.ready
-        ? `Karakeep is ready: ${process.env.NEXTAUTH_URL}`
-        : `Karakeep supervisor is running (${status.phase}); startup or recovery is not yet confirmed.`,
+async function control() {
+  const current = ownedRuntime();
+  if (action === "status") {
+    console.log(JSON.stringify(await serviceStatus(current), null, 2));
+  } else if (action === "stop") {
+    mkdirSync(dirname(disabledPath), { recursive: true });
+    writeFileSync(
+      disabledPath,
+      "Explicitly stopped; Start-Karakeep.cmd resumes automatic startup.\n",
     );
-  } else {
-    mkdirSync(dirname(statePath), { recursive: true });
-    const output = openSync(resolve(root, ".local/service.log"), "a");
-    const errors = openSync(resolve(root, ".local/service-error.log"), "a");
-    const child = spawn(process.execPath, [script, "--production"], {
-      cwd: root,
-      detached: true,
-      windowsHide: true,
-      stdio: ["ignore", output, errors],
-      env: process.env,
-    });
-    child.on("error", (error) => {
-      console.error(error.message);
-      process.exitCode = 1;
-    });
-    if (child.pid)
-      writeFileSync(
-        statePath,
-        JSON.stringify({
-          pid: child.pid,
-          script,
-          startedAt: new Date().toISOString(),
-        }),
-      );
-    child.unref();
-    closeSync(output);
-    closeSync(errors);
-    let ready = false;
-    const deadline = Date.now() + 30000;
-    while (Date.now() < deadline) {
-      const running = ownedRuntime();
-      if (!running) break;
-      if ((await serviceStatus(running)).ready) {
-        ready = true;
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (current)
+      execFileSync("taskkill.exe", ["/PID", String(current.pid), "/T", "/F"], {
+        windowsHide: true,
+        stdio: "ignore",
+      });
+    else stopOrphanedComponents();
+    rmSync(statePath, { force: true });
+    console.log("Karakeep stopped. Saved data was preserved.");
+  } else if (action === "start" || action === "ensure") {
+    if (action === "ensure" && existsSync(disabledPath)) {
+      console.log("Karakeep remains explicitly stopped.");
+      return;
     }
-    if (!ready) {
-      console.error(
-        "Startup could not be confirmed. See .local/service-error.log.",
+    if (action === "start") rmSync(disabledPath, { force: true });
+    if (current) {
+      const status = await serviceStatus(current);
+      console.log(
+        status.ready
+          ? `Karakeep is ready: ${process.env.NEXTAUTH_URL}`
+          : `Karakeep supervisor is running (${status.phase}); startup or recovery is not yet confirmed.`,
       );
-      process.exitCode = 1;
-    } else console.log(`Karakeep is ready: ${process.env.NEXTAUTH_URL}`);
-  }
-} else throw new Error("Use start, stop or status.");
+    } else {
+      stopOrphanedComponents();
+      mkdirSync(dirname(statePath), { recursive: true });
+      const output = openSync(resolve(root, ".local/service.log"), "a");
+      const errors = openSync(resolve(root, ".local/service-error.log"), "a");
+      const child = spawn(process.execPath, [script, "--production"], {
+        cwd: root,
+        detached: true,
+        windowsHide: true,
+        stdio: ["ignore", output, errors],
+        env: process.env,
+      });
+      child.on("error", (error) => {
+        console.error(error.message);
+        process.exitCode = 1;
+      });
+      if (child.pid)
+        writeFileSync(
+          statePath,
+          JSON.stringify({
+            pid: child.pid,
+            script,
+            startedAt: new Date().toISOString(),
+          }),
+        );
+      child.unref();
+      closeSync(output);
+      closeSync(errors);
+      let ready = false;
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        const running = ownedRuntime();
+        if (!running) break;
+        if ((await serviceStatus(running)).ready) {
+          ready = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (!ready) {
+        console.error(
+          "Startup could not be confirmed. See .local/service-error.log.",
+        );
+        process.exitCode = 1;
+      } else console.log(`Karakeep is ready: ${process.env.NEXTAUTH_URL}`);
+    }
+  } else throw new Error("Use start, stop, status or ensure.");
+}
+
+if (action === "status") await control();
+else await withServiceControlLock(root, control);

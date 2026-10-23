@@ -45,6 +45,34 @@ assert(
   before.ready,
   "Start and verify the local preview before running this test.",
 );
+const verifyAutostart = process.argv.includes("--autostart");
+function startup(action) {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [resolve(root, "scripts/local-autostart.mjs"), action],
+      { cwd: root, windowsHide: true, encoding: "utf8", timeout: 45000 },
+    ),
+  );
+}
+async function waitForStartupTask() {
+  for (let attempt = 0; attempt < 45; attempt++) {
+    const task = startup("status");
+    if (task.State !== "Running") {
+      assert.equal(task.LastResult, 0, "The actual scheduled action failed.");
+      return task;
+    }
+    await delay(500);
+  }
+  throw new Error(
+    "Scheduled action did not finish in the verification window.",
+  );
+}
+if (verifyAutostart)
+  assert(
+    startup("status").Installed,
+    "Install the current-user startup task before this opt-in test.",
+  );
 const statePath = resolve(root, ".local/service.json");
 const expectedScript = resolve(root, "scripts/run-local.mjs");
 const savedState = JSON.parse(readFileSync(statePath, "utf8"));
@@ -171,6 +199,22 @@ async function waitForReady(generation) {
   );
 }
 
+async function verifyFreshNote() {
+  const marker = `recovery${Date.now()}`;
+  const note = `저장 기록 보존 검사 ${marker}`;
+  await json(`/api/v1/bookmarks/${bookmark.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ note }),
+  });
+  assert.equal((await json(`/api/v1/bookmarks/${bookmark.id}`)).note, note);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const results = await json(`/api/v1/bookmarks/search?q=${marker}`);
+    if (results.bookmarks.some((item) => item.id === bookmark.id)) return;
+    await delay(500);
+  }
+  throw new Error("Recovered processes did not index a fresh personal note.");
+}
+
 for (const name of ["web", "workers", "search"]) {
   const current = status();
   assert(current.ready);
@@ -190,26 +234,7 @@ for (const name of ["web", "workers", "search"]) {
     current.components.every((component) => !alive(component.pid)),
     "An old managed component survived recovery.",
   );
-  const marker = `recovery${Date.now()}`;
-  const note = `저장 기록 보존 검사 ${marker}`;
-  await json(`/api/v1/bookmarks/${bookmark.id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ note }),
-  });
-  assert.equal((await json(`/api/v1/bookmarks/${bookmark.id}`)).note, note);
-  let indexed = false;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const results = await json(`/api/v1/bookmarks/search?q=${marker}`);
-    if (results.bookmarks.some((item) => item.id === bookmark.id)) {
-      indexed = true;
-      break;
-    }
-    await delay(500);
-  }
-  assert(
-    indexed,
-    "The recovered worker and search engine did not index a fresh personal note.",
-  );
+  await verifyFreshNote();
   report.scenarios.push({
     component: name,
     generationBefore: current.generation,
@@ -223,6 +248,53 @@ for (const name of ["web", "workers", "search"]) {
     `PASS: ${name} crash recovered; a new personal note was indexed.`,
   );
 }
+if (verifyAutostart) {
+  const previous = status();
+  assert(previous.ready);
+  for (const component of previous.components)
+    assertOwned(component.name, component, previous.supervisorPid);
+  const started = Date.now();
+  // Deliberately leave child processes alive: the new controller must validate
+  // and stop these old owned components before launching any replacements.
+  execFileSync("taskkill.exe", ["/PID", String(previous.supervisorPid), "/F"], {
+    windowsHide: true,
+    stdio: "ignore",
+    timeout: 10000,
+  });
+  startup("run");
+  let recovered;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const candidate = status();
+    if (candidate.ready && candidate.supervisorPid !== previous.supervisorPid) {
+      recovered = candidate;
+      break;
+    }
+    await delay(500);
+  }
+  assert(
+    recovered,
+    "The scheduled action did not restore a failed supervisor.",
+  );
+  await waitForStartupTask();
+  assert(
+    previous.components.every((component) => !alive(component.pid)),
+    "An orphaned owned process survived replacement.",
+  );
+  await verifyFreshNote();
+  report.scenarios.push({
+    component: "supervisor",
+    scheduledAction: true,
+    previousOwner: previous.supervisorPid,
+    replacementOwner: recovered.supervisorPid,
+    previousProcessesExited: true,
+    personalNotePersistedAndSearchable: true,
+    recoveredMs: Date.now() - started,
+  });
+  saveReport();
+  console.log(
+    "PASS: scheduled action replaced the failed supervisor and its orphaned children; a new note was indexed.",
+  );
+}
 const removed = await request(`/api/v1/bookmarks/${bookmark.id}`, {
   method: "DELETE",
 });
@@ -230,6 +302,13 @@ assert.equal(removed.status, 204);
 const running = status();
 assert(running.ready);
 service("stop");
+if (verifyAutostart) {
+  startup("run");
+  await waitForStartupTask();
+  report.checks.push(
+    "scheduled action respects explicit stop instead of restarting the application",
+  );
+}
 await delay(2000);
 assert(!existsSync(statePath));
 assert(!alive(running.supervisorPid));
