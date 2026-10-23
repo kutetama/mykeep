@@ -11,7 +11,7 @@ const url = "https://example.com/article";
 const translated: TranslationProvider = async (segments) => ({
   segments: segments.map((s) => ({
     id: s.id,
-    text: `한국어로 옮긴 내용 ${s.text.match(/\d+(?:[.,]\d+)*/g)?.join(" ") ?? ""}`,
+    text: `한국어로 옮긴 내용 ${"누락 없이 문장을 옮겼습니다. ".repeat(s.text.length >= 160 ? Math.ceil(s.text.length / 35) : 0)}${s.text.match(/\d+(?:[.,]\d+)*/g)?.join(" ") ?? ""}`,
   })),
 });
 
@@ -92,19 +92,19 @@ describe("Korean-only document translation", () => {
           "650만 가구가 시청했고 3,800만 스트림이 버전 2.4를 사용했습니다.",
         ),
       ),
-    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    ).rejects.toMatchObject({ code: "number_mismatch" });
     await expect(
       translateDocument(
         input,
         provider("6,500만 가구가 시청했고 스트림은 버전 2.4를 사용했습니다."),
       ),
-    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    ).rejects.toMatchObject({ code: "number_mismatch" });
     await expect(
       translateDocument(
         { url, html: "<p>There are 65 users.</p>" },
         provider("사용자는 650명입니다."),
       ),
-    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    ).rejects.toMatchObject({ code: "number_mismatch" });
   });
   it("preserves standalone URLs and social handles without treating them as foreign prose", async () => {
     const provider = vi.fn(translated);
@@ -238,7 +238,69 @@ describe("Korean-only document translation", () => {
         { url, html: "<p>The cost is 125 dollars.</p>" },
         missingNumber,
       ),
-    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    ).rejects.toMatchObject({ code: "number_mismatch" });
+  });
+
+  it("rejects added numbers, changed signs and dropped percent units after bounded repair", async () => {
+    for (const [original, output] of [
+      ["The temperature is -20 degrees.", "온도는 20도입니다."],
+      ["The rate is 20 percent.", "비율은 20입니다."],
+      ["The cost is 10 dollars.", "비용은 10달러이며 수수료는 3달러입니다."],
+      ["There are no numeric facts here.", "이 자료에는 사실이 5개 있습니다."],
+    ]) {
+      const provider = vi.fn<TranslationProvider>(async (segments) => ({
+        segments: segments.map((s) => ({ id: s.id, text: output })),
+      }));
+      await expect(
+        translateDocument({ url, html: `<p>${original}</p>` }, provider),
+      ).rejects.toMatchObject({ code: "number_mismatch" });
+      expect(provider).toHaveBeenCalledTimes(3);
+    }
+    const result = await translateDocument(
+      { url, html: "<p>The range is 10-20 percent and the minimum is -5.</p>" },
+      async (segments) => ({
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: "범위는 10~20%이며 최솟값은 -5입니다.",
+        })),
+      }),
+    );
+    expect(result.html).toContain("10~20%");
+  });
+
+  it("rejects gross paragraph omission even when every numeric value survives", async () => {
+    const original =
+      "We measured the process under different conditions and documented the limitations in detail. ".repeat(
+        5,
+      ) + "The result is 42.";
+    const provider = vi.fn<TranslationProvider>(async (segments) => ({
+      segments: segments.map((s) => ({ id: s.id, text: "결과는 42입니다." })),
+    }));
+    await expect(
+      translateDocument({ url, html: `<p>${original}</p>` }, provider),
+    ).rejects.toMatchObject({ code: "coverage_mismatch" });
+    expect(provider).toHaveBeenCalledTimes(3);
+  });
+
+  it("allows a complete Korean translation and recovers omitted content only before publication", async () => {
+    const input = {
+      url,
+      html: "<p>The library preserves translated articles and personal observations. It lets readers collect useful sources in their own folders. Shared copies stay independent of private notes. Readers can compare the evidence before making a decision.</p>",
+    };
+    const output =
+      "보관함에는 번역된 글과 개인적인 관찰을 보관합니다. 독자는 유용한 출처를 자신의 폴더에 모을 수 있습니다. 공유 사본은 개인 메모와 독립적으로 유지됩니다. 독자는 결정하기 전에 근거를 비교할 수 있습니다.";
+    const provider = vi.fn<TranslationProvider>(
+      async (segments, _signal, request) => ({
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: request?.repair ? output : "자료를 보관합니다.",
+        })),
+      }),
+    );
+    const result = await translateDocument(input, provider);
+    expect(result.html).toContain(output);
+    expect(result.version).toBe(4);
+    expect(provider).toHaveBeenCalledTimes(2);
   });
 
   it("does not expose provider errors or original content to persistent queue logs", async () => {

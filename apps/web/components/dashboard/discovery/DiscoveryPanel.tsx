@@ -23,6 +23,7 @@ import {
   normalizeCaptureUrl,
 } from "@karakeep/shared/discovery";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import ThreadCapture from "./ThreadCapture";
 
 export default function DiscoveryPanel({
   initialUrl,
@@ -375,6 +376,7 @@ export default function DiscoveryPanel({
           </Button>
         )}
       </section>
+      <ThreadCapture />
     </main>
   );
 }

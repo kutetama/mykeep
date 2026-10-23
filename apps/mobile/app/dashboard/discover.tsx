@@ -42,6 +42,13 @@ export default function Discover() {
       <Text className="text-muted-foreground">
         검색 결과에서 링크를 고르면 저장 전에 메모를 남길 수 있습니다.
       </Text>
+      <Button
+        size="lg"
+        variant="secondary"
+        onPress={() => router.push("/dashboard/thread")}
+      >
+        <Text>X 연속 게시물 골라 담기</Text>
+      </Button>
       <View className="flex-row gap-3">
         {(["web", "x"] as const).map((c) => (
           <Button

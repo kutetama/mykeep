@@ -16,6 +16,10 @@ export function getTranslationLabel(
 ): string {
   if (status === "failed" && error === "source_incomplete")
     return "본문 수집 미완료";
+  if (status === "failed" && error === "number_mismatch")
+    return "번역 수치 확인 필요";
+  if (status === "failed" && error === "coverage_mismatch")
+    return "번역 누락 의심";
   return {
     pending: "본문 수집 중",
     translating: "한국어로 번역 중",
@@ -45,6 +49,10 @@ export function getTranslationDescription(error?: string | null): string {
     case "invalid_response":
     case "incomplete_translation":
       return "번역 결과의 누락을 감지했습니다. 원문을 대신 보관하지 않았습니다. 다시 시도해 주세요.";
+    case "number_mismatch":
+      return "번역에서 숫자·부호·백분율이 바뀌거나 빠진 것을 감지했습니다. 이 결과는 저장하지 않았습니다. 다시 시도하면 출처를 가져와 번역을 재검사합니다.";
+    case "coverage_mismatch":
+      return "긴 문단의 번역이 지나치게 짧아 누락이 의심됩니다. 이 결과는 저장하지 않았습니다. 다시 시도하면 전체 본문을 다시 번역합니다.";
     default:
       return "본문을 가져오거나 번역하지 못했습니다. 출처를 확인하거나 다시 시도해 주세요.";
   }

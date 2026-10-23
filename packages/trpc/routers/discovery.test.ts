@@ -1,14 +1,58 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import serverConfig from "@karakeep/shared/config";
 import { searchDiscovery } from "@karakeep/shared/discovery.server";
+import { discoverXThread } from "@karakeep/shared/xThread.server";
 import type { CustomTestContext } from "../testUtils";
 import { defaultBeforeEach } from "../testUtils";
 
 vi.mock("@karakeep/shared/discovery.server", () => ({
   searchDiscovery: vi.fn(),
 }));
+vi.mock("@karakeep/shared/xThread.server", () => ({
+  discoverXThread: vi.fn(),
+}));
 beforeEach<CustomTestContext>(defaultBeforeEach(true));
 describe("discovery access and deferred setup", () => {
+  test<CustomTestContext>("thread discovery requires authentication and never creates bookmarks", async ({
+    apiCallers,
+    unauthedAPICaller,
+    db,
+  }) => {
+    const input = { url: "https://x.com/writer/status/20" };
+    await expect(
+      unauthedAPICaller.discovery.thread(input),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    vi.mocked(discoverXThread).mockResolvedValue({
+      posts: [
+        {
+          id: "20",
+          url: input.url,
+          author: "writer",
+          characters: 100,
+          createdAt: null,
+          focal: true,
+        },
+      ],
+      completeness: "unknown",
+      excluded: 0,
+      limited: false,
+    });
+    expect((await apiCallers[0].discovery.thread(input)).posts).toHaveLength(1);
+    expect(await db.query.bookmarks.findMany()).toEqual([]);
+    await expect(
+      apiCallers[0].discovery.thread({ url: "https://example.com/20" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+  test<CustomTestContext>("thread provider failures do not expose collected original text", async ({
+    apiCallers,
+  }) => {
+    vi.mocked(discoverXThread).mockRejectedValue(
+      new Error("ORIGINAL_RESPONSE"),
+    );
+    await expect(
+      apiCallers[0].discovery.thread({ url: "https://x.com/writer/status/20" }),
+    ).rejects.toThrow("연속 게시물을 확인하지 못했습니다.");
+  });
   test<CustomTestContext>("does not expose a provider endpoint or token in status", async ({
     apiCallers,
   }) => {

@@ -68,6 +68,10 @@ export default function Dashboard() {
     >
       <Stack.Screen name="discover" options={{ title: "발견" }} />
       <Stack.Screen
+        name="thread"
+        options={{ title: "X 연속 게시물", headerLargeTitle: false }}
+      />
+      <Stack.Screen
         name="lists/[slug]/knowledge"
         options={{ title: "지식 노트", headerLargeTitle: false }}
       />

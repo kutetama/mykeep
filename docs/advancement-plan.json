@@ -47,7 +47,7 @@
     {
       "id": "capture-quality",
       "scope": "Translation coverage and number checks, actionable retry, explicitly selected X thread collection with visible completeness",
-      "status": "pending"
+      "status": "implemented_live_model_web_verified_android_source_checked"
     },
     {
       "id": "rediscovery",
