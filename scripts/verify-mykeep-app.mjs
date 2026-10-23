@@ -55,6 +55,36 @@ cookie = signup.headers
   .join("; ");
 assert(cookie);
 try {
+  const settings = await rpc("users.settings", undefined, { session: true });
+  assert.equal(settings.bookmarkClickAction, "expand_bookmark_preview");
+  report.checks.push("New accounts open saved content in the internal reader");
+  const capture = {
+    type: "link",
+    url: "https://example.com/mykeep-capture-retry-qa",
+    note: "Disposable capture retry check",
+    appendNote: true,
+    source: "mobile",
+    createdAt: new Date().toISOString(),
+  };
+  const firstCapture = await rpc("bookmarks.createBookmark", capture, {
+    method: "POST",
+    session: true,
+  });
+  const retriedCapture = await rpc("bookmarks.createBookmark", capture, {
+    method: "POST",
+    session: true,
+  });
+  assert.equal(retriedCapture.id, firstCapture.id);
+  assert.equal(retriedCapture.note, capture.note);
+  // SQLite timestamps are persisted at second precision.
+  assert.equal(
+    Math.floor(Date.parse(retriedCapture.createdAt) / 1000),
+    Math.floor(Date.parse(firstCapture.createdAt) / 1000),
+  );
+  assert.equal(retriedCapture.alreadyExists, true);
+  report.checks.push(
+    "Sequential capture retries preserve one bookmark and note",
+  );
   const manifest = await (await request("/manifest.webmanifest")).json();
   assert.equal(manifest.name, "mykeep");
   assert.equal(manifest.short_name, "mykeep");
