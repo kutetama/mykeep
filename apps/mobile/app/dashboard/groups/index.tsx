@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Stack, router } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
@@ -28,11 +29,12 @@ export default function Groups() {
     }),
   );
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       className="flex-1 bg-background"
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }}
       keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
       <Stack.Screen options={{ title: "그룹 서재", headerLargeTitle: false }} />
       <Text className="text-muted-foreground">
@@ -114,6 +116,6 @@ export default function Groups() {
           }}
         />
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }

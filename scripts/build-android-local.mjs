@@ -134,7 +134,11 @@ const java = resolve(
   "bin",
   process.platform === "win32" ? "java.exe" : "java",
 );
-const outputDir = resolve(local, "releases");
+// Candidate builds can be executed before replacing the download served to users.
+const outputDir = resolve(
+  local,
+  process.argv.includes("--candidate") ? "releases/candidate" : "releases",
+);
 mkdirSync(outputDir, { recursive: true });
 const output = resolve(outputDir, "mykeep-android.apk");
 run(

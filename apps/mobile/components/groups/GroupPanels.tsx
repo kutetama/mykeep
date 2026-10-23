@@ -493,6 +493,7 @@ export function GroupArticle({
             label="새 댓글"
             accessibilityLabel="새 댓글"
             multiline
+            textAlignVertical="top"
             inputClasses="min-h-24"
             value={body}
             onChangeText={setBody}
@@ -671,6 +672,7 @@ export function GroupNotes({
             label="내용"
             accessibilityLabel="공동 노트 내용"
             multiline
+            textAlignVertical="top"
             inputClasses="min-h-60"
             value={content}
             maxLength={50000}

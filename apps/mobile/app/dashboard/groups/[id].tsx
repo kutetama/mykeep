@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
@@ -63,11 +64,12 @@ export default function GroupPage() {
     }
   }, [group.error, group.data?.membership.role, id, settings.address]);
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       className="flex-1 bg-background"
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 70 }}
       keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
       <Stack.Screen
         options={{
@@ -162,6 +164,6 @@ export default function GroupPage() {
             )}
           </View>
         )}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }

@@ -12,7 +12,7 @@ export default {
           scheme: "mykeep",
         }),
     slug: "mykeep",
-    version: "0.4.5",
+    version: "0.4.6",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
@@ -67,7 +67,7 @@ export default {
         },
       },
       package: IS_DEV ? "app.kutetama.mykeep.dev" : "app.kutetama.mykeep",
-      versionCode: 10,
+      versionCode: 11,
     },
     plugins: [
       "./plugins/short-native-paths.js",
@@ -105,6 +105,9 @@ export default {
             usesCleartextTraffic: true,
             targetSdkVersion: 36,
             ndkVersion: "27.1.12297006",
+            // Extract libraries at install time so ARM translation can load
+            // the app's ABI instead of the emulator host ABI from the APK.
+            useLegacyPackaging: true,
           },
           ios: {
             // Apps built with the iOS 27 SDK (Xcode 27) must use the UIScene

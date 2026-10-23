@@ -33,7 +33,11 @@ export function GroupError({ error }: { error?: { message: string } | null }) {
       accessibilityRole="alert"
       className="rounded-lg border border-destructive p-3 text-destructive"
     >
-      {error.message}
+      {/fetch failed|failed to fetch|network request failed|UnknownHostException/i.test(
+        error.message,
+      )
+        ? "서버에 연결할 수 없습니다. 인터넷과 서버 연결을 확인한 뒤 다시 시도해 주세요."
+        : error.message}
     </Text>
   ) : null;
 }
