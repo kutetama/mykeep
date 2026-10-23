@@ -50,11 +50,13 @@ node scripts/local-service.mjs start
 | `TRANSLATION_TIMEOUT_SEC` | 번역 요청 제한 시간. 기본 120초 |
 | `CRAWLER_JOB_TIMEOUT_SEC` | 수집·번역 작업 전체 제한 시간. 로컬 설정은 1800초 |
 
-제공받은 모델 서버에서 262144 토큰 컨텍스트와 실제 번역 응답을 확인했다. 앱은 긴 문서를 구간별로 번역한다. 262K 전체를 한 번에 보내지 않는다. FP8 KV 캐시는 모델 서버의 실행 설정이며 앱 요청에서 설정하지 않는다.
+현재 모델은 `Qwen3.8-27B`다. 사용자 지정 엔드포인트의 모델 목록에서 `max_model_len: 128000`과 실제 번역 응답을 확인했다. 앱은 긴 문서를 구간별로 번역한다. KV 캐시는 모델 서버의 실행 설정이며 앱 요청에서 설정하지 않는다.
 
 ## 자료 찾기와 모바일 공유
 
 **자료 찾기**는 웹·X 검색 선택, 링크·공유 문장 붙여 넣기, 개인 메모, 한국어 저장을 제공한다. 현재 검색은 외부 사이트의 새 창에서 수행한다. 앱 안의 검색 결과 목록을 받을 수 있는 연결 구조는 구현했으며, 검색 공급자와 API는 아직 연결하지 않았다. 검색 결과의 제목·미리보기 문장은 화면에서만 사용하고 저장 요청에는 URL과 직접 작성한 메모만 보낸다.
+
+공개 X 게시물은 X의 공식 공개 임베드 응답에서 게시글 본문을 추출한다. 작성자·날짜 바닥글과 일반 로그인 화면은 본문에 섞지 않는다. 웹 페이지가 차단됐으면 같은 사이트의 RSS·Atom에서 URL이 정확히 일치하는 전문을 찾는다. 요약만 있는 항목이나 다른 글로 대체하지 않는다. 이 경로에서도 본문을 확보하지 못하면 수집 실패로 표시하며 차단 안내 화면을 번역 완료로 저장하지 않는다. 비공개 게시물·전체 스레드 수집을 지원한다는 뜻은 아니다.
 
 X의 `twitter.com`, 모바일 주소와 사진/동영상 접미 주소는 게시물 URL로 정리한다. 알려진 광고 추적 매개변수를 제거하며, 일반 웹페이지의 실제 검색 조건과 해시 경로는 유지한다. 같은 링크를 다시 저장하면 기존 자료를 재사용하고, 자료 찾기에서 입력한 메모는 기존 메모 뒤에 추가한다. 같은 메모를 재전송해도 한 번만 추가한다.
 
@@ -99,6 +101,7 @@ VPN은 접속 경로를 제공한다. 앱을 실행하는 노트북이 꺼지면
 - API 미설정 시 URL과 대기 상태를 남긴다. 실패하거나 한도를 넘으면 원문을 대신 저장하지 않고 재시도 상태를 남긴다.
 - 같은 출처 본문 해시와 번역 버전·모델의 완료 결과는 재사용한다. 다시 수집해도 개인 메모는 보존한다.
 - 자동 요약에도 한국어 검사를 적용한다. 긴 영어 문장이 섞인 결과는 저장 전에 번역하며, 결과 검사가 실패하면 요약 작업을 실패로 처리한다.
+- 숫자는 실제 값을 비교한다. `65 million`과 `6,500만`은 같은 값으로 인정하지만 값이 달라지거나 빠지면 실패 처리한다. 독립 URL·계정명·`ops:Application` 같은 식별자는 그대로 보존한다. 영문 제목이나 누락이 남은 구간은 해당 구간만 최대 두 번 보정하고 전체 검사를 통과한 뒤 저장한다. 보정 요청도 문서의 모델 요청 수 한도에 포함된다.
 - 기존 설치에 있던 원문 자료·백업은 자동 삭제하지 않는다. 신규 링크 저장 경로에 적용되는 정책이다.
 
 상태는 `pending → translating → translated/skipped`이며 실패는 `failed`, API 미설정은 `waiting`이다. 상세 화면에서 소유자만 재시도를 요청할 수 있다. 모델 응답의 오류 내용이나 원문을 오류 메시지에 첨부하지 않는다. 구조·숫자·외국어 문장 검사는 의미의 완전한 일치를 보장하는 번역 감수가 아니므로 중요한 자료는 출처와 대조할 수 있어야 한다.
@@ -115,6 +118,7 @@ pnpm --config.verify-deps-before-run=false exec vitest run translation.test.ts
 pnpm --config.verify-deps-before-run=false exec vitest run discovery.test.ts
 # apps/workers
 pnpm --config.verify-deps-before-run=false exec vitest run workers/translation/crawler.integration.test.ts
+pnpm --config.verify-deps-before-run=false exec vitest run workers/utils/publicSources.test.ts
 # packages/trpc
 pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.test.ts
 pnpm --config.verify-deps-before-run=false exec vitest run routers/discovery.test.ts

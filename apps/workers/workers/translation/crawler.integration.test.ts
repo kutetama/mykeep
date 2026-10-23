@@ -10,6 +10,13 @@ import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import type { CrawlContext } from "../crawlerWorker";
 import { crawlAndParseUrl } from "../crawlerWorker";
 import { createTranslationProvider } from "./provider";
+import { fetchWithProxy } from "network";
+import { runParseSubprocess } from "../utils/parseSubprocess";
+import {
+  fetchPublicPost,
+  fetchPublishedFeed,
+  parsePublishedFeed,
+} from "../utils/publicSources";
 
 vi.mock("@karakeep/db", async () => {
   const { getInMemoryDB } = await import("@karakeep/db/drizzle");
@@ -25,6 +32,11 @@ vi.mock("network", async (original) => ({
   })),
 }));
 vi.mock("./provider", () => ({ createTranslationProvider: vi.fn() }));
+vi.mock("../utils/publicSources", async (original) => ({
+  ...(await original<typeof import("../utils/publicSources")>()),
+  fetchPublicPost: vi.fn(async () => null),
+  fetchPublishedFeed: vi.fn(async () => null),
+}));
 vi.mock("../utils/parseSubprocess", () => ({
   runParseSubprocess: vi.fn(async () => ({
     metadata: {
@@ -76,6 +88,9 @@ const ctx: CrawlContext = {
 };
 
 beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.mocked(fetchPublicPost).mockResolvedValue(null);
+  vi.mocked(fetchPublishedFeed).mockResolvedValue(null);
   await db.delete(bookmarks);
   await db.delete(users);
   await db.insert(users).values({
@@ -96,6 +111,94 @@ beforeEach(async () => {
 });
 
 describe("crawler persistence boundary", () => {
+  it("does not mix a generic platform description into an exact public post", async () => {
+    const { parsePublicPost } = await import("../utils/publicSources");
+    const postUrl = "https://x.com/person/status/1234";
+    vi.mocked(fetchPublicPost).mockResolvedValueOnce(
+      parsePublicPost(
+        {
+          url: postUrl,
+          html: '<blockquote class="twitter-tweet"><p>A complete public post.</p></blockquote>',
+        },
+        postUrl,
+      ),
+    );
+    await crawlAndParseUrl(
+      { ...ctx, url: postUrl },
+      {
+        ...args,
+        probeMetadataPromise: Promise.resolve({
+          title: "Generic platform",
+          description: "GENERIC_PLATFORM_DESCRIPTION",
+        }),
+      },
+    );
+    expect((await db.query.bookmarkLinks.findFirst())?.description).toBeNull();
+    expect(
+      JSON.stringify(vi.mocked(createTranslationProvider).mock.calls),
+    ).not.toContain("GENERIC_PLATFORM_DESCRIPTION");
+  });
+  it("rejects an HTTP 403 block page on the final retry without translating it", async () => {
+    const mocked = vi.mocked(fetchWithProxy);
+    mocked.mockResolvedValueOnce({
+      status: 403,
+      url: ctx.url,
+      text: async () =>
+        "<title>Attention Required! | Cloudflare</title><p>Why have I been blocked?</p>",
+    } as Awaited<ReturnType<typeof fetchWithProxy>>);
+    await expect(crawlAndParseUrl(ctx, args)).rejects.toMatchObject({
+      code: "source_blocked",
+    });
+    expect(createTranslationProvider).not.toHaveBeenCalled();
+    expect(await db.query.bookmarkLinks.findFirst()).toMatchObject({
+      htmlContent: null,
+      translationStatus: "failed",
+      translationError: "source_blocked",
+    });
+  });
+
+  it("rejects a challenge page served with HTTP 200 instead of marking it translated", async () => {
+    vi.mocked(runParseSubprocess).mockResolvedValueOnce({
+      metadata: { title: "Attention Required! | Cloudflare" },
+      readableContent: { content: "<p>Why have I been blocked?</p>" },
+    } as Awaited<ReturnType<typeof runParseSubprocess>>);
+    await expect(crawlAndParseUrl(ctx, args)).rejects.toMatchObject({
+      code: "source_blocked",
+    });
+    expect(createTranslationProvider).not.toHaveBeenCalled();
+  });
+
+  it("uses the exact publisher feed article when the web page is blocked", async () => {
+    const source = parsePublishedFeed(
+      "<rss><channel><item><title>Published article</title><link>https://example.com/article</link><content:encoded><![CDATA[<p>The full published article is available here.</p>]]></content:encoded></item></channel></rss>",
+      ctx.url,
+    )!;
+    vi.mocked(fetchWithProxy).mockResolvedValueOnce({
+      status: 403,
+      url: ctx.url,
+      text: async () => "Blocked",
+    } as Awaited<ReturnType<typeof fetchWithProxy>>);
+    vi.mocked(fetchPublishedFeed).mockResolvedValueOnce(source);
+    await crawlAndParseUrl(ctx, args);
+    const row = await db.query.bookmarkLinks.findFirst();
+    expect(row).toMatchObject({
+      translationStatus: "translated",
+      crawlStatusCode: 200,
+      readerViewStatus: "readable",
+    });
+    expect(row?.htmlContent).toContain("한국어");
+    expect(row?.htmlContent).not.toContain("blocked");
+  });
+
+  it("does not translate the generic X login shell when public post extraction fails", async () => {
+    await expect(
+      crawlAndParseUrl(
+        { ...ctx, url: "https://x.com/person/status/1234" },
+        args,
+      ),
+    ).rejects.toMatchObject({ code: "source_blocked" });
+    expect(createTranslationProvider).not.toHaveBeenCalled();
+  });
   it("persists Korean only through the real SQLite schema and does not return original HTML downstream", async () => {
     const result = await crawlAndParseUrl(ctx, args);
     const row = await db.query.bookmarkLinks.findFirst({

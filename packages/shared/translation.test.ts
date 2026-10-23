@@ -16,6 +16,113 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("bounds corrective attempts and counts them against the total model request budget", async () => {
+    let repairs = 0;
+    const provider: TranslationProvider = async (
+      segments,
+      _signal,
+      request,
+    ) => {
+      if (request?.repair) repairs++;
+      return {
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: repairs >= 2 ? "관측 가능성 온톨로지." : s.text,
+        })),
+      };
+    };
+    const input = { url, html: "<p>Observability Ontology.</p>" };
+    expect((await translateDocument(input, provider)).html).toContain(
+      "관측 가능성",
+    );
+    repairs = 0;
+    await expect(
+      translateDocument(input, provider, { maxChunks: 2 }),
+    ).rejects.toMatchObject({ code: "too_large" });
+  });
+  it("repairs only untranslated labels once and validates the corrected result before publishing", async () => {
+    const provider = vi.fn<TranslationProvider>(
+      async (segments, _signal, request) => ({
+        segments: segments.map((s) => ({
+          id: s.id,
+          text: request?.repair
+            ? "관측 가능성 온톨로지."
+            : s.text.includes("Observability")
+              ? s.text
+              : "이미 옮긴 한국어 문장입니다.",
+        })),
+      }),
+    );
+    const result = await translateDocument(
+      {
+        url,
+        html: "<p>Translate this full sentence into Korean.</p><h2>Observability Ontology.</h2>",
+      },
+      provider,
+    );
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider.mock.calls[1][0]).toEqual([
+      { id: 1, text: "Observability Ontology." },
+    ]);
+    expect(provider.mock.calls[1][2]).toEqual({ repair: true });
+    expect(result.html).toContain("이미 옮긴 한국어 문장");
+    expect(result.html).toContain("관측 가능성 온톨로지");
+  });
+  it("accepts equivalent Korean large-number units without accepting changed or missing quantities", async () => {
+    const input = {
+      url,
+      html: "<p>65 million households watched and 38 million streams used version 2.4.</p>",
+    };
+    const provider =
+      (text: string): TranslationProvider =>
+      async (segments) => ({
+        segments: segments.map((s) => ({ id: s.id, text })),
+      });
+    const result = await translateDocument(
+      input,
+      provider(
+        "6,500만 가구가 시청했고 3,800만 스트림이 버전 2.4를 사용했습니다.",
+      ),
+    );
+    expect(result.html).toContain("6,500만");
+    await expect(
+      translateDocument(
+        input,
+        provider(
+          "650만 가구가 시청했고 3,800만 스트림이 버전 2.4를 사용했습니다.",
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    await expect(
+      translateDocument(
+        input,
+        provider("6,500만 가구가 시청했고 스트림은 버전 2.4를 사용했습니다."),
+      ),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    await expect(
+      translateDocument(
+        { url, html: "<p>There are 65 users.</p>" },
+        provider("사용자는 650명입니다."),
+      ),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+  });
+  it("preserves standalone URLs and social handles without treating them as foreign prose", async () => {
+    const provider = vi.fn(translated);
+    const result = await translateDocument(
+      {
+        url,
+        html: '<p>Download the product and start a free trial.</p><a href="https://t.co/PCgFzrfyD9">https://t.co/PCgFzrfyD9</a><p>@OpenDesignHQ</p><p>ops:Application</p>',
+      },
+      provider,
+    );
+    expect(result.html).toContain("https://t.co/PCgFzrfyD9");
+    expect(result.html).toContain("@OpenDesignHQ");
+    expect(result.html).toContain("ops:Application");
+    expect(
+      provider.mock.calls.flatMap(([segments]) => segments.map((s) => s.text)),
+    ).not.toContain("https://t.co/PCgFzrfyD9");
+    expect(result.html).toContain("한국어");
+  });
   it("translates foreign sentences inside a mostly Korean generated summary before it is saved", async () => {
     const provider = vi.fn(translated);
     const result = await translatePlainText(

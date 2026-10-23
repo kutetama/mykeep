@@ -40,11 +40,14 @@ export function createTranslationProvider(): TranslationProvider | null {
         })
       : null;
   if (!client) return null;
-  return async (segments, abortSignal) => {
-    const response = await client.inferFromText(translationPrompt(segments), {
-      schema: translationResponseSchema,
-      abortSignal,
-    });
+  return async (segments, abortSignal, request) => {
+    const response = await client.inferFromText(
+      translationPrompt(segments, request?.repair),
+      {
+        schema: translationResponseSchema,
+        abortSignal,
+      },
+    );
     return JSON.parse(response.response) as unknown;
   };
 }

@@ -85,6 +85,7 @@ import {
   zCrawlLinkRequestSchema,
 } from "@karakeep/shared-server";
 import serverConfig from "@karakeep/shared/config";
+import { isXPost } from "@karakeep/shared/discovery";
 import logger from "@karakeep/shared/logger";
 import {
   DequeuedJob,
@@ -136,6 +137,8 @@ import {
   resolveMetadata,
 } from "./utils/metadataResolver";
 import { runParseSubprocess } from "./utils/parseSubprocess";
+import type { PublishedSource } from "./utils/publicSources";
+import { fetchPublicPost, fetchPublishedFeed } from "./utils/publicSources";
 import { installRedirectGuard } from "./utils/redirectGuard";
 
 const tracer = getTracer("@karakeep/workers");
@@ -995,6 +998,7 @@ export const crawlAndParseUrl = traced(
       statusCode: number | null;
       url: string;
     };
+    let publishedSource: PublishedSource | null = null;
 
     if (precrawledArchiveAssetId) {
       log.info(
@@ -1013,7 +1017,30 @@ export const crawlAndParseUrl = traced(
         url,
       };
     } else {
-      result = await crawlPage(ctx, forceStorePdf);
+      if (serverConfig.translation.enabled) {
+        publishedSource = await fetchPublicPost(url, {
+          signal: abortSignal,
+          runProxy: ctx.runProxy,
+        });
+      }
+      result = publishedSource ?? (await crawlPage(ctx, forceStorePdf));
+      if (
+        serverConfig.translation.enabled &&
+        !publishedSource &&
+        ((result.statusCode !== null && result.statusCode >= 400) ||
+          isLikelyChallengePage({
+            title: result.htmlContent.match(
+              /<title[^>]*>([^<]*)<\/title>/i,
+            )?.[1],
+            htmlContent: result.htmlContent,
+          }))
+      ) {
+        publishedSource = await fetchPublishedFeed(url, result.htmlContent, {
+          signal: abortSignal,
+          runProxy: ctx.runProxy,
+        });
+        if (publishedSource) result = publishedSource;
+      }
     }
     abortSignal.throwIfAborted();
 
@@ -1049,11 +1076,27 @@ export const crawlAndParseUrl = traced(
       );
     }
 
-    const {
-      metadata: renderMeta,
-      readableContent: parsedReadableContent,
-      readerViewAssessment,
-    } = await runParseSubprocess(htmlContent, browserUrl, jobId, abortSignal);
+    const parsed = await runParseSubprocess(
+      htmlContent,
+      browserUrl,
+      jobId,
+      abortSignal,
+    );
+    const renderMeta = publishedSource
+      ? { ...parsed.metadata, title: publishedSource.title, description: null }
+      : parsed.metadata;
+    const parsedReadableContent = publishedSource
+      ? { content: publishedSource.readableHtml }
+      : parsed.readableContent;
+    const readerViewAssessment = publishedSource
+      ? {
+          status: "readable" as const,
+          score: 90,
+          reasons: ["some_substantive_blocks"] as ZReaderViewReason[],
+          classifierVersion:
+            parsed.readerViewAssessment?.classifierVersion ?? 1,
+        }
+      : parsed.readerViewAssessment;
     abortSignal.throwIfAborted();
 
     // The probe metadata extraction has been running alongside the crawl;
@@ -1080,7 +1123,11 @@ export const crawlAndParseUrl = traced(
         `The rendered page looks blocked (status ${statusCode}); preferring preflight probe metadata.`,
       );
     }
-    let meta = resolveMetadata(renderMeta, probeMetadata, renderBlocked);
+    let meta = resolveMetadata(
+      renderMeta,
+      publishedSource ? null : probeMetadata,
+      renderBlocked,
+    );
     let readableContent = parsedReadableContent;
     let translationFields: Partial<typeof bookmarkLinks.$inferInsert> = {};
     if (serverConfig.translation.enabled) {
@@ -1089,6 +1136,14 @@ export const crawlAndParseUrl = traced(
         .set({ translationStatus: "translating" })
         .where(eq(bookmarkLinks.id, bookmarkId));
       try {
+        // Error/challenge screens are never article content, even on the last
+        // retry or when a site returns its login/error shell with HTTP 200.
+        if (
+          renderBlocked ||
+          (statusCode !== null && statusCode >= 400) ||
+          (isXPost(url) && !publishedSource)
+        )
+          throw new TranslationError("source_blocked");
         const input = {
           html: parsedReadableContent?.content ?? "",
           title: meta.title,

@@ -29,6 +29,8 @@ export function getTranslationDescription(error?: string | null): string {
       return "이 링크는 이미지 또는 PDF입니다. 현재 웹 본문 번역을 지원합니다.";
     case "no_content":
       return "읽을 수 있는 본문을 찾지 못했습니다. 출처 링크에서 내용을 확인해 주세요.";
+    case "source_blocked":
+      return "출처 사이트에서 본문 수집을 차단했습니다. 차단 안내 화면은 본문으로 저장하지 않았습니다. 출처에서 글이 열리는지 확인해 주세요.";
     case "too_large":
       return "글이 현재 번역 한도를 넘었습니다. 번역 한도를 조정한 뒤 다시 시도해 주세요.";
     case "storage_failed":
