@@ -80,6 +80,7 @@ export default function CaptureForm({
           <Text>웹 또는 X 링크</Text>
           <Input
             value={url}
+            accessibilityLabel="웹 또는 X 링크"
             onChangeText={setUrl}
             autoCapitalize="none"
             autoCorrect={false}
@@ -90,6 +91,7 @@ export default function CaptureForm({
           <Text>내 메모 · 선택</Text>
           <Input
             value={note}
+            accessibilityLabel="내 메모"
             onChangeText={setNote}
             multiline
             textAlignVertical="top"

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import UpdatingBookmarkList from "@/components/bookmarks/UpdatingBookmarkList";
 import InlineSearch from "@/components/search/InlineSearch";
@@ -9,11 +10,15 @@ import { Text } from "@/components/ui/Text";
 import { BRAND } from "@/lib/brand";
 import ConnectionHint from "@/components/ConnectionHint";
 export default function Home() {
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState(false);
   if (search) return <InlineSearch onClose={() => setSearch(false)} />;
   return (
     <View className="flex-1 bg-background">
-      <View className="gap-4 px-5 pb-4 pt-5">
+      <View
+        className="gap-4 px-5 pb-4"
+        style={{ paddingTop: Platform.OS === "android" ? insets.top + 12 : 12 }}
+      >
         <View className="flex-row items-center justify-between">
           <Text className="text-3xl font-semibold">{BRAND.name}</Text>
           <ProfileAvatarButton />

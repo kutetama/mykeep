@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import CaptureForm from "@/components/CaptureForm";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { getPendingCapture } from "@/lib/pendingCapture";
 import { useIsLoggedIn } from "@/lib/session";
 export default function Sharing() {
+  const insets = useSafeAreaInsets();
   const loggedIn = useIsLoggedIn();
   const { invalid } = useLocalSearchParams<{ invalid?: string }>();
   const [url, setUrl] = useState<string | null | undefined>();
@@ -34,7 +36,10 @@ export default function Sharing() {
       </View>
     );
   return (
-    <View className="flex-1 bg-background pt-12">
+    <View
+      className="flex-1 bg-background"
+      style={{ paddingTop: insets.top + 24 }}
+    >
       <CaptureForm initialUrl={url} shared />
     </View>
   );
