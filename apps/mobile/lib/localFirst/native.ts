@@ -1,0 +1,176 @@
+import { useSyncExternalStore } from "react";
+import {
+  GoogleSignin,
+  isSuccessResponse,
+} from "@react-native-google-signin/google-signin";
+import * as Crypto from "expo-crypto";
+import * as SecureStore from "../secureStorage";
+import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
+import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
+import { captureOnDevice } from "./capture";
+import type { AiSettings } from "./capture";
+import {
+  commitLocal,
+  editLocal,
+  localRecords,
+  localSetting,
+  setLocalSetting,
+} from "./store";
+import { syncDeviceLibrary } from "./sync";
+
+const DEFAULT_AI = {
+  endpoint: "http://10.50.0.172:11700/v1",
+  model: "Qwen3.8-27B",
+};
+export async function getLocalAi(): Promise<AiSettings> {
+  const raw = await SecureStore.getItemAsync("mykeep-device-ai");
+  return raw ? JSON.parse(raw) : DEFAULT_AI;
+}
+export async function setLocalAi(value: AiSettings) {
+  await SecureStore.setItemAsync("mykeep-device-ai", JSON.stringify(value));
+}
+let status = "";
+const listeners = new Set<() => void>();
+function report(value: string) {
+  status = value;
+  listeners.forEach((f) => f());
+}
+export function useLocalJobStatus() {
+  return useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    () => status,
+    () => status,
+  );
+}
+let captureJob: Promise<void> | undefined;
+export function processLocalQueue(active: () => boolean = () => true) {
+  if (captureJob) return captureJob;
+  captureJob = (async () => {
+    const attempted = new Set<string>();
+    while (active()) {
+      const record = localRecords().find(
+        (r) =>
+          !r.deleted && r.state === "pending" && r.url && !attempted.has(r.id),
+      );
+      if (!record?.url) break;
+      attempted.add(record.id);
+      try {
+        const result = await captureOnDevice(
+          record.url,
+          await getLocalAi(),
+          report,
+        );
+        // Preserve edits made while awaiting the network; do not revive deletes.
+        for (const current of localRecords().filter(
+          (r) =>
+            r.id === record.id &&
+            !r.deleted &&
+            r.url === record.url &&
+            r.state === "pending",
+        ))
+          editLocal(current, { ...result, state: "ready", error: undefined });
+      } catch (error) {
+        const message =
+          error instanceof Error && /[가-힣]/.test(error.message)
+            ? error.message.slice(0, 500)
+            : "연결하지 못했습니다. 인터넷 또는 번역 API 연결을 확인하고 다시 시도해 주세요.";
+        for (const current of localRecords().filter(
+          (r) => r.id === record.id && !r.deleted && r.state === "pending",
+        ))
+          editLocal(current, { state: "error", error: message });
+      }
+    }
+  })().finally(() => {
+    captureJob = undefined;
+    report("");
+  });
+  return captureJob;
+}
+
+let driveGeneration = 0;
+let syncJob: Promise<Awaited<ReturnType<typeof syncDeviceLibrary>>> | undefined;
+function configureGoogle() {
+  GoogleSignin.configure({ scopes: [DRIVE_SCOPE], offlineAccess: false });
+}
+export async function connectLocalDrive() {
+  configureGoogle();
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const result = await GoogleSignin.signIn();
+  if (!isSuccessResponse(result)) return false;
+  driveGeneration++;
+  setLocalSetting("driveUser", result.data.user.id);
+  setLocalSetting("driveEmail", result.data.user.email);
+  setLocalSetting("driveEnabled", "true");
+  return true;
+}
+export function disconnectLocalDrive() {
+  driveGeneration++;
+  setLocalSetting("driveEnabled", "false");
+  setLocalSetting("driveUser", "");
+  setLocalSetting("driveEmail", "");
+}
+export function syncLocalDrive() {
+  if (syncJob) return syncJob;
+  const generation = driveGeneration;
+  const user = localSetting("driveUser");
+  const check = () => {
+    if (
+      !user ||
+      generation !== driveGeneration ||
+      localSetting("driveEnabled") !== "true" ||
+      localSetting("driveUser") !== user
+    )
+      throw new Error("Google 연결이 변경되었습니다. 동기화를 중지했습니다.");
+  };
+  syncJob = (async () => {
+    check();
+    configureGoogle();
+    const result = await GoogleSignin.signInSilently();
+    if (result.type !== "success" || result.data.user.id !== user)
+      throw new Error("연결했던 Google 계정으로 다시 연결해 주세요.");
+    let previous = "";
+    const drive = new GoogleDriveClient(async (refresh) => {
+      check();
+      if (GoogleSignin.getCurrentUser()?.user.id !== user)
+        throw new Error("Google 계정이 변경되었습니다.");
+      if (refresh && previous)
+        await GoogleSignin.clearCachedAccessToken(previous);
+      const tokens = await GoogleSignin.getTokens();
+      check();
+      if (GoogleSignin.getCurrentUser()?.user.id !== user)
+        throw new Error("Google 계정이 변경되었습니다.");
+      previous = tokens.accessToken;
+      return previous;
+    });
+    const folders = await drive.deviceFolders();
+    check();
+    if (!folders.length) folders.push(await drive.createDeviceFolder());
+    const resultSync = await syncDeviceLibrary({
+      drive,
+      folders: folders.map((f) => f.id),
+      getLocal: localRecords,
+      commit: commitLocal,
+      hash: (text) =>
+        Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
+      checkpoint: check,
+    });
+    check();
+    setLocalSetting("driveLastSync", new Date().toISOString());
+    setLocalSetting("driveSyncError", "");
+    return resultSync;
+  })()
+    .catch((error: unknown) => {
+      setLocalSetting(
+        "driveSyncError",
+        "동기화를 완료하지 못했습니다. 폰의 자료는 유지됩니다. 설정에서 다시 연결하거나 동기화해 주세요.",
+      );
+      throw error;
+    })
+    .finally(() => {
+      syncJob = undefined;
+    });
+  return syncJob;
+}

@@ -1,0 +1,344 @@
+import { parseDocument } from "htmlparser2";
+import { isTag, Text as TextNode } from "domhandler";
+import type { AnyNode, Element } from "domhandler";
+import { findAll, textContent, removeElement } from "domutils";
+
+const ignored = new Set([
+  "script",
+  "style",
+  "noscript",
+  "iframe",
+  "form",
+  "nav",
+  "footer",
+  "svg",
+  "canvas",
+  "button",
+  "input",
+]);
+export function safeUrl(value: string, base?: string) {
+  try {
+    const url = new URL(value, base);
+    return ["https:", "http:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+const escapeMd = (s: string) => s.replace(/([\\`*_{}[\]<>])/g, "\\$1");
+function fence(s: string) {
+  const longest = Math.max(2, ...(s.match(/`+/g) ?? []).map((m) => m.length));
+  const marker = "`".repeat(longest + 1);
+  return `\n\n${marker}\n${s}\n${marker}\n\n`;
+}
+export function extractDocument(
+  html: string,
+  url: string,
+  trustedBody = false,
+) {
+  if (html.length > 4_000_000) throw new Error("페이지가 너무 큽니다.");
+  const doc = parseDocument(html);
+  const all = findAll(() => true, doc.children);
+  const titleNode = all.find((n) => n.name === "title");
+  if (
+    !trustedBody &&
+    /just a moment|attention required|access denied|verify you are human|checking your browser/i.test(
+      titleNode ? textContent(titleNode) : "",
+    )
+  )
+    throw new Error(
+      "사이트의 접근 확인 화면입니다. 본문으로 저장하지 않았습니다.",
+    );
+  for (const node of all)
+    if (
+      ignored.has(node.name) ||
+      node.attribs.hidden !== undefined ||
+      node.attribs["aria-hidden"] === "true"
+    )
+      removeElement(node);
+  const candidates = findAll((n) => n.name === "article", doc.children);
+  const main = findAll(
+    (n) => n.name === "main" || n.attribs.role === "main",
+    doc.children,
+  );
+  const root = trustedBody
+    ? doc
+    : ([...candidates].sort(
+        (a, b) => textContent(b).length - textContent(a).length,
+      )[0] ??
+      main[0] ??
+      findAll((n) => n.name === "body", doc.children)[0] ??
+      doc);
+  const title = new TextNode(
+    titleNode ? textContent(titleNode) : new URL(url).hostname,
+  );
+  if (titleNode) removeElement(titleNode);
+  const segments: TextNode[] = [title];
+  const images: Element[] = [];
+  function collect(node: AnyNode, code = false) {
+    if (node.type === "text") {
+      if (!code && node.data.trim()) segments.push(node);
+      return;
+    }
+    if (isTag(node)) {
+      if (ignored.has(node.name)) return;
+      if (node.name === "img") {
+        const src =
+          node.attribs["data-src"] ||
+          node.attribs["data-original"] ||
+          node.attribs["data-lazy-src"] ||
+          node.attribs.src ||
+          "";
+        node.attribs = {
+          src: /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
+            src,
+          )
+            ? src
+            : (safeUrl(src, url) ?? ""),
+        };
+        images.push(node);
+        return;
+      }
+      if (node.name === "a")
+        node.attribs = { href: safeUrl(node.attribs.href ?? "", url) ?? "" };
+      code ||= node.name === "pre" || node.name === "code";
+    }
+    if ("children" in node)
+      for (const child of node.children) collect(child, code);
+  }
+  collect(root);
+  if (!trustedBody && textContent(root).trim().length < 20)
+    throw new Error(
+      "본문을 찾지 못했습니다. 앱 내 브라우저가 필요한 페이지일 수 있습니다.",
+    );
+  if (
+    segments.reduce((sum, s) => sum + s.data.length, 0) > 500000 ||
+    images.length > 32
+  )
+    throw new Error("한 번에 저장할 수 있는 본문 또는 이미지 수를 넘었습니다.");
+  function render(node: AnyNode): string {
+    if (node.type === "text") return escapeMd(node.data);
+    if (isTag(node) && ignored.has(node.name)) return "";
+    if (isTag(node) && node.name === "pre") return fence(textContent(node));
+    if (isTag(node) && node.name === "code") {
+      const text = textContent(node);
+      const marker = "`".repeat(
+        Math.max(1, ...(text.match(/`+/g) ?? []).map((s) => s.length + 1)),
+      );
+      return `${marker} ${text} ${marker}`;
+    }
+    const body = "children" in node ? node.children.map(render).join("") : "";
+    if (!isTag(node)) return body;
+    if (node.name === "img")
+      return node.attribs.src
+        ? `\n\n![본문 이미지](${node.attribs.src})\n\n`
+        : "";
+    if (node.name === "a" && node.attribs.href)
+      return `[${body}](${node.attribs.href.replace(/[()]/g, (s) => (s === "(" ? "%28" : "%29"))})`;
+    if (/^h[1-6]$/.test(node.name))
+      return `\n\n${"#".repeat(Number(node.name[1]))} ${body.trim()}\n\n`;
+    if (node.name === "br") return "  \n";
+    if (node.name === "li")
+      return `\n${node.parent && isTag(node.parent) && node.parent.name === "ol" ? "1." : "-"} ${body.trim()}\n`;
+    if (node.name === "blockquote")
+      return `\n\n${body
+        .trim()
+        .split("\n")
+        .map((s) => `> ${s}`)
+        .join("\n")}\n\n`;
+    if (node.name === "strong" || node.name === "b") return `**${body}**`;
+    if (node.name === "em" || node.name === "i") return `*${body}*`;
+    if (
+      [
+        "p",
+        "div",
+        "section",
+        "article",
+        "ul",
+        "ol",
+        "figure",
+        "table",
+        "tr",
+      ].includes(node.name)
+    )
+      return `\n\n${body}\n\n`;
+    if (node.name === "td" || node.name === "th") return `${body} | `;
+    return body;
+  }
+  return { title, segments, images, markdown: () => render(root).trim() };
+}
+
+const esc = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+// Only known Draft blocks are accepted; an unsupported attachment is an error,
+// never silently turned into a complete article.
+export function xDocument(input: unknown): string {
+  const data = input as {
+    tweet?: {
+      text?: string;
+      truncated?: boolean;
+      is_article?: boolean;
+      article?: unknown;
+      media?: { photos?: { url: string }[] };
+    };
+  };
+  const tweet = data?.tweet;
+  if (!tweet || tweet.truncated)
+    throw new Error("X 본문 전체를 확인하지 못했습니다.");
+  if (!tweet.article && !tweet.is_article && tweet.text?.trim()) {
+    return `<title>X 글</title><article><p>${esc(tweet.text)}</p>${(tweet.media?.photos ?? []).map((p) => `<img src="${esc(p.url)}">`).join("")}</article>`;
+  }
+  const article = tweet.article as {
+    title?: string;
+    truncated?: boolean;
+    media_entities?: {
+      media_id: string;
+      media_info?: { original_img_url?: string };
+    }[];
+    content?: {
+      blocks?: {
+        type: string;
+        text: string;
+        entityRanges?: {
+          key: string | number;
+          offset: number;
+          length: number;
+        }[];
+        inlineStyleRanges?: { style: string; offset: number; length: number }[];
+      }[];
+      entityMap?:
+        | {
+            key: string | number;
+            value: { type: string; data: Record<string, unknown> };
+          }[]
+        | Record<string, { type: string; data: Record<string, unknown> }>;
+    };
+  };
+  if (!article?.title || article.truncated || !article.content?.blocks?.length)
+    throw new Error("X 장문 전체를 가져오지 못했습니다.");
+  const entities = new Map(
+    Array.isArray(article.content.entityMap)
+      ? article.content.entityMap.map((e) => [String(e.key), e.value])
+      : Object.entries(article.content.entityMap ?? {}),
+  );
+  const media = new Map(
+    (article.media_entities ?? []).map((m) => [
+      m.media_id,
+      m.media_info?.original_img_url,
+    ]),
+  );
+  let html = `<title>${esc(article.title)}</title><article>`;
+  for (const block of article.content.blocks) {
+    if (block.type === "atomic") {
+      if (!block.entityRanges?.length)
+        throw new Error("X 첨부 내용을 확인하지 못했습니다.");
+      for (const key of new Set(block.entityRanges.map((r) => String(r.key)))) {
+        const entity = entities.get(key);
+        if (
+          entity?.type === "MARKDOWN" &&
+          typeof entity.data.markdown === "string"
+        ) {
+          const code = entity.data.markdown.match(
+            /^```[^\n]*\n([\s\S]*?)\n```\s*$/,
+          );
+          html += code
+            ? `<pre><code>${esc(code[1])}</code></pre>`
+            : `<p>${esc(entity.data.markdown)}</p>`;
+        } else if (
+          entity?.type === "MEDIA" &&
+          Array.isArray(entity.data.mediaItems)
+        ) {
+          for (const item of entity.data.mediaItems as {
+            mediaId: string;
+            mediaCategory: string;
+          }[]) {
+            if (item.mediaCategory !== "DraftTweetImage") continue;
+            const src = media.get(item.mediaId);
+            if (!src || !safeUrl(src))
+              throw new Error("X 이미지를 찾지 못했습니다.");
+            html += `<img src="${esc(src)}">`;
+          }
+        } else if (entity?.type === "DIVIDER") html += "<hr>";
+        else throw new Error("지원하지 않는 X 첨부 내용이 있습니다.");
+      }
+      continue;
+    }
+    const tag = (
+      {
+        unstyled: "p",
+        paragraph: "p",
+        "header-one": "h1",
+        "header-two": "h2",
+        "header-three": "h3",
+        "header-four": "h4",
+        blockquote: "blockquote",
+        "unordered-list-item": "li",
+        "ordered-list-item": "li",
+        "code-block": "pre",
+      } as Record<string, string>
+    )[block.type];
+    if (!tag || typeof block.text !== "string")
+      throw new Error("지원하지 않는 X 본문 형식입니다.");
+    const links = block.entityRanges ?? [],
+      styles = block.inlineStyleRanges ?? [];
+    const ranges = [...links, ...styles];
+    if (
+      ranges.some(
+        (r) =>
+          r.offset < 0 ||
+          r.length < 0 ||
+          r.offset + r.length > block.text.length,
+      )
+    )
+      throw new Error("X 본문 범위가 잘못되었습니다.");
+    const points = [
+      ...new Set([
+        0,
+        block.text.length,
+        ...ranges.flatMap((r) => [r.offset, r.offset + r.length]),
+      ]),
+    ].sort((a, b) => a - b);
+    let body = "";
+    for (let i = 0; i < points.length - 1; i++) {
+      const from = points[i],
+        to = points[i + 1];
+      let piece = esc(block.text.slice(from, to));
+      for (const r of styles.filter(
+        (s) => s.offset <= from && s.offset + s.length >= to,
+      )) {
+        const t = (
+          {
+            bold: "strong",
+            italic: "em",
+            code: "code",
+            strikethrough: "s",
+          } as Record<string, string>
+        )[r.style.toLowerCase()];
+        if (t) piece = `<${t}>${piece}</${t}>`;
+      }
+      for (const r of links.filter(
+        (s) => s.offset <= from && s.offset + s.length >= to,
+      )) {
+        const e = entities.get(String(r.key));
+        if (e?.type !== "LINK")
+          throw new Error("X 인라인 첨부를 확인하지 못했습니다.");
+        const href =
+          typeof e.data.url === "string" ? safeUrl(e.data.url) : null;
+        if (href) piece = `<a href="${esc(href)}">${piece}</a>`;
+      }
+      body += piece;
+    }
+    html +=
+      tag === "li"
+        ? `<${block.type === "ordered-list-item" ? "ol" : "ul"}><li>${body}</li></${block.type === "ordered-list-item" ? "ol" : "ul"}>`
+        : `<${tag}>${body}</${tag}>`;
+  }
+  return `${html}</article>`;
+}

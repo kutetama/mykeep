@@ -3,6 +3,7 @@ import { OfflineDownloadSync } from "@/components/OfflineDownloadSync";
 import FullPageSpinner from "@/components/ui/FullPageSpinner";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { Toaster } from "sonner-native";
+import { usePathname } from "expo-router";
 
 import { TRPCSettingsProvider } from "@karakeep/shared-react/providers/trpc-provider";
 
@@ -20,6 +21,7 @@ import { ReaderSettingsProvider } from "./readerSettings";
 import useAppSettings from "./settings";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const { settings, isLoading, load } = useAppSettings();
   const [queryClient] = useState(() => makeMobileQueryClient());
 
@@ -45,6 +47,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return <FullPageSpinner />;
   }
 
+  if (
+    pathname === "/" ||
+    pathname === "/sharing" ||
+    pathname.startsWith("/local")
+  ) {
+    return (
+      <>
+        {children}
+        <Toaster />
+      </>
+    );
+  }
   return (
     <PersistQueryClientProvider
       key={buster}

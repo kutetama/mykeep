@@ -61,6 +61,12 @@ export function getCloudArticle(scope: string, id: string, revision?: string) {
     return undefined;
   }
 }
+export function getCloudArticlesSnapshot(scope: string): CloudArticle[] {
+  const index = manifest(storage.getString(indexKey(scope)));
+  return (index?.articles ?? [])
+    .map((a) => getCloudArticle(scope, a.id, a.revision))
+    .filter((a): a is CloudArticle => !!a);
+}
 export function commitCloudLibrary(
   scope: string,
   index: CloudManifest,

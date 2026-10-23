@@ -12,6 +12,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider as NavThemeProvider } from "expo-router";
 import { Stack } from "expo-router/stack";
+import { usePathname } from "expo-router";
+import LocalLibraryCoordinator from "@/components/LocalLibraryCoordinator";
 import { ShareIntentProvider } from "expo-share-intent";
 import { StatusBar } from "expo-status-bar";
 import { StyledStack } from "@/components/navigation/stack";
@@ -24,6 +26,11 @@ import { cn } from "@/lib/utils";
 import { NAV_THEME } from "@/theme";
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  const deviceMode =
+    pathname === "/" ||
+    pathname === "/sharing" ||
+    pathname.startsWith("/local");
   useInitialAndroidBarSync();
   const { colorScheme, colors } = useColorScheme();
   const formSheetSurfaceOptions = getFormSheetSurfaceOptions(colors.background);
@@ -43,10 +50,16 @@ export default function RootLayout() {
                   <ShareIntentProvider>
                     <Providers>
                       <ShareCaptureRouter />
-                      <CloudSyncCoordinator />
-                      <CaptureQueueCoordinator />
-                      <EditQueueCoordinator />
-                      <ReadingPositionCoordinator />
+                      {deviceMode ? (
+                        <LocalLibraryCoordinator />
+                      ) : (
+                        <>
+                          <CloudSyncCoordinator />
+                          <CaptureQueueCoordinator />
+                          <EditQueueCoordinator />
+                          <ReadingPositionCoordinator />
+                        </>
+                      )}
                       {props.children}
                     </Providers>
                   </ShareIntentProvider>
@@ -70,6 +83,7 @@ export default function RootLayout() {
               headerShadowVisible: false,
             }}
           >
+            <Stack.Screen name="local" options={{ headerShown: false }} />
             <Stack.Screen
               name="dashboard"
               options={{

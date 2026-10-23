@@ -52,6 +52,9 @@ vi.mock("react-native", () => ({
   Share: { share: vi.fn() },
   Switch: () => null,
 }));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAwareScrollView: (p: Props) => createElement("div", null, p.children),
+}));
 vi.mock("expo-router", () => ({
   useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: "group-a" }),

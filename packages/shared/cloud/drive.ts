@@ -72,6 +72,7 @@ const zFile = z.object({
   name: z.string().optional(),
   mimeType: z.string().optional(),
   size: z.string().optional(),
+  createdTime: z.string().optional(),
   appProperties: z.record(z.string(), z.string()).optional(),
 });
 export type DriveFile = z.infer<typeof zFile>;
@@ -196,6 +197,40 @@ export class GoogleDriveClient {
         ),
       );
   }
+  async deviceFolders() {
+    const files: DriveFile[] = [];
+    let page: string | undefined;
+    const seen = new Set<string>();
+    do {
+      const params = new URLSearchParams({
+        q: "trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='mykeepDeviceLibrary' and value='1' }",
+        fields: "nextPageToken,files(id,name,appProperties)",
+        pageSize: "1000",
+        ...(page ? { pageToken: page } : {}),
+      });
+      const result = z
+        .object({ files: z.array(zFile), nextPageToken: z.string().optional() })
+        .parse(await this.json(`drive/v3/files?${params}`));
+      files.push(...result.files);
+      page = result.nextPageToken;
+      if (page && seen.has(page)) throw new DriveError("invalid_data");
+      if (page) seen.add(page);
+    } while (page);
+    return files.sort((a, b) => a.id.localeCompare(b.id));
+  }
+  async createDeviceFolder() {
+    return zFile.parse(
+      await this.json("drive/v3/files?fields=id", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "mykeep · 폰 보관함",
+          mimeType: "application/vnd.google-apps.folder",
+          appProperties: { mykeepDeviceLibrary: "1" },
+        }),
+      }),
+    );
+  }
   async createFolder(libraryId: string) {
     return zFile.parse(
       await this.json("drive/v3/files?fields=id", {
@@ -218,7 +253,8 @@ export class GoogleDriveClient {
       const q = new URLSearchParams({
         q: `'${folderId}' in parents and trashed = false`,
         pageSize: "1000",
-        fields: "nextPageToken,files(id,name,mimeType,size,appProperties)",
+        fields:
+          "nextPageToken,files(id,name,mimeType,size,createdTime,appProperties)",
         ...(page ? { pageToken: page } : {}),
       });
       const data = z
