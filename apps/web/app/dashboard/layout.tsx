@@ -13,6 +13,7 @@ import { TFunction } from "i18next";
 import {
   Archive,
   ClipboardList,
+  Compass,
   Highlighter,
   Home,
   Search,
@@ -61,6 +62,11 @@ export default async function Dashboard({
         name: t("common.home"),
         icon: <Home size={18} />,
         path: "/dashboard/bookmarks",
+      },
+      {
+        name: "자료 찾기",
+        icon: <Compass size={18} />,
+        path: "/dashboard/discover",
       },
       PluginManager.isRegistered(PluginType.Search)
         ? [

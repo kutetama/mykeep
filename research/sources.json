@@ -230,5 +230,17 @@
       "checked_on": "2026-10-22"
     }
   ],
+  "implementation_sources": [
+    {
+      "id": "mdn-pwa-share-target",
+      "title": "MDN 웹 앱 매니페스트 share_target",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target",
+      "source_type": "primary",
+      "checked_on": "2026-10-22",
+      "confirmed_summary": "설치된 PWA는 공유 대상 경로와 title/text/url 매개변수를 선언할 수 있다. POST 수신 후 303 이동을 권하며 입력 검증이 필요하다. 현재 지원 표는 Chrome Android 지원과 Safari iOS 미지원을 표시한다.",
+      "design_implication": "POST /capture는 원문 제목을 무시하고 URL만 추출하며 로그인 뒤 사용자 확인을 거쳐 저장한다. 모든 모바일 OS의 공유 메뉴 지원으로 안내하지 않는다.",
+      "limitations": "문서 확인과 가상 브라우저·HTTP 점검이다. 실제 휴대폰의 PWA 설치나 OS 공유 메뉴를 조작하지 않았다."
+    }
+  ],
   "current_direction": "Karakeep 기반 모바일 서비스 확장. 한국어 번역본을 저장하고 자동 수집 원문 사본은 보관하지 않으며 출처 URL은 유지한다."
 }

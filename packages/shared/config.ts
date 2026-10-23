@@ -80,6 +80,12 @@ const allEnv = z.object({
   OLLAMA_KEEP_ALIVE: z.string().optional(),
   CHAT_ENABLED: stringBool("false"),
   TRANSLATION_ENABLED: stringBool("true"),
+  DISCOVERY_SEARCH_URL: z
+    .string()
+    .url()
+    .refine((value) => ["http:", "https:"].includes(new URL(value).protocol))
+    .optional(),
+  DISCOVERY_SEARCH_TOKEN: z.string().optional(),
   TRANSLATION_MODEL: z.string().optional(),
   TRANSLATION_CHUNK_CHARS: z.coerce
     .number()
@@ -412,6 +418,10 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       maxChunks: val.TRANSLATION_MAX_CHUNKS,
       maxOutputTokens: val.TRANSLATION_MAX_OUTPUT_TOKENS,
       timeoutSec: val.TRANSLATION_TIMEOUT_SEC,
+    },
+    discovery: {
+      url: val.DISCOVERY_SEARCH_URL,
+      token: val.DISCOVERY_SEARCH_TOKEN,
     },
     experimentalFeatures: {
       semanticSearch: val.SEMANTIC_SEARCH_ENABLED,

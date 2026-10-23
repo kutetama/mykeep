@@ -8,7 +8,7 @@ Karakeep v0.34.1을 기반으로 만든 개인용 초기 버전이다. 링크를
 
 1. `Start-Karakeep.cmd`를 실행하면 서버·검색·백그라운드 작업이 시작된다. 창을 닫아도 서비스는 실행된다.
 2. 브라우저에서 가입한다. 첫 번째 사용자가 관리자가 된다.
-3. 새 항목에 URL을 붙여 넣고 저장한다. 번역 상태가 완료되면 한국어 본문을 읽고 메모·하이라이트·태그를 남긴다.
+3. **자료 찾기**에서 웹·X 검색을 열고 찾은 링크를 붙여 넣는다. 내 메모를 함께 적어 **한국어로 보관**을 누른다. 번역 상태가 완료되면 한국어 본문을 읽고 메모·하이라이트·태그를 남긴다. 기존 새 항목 입력도 사용할 수 있다.
 4. 번역본의 **Markdown** 버튼으로 본문·출처·요약·태그·하이라이트·메모를 한 파일로 내려받아 옵시디언에서 연다.
 5. 종료할 때는 `Stop-Karakeep.cmd`를 실행한다. 저장한 데이터는 유지된다.
 
@@ -44,6 +44,25 @@ node scripts/local-service.mjs start
 
 제공받은 모델 서버에서 262144 토큰 컨텍스트와 실제 번역 응답을 확인했다. 앱은 긴 문서를 구간별로 번역한다. 262K 전체를 한 번에 보내지 않는다. FP8 KV 캐시는 모델 서버의 실행 설정이며 앱 요청에서 설정하지 않는다.
 
+## 자료 찾기와 모바일 공유
+
+**자료 찾기**는 웹·X 검색 선택, 링크·공유 문장 붙여 넣기, 개인 메모, 한국어 저장을 제공한다. 현재 검색은 외부 사이트의 새 창에서 수행한다. 앱 안의 검색 결과 목록을 받을 수 있는 연결 구조는 구현했으며, 검색 공급자와 API는 아직 연결하지 않았다. 검색 결과의 제목·미리보기 문장은 화면에서만 사용하고 저장 요청에는 URL과 직접 작성한 메모만 보낸다.
+
+X의 `twitter.com`, 모바일 주소와 사진/동영상 접미 주소는 게시물 URL로 정리한다. 알려진 광고 추적 매개변수를 제거하며, 일반 웹페이지의 실제 검색 조건과 해시 경로는 유지한다. 같은 링크를 다시 저장하면 기존 자료를 재사용하고, 자료 찾기에서 입력한 메모는 기존 메모 뒤에 추가한다. 같은 메모를 재전송해도 한 번만 추가한다.
+
+설치형 웹 앱의 `share_target`은 `/capture`로 공유 내용을 받는다. 원문 제목은 무시하고 공유 문장에서 URL만 추출한다. 로그인 전이면 URL만 15분짜리 HttpOnly 쿠키에 보관하고 로그인 후 입력 화면으로 복원한다. **사용자가 저장 버튼을 누르기 전에는 자료를 만들지 않는다.** 링크 수신 후에는 303 응답으로 같은 접속 주소의 화면을 연다.
+
+OS 공유 메뉴의 웹 앱 지원은 브라우저마다 다르며, 설치된 PWA에서 사용하는 기능이다. 현재 [MDN 지원 표](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target)는 Chrome Android 지원, Safari iOS 미지원을 표시한다. 현재 LAN HTTP 환경에서 모든 휴대폰의 설치·공유 메뉴가 동작한다고 검증한 것은 아니다. 링크 붙여 넣기와 서버 공유 수신·로그인 복원은 가상 환경에서 검증했다.
+
+검색 API를 나중에 한꺼번에 연결할 때 사용하는 서버 설정:
+
+| 설정 | 의미 |
+| --- | --- |
+| `DISCOVERY_SEARCH_URL` | 검색 연결 서버의 HTTP(S) 주소. 비어 있으면 외부 검색만 제공 |
+| `DISCOVERY_SEARCH_TOKEN` | 연결 서버에 보낼 선택적 Bearer 토큰. 클라이언트에 노출하지 않음 |
+
+연결 서버 계약은 `POST {"query":"관심 주제","channel":"web 또는 x","limit":10}` → `{"results":[{"url":"https://...","title":"제목","description":"설명"}]}`이다. 15초 제한, 응답 256KiB 한도, URL 검증·중복 제거·개수 제한을 적용한다. X 검색에는 게시물 주소만 노출한다. 공급자별 인증·변환은 해당 연결 서버에 구현한다. 키가 없는데 가짜 결과를 보여 주거나 모델에 검색을 대신 시키지 않는다.
+
 ## 저장 정책
 
 - 원문 HTML·외국어 제목·설명은 처리 과정에서만 사용한다. 모든 번역 구간의 형식·누락 검사를 통과한 뒤 한국어 본문을 저장한다.
@@ -65,15 +84,19 @@ Node.js 24와 pnpm 11을 사용했다. 의존성 설치 후 `node scripts/build-
 ```sh
 # packages/shared
 pnpm --config.verify-deps-before-run=false exec vitest run translation.test.ts
+pnpm --config.verify-deps-before-run=false exec vitest run discovery.test.ts
 # apps/workers
 pnpm --config.verify-deps-before-run=false exec vitest run workers/translation/crawler.integration.test.ts
 # packages/trpc
 pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.test.ts
+pnpm --config.verify-deps-before-run=false exec vitest run routers/discovery.test.ts
 ```
 
 번역 단위 검사, 실제 SQLite 저장 경계 검사, 북마크·내보내기 접근 권한·메모 보존 검사를 제공한다. 웹·모바일·워커·tRPC 타입 검사와 웹·워커 빌드를 확인했다. `scripts/verify-e2e.mjs`는 실행 중인 서버에 별도 검증 계정을 생성해 실제 번역·중복 저장·한국어 검색·자동 요약·Markdown 다운로드를 검사한다. 기본 대상은 로컬 서버이며 다른 주소는 `VERIFY_ORIGIN`으로 지정한다. 검증 계정과 자료가 생성되므로 개인 운영 계정과 구분해 사용한다. 결과는 Git에서 제외한 `.local/verification.json`에 기록한다.
 
 가상 모바일 점검 결과와 수정 사항은 [2026-10-22 점검 기록](docs/QA_2026-10-22.md)에 정리했다.
+
+`node scripts/verify-capture.mjs`는 별도 검증 계정을 만들고 공유 수신·로그인 후 복원·본문 비보관·잘못된 입력 차단·자동 저장 방지를 실제 HTTP 요청으로 검사한다. 결과는 `.local/capture-verification.json`에 저장한다. OS의 공유 메뉴를 직접 조작하는 검사는 아니다.
 
 백업할 때는 서비스를 종료한 뒤 `.local/data`와 `.env.local`을 별도로 안전하게 복사한다. 검색 인덱스는 재구성할 수 있다. `.local`의 데이터·실행 파일·검증 계정·로그를 Git에 넣지 않는다.
 
@@ -81,4 +104,4 @@ pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.tes
 
 현재 목표는 모바일 브라우저에서 URL 저장 → 한국어 읽기 → 메모 → 검색 → 옵시디언 내보내기다. 반응형 화면 검수와 모바일 소스 타입 검사를 수행했으며 실제 휴대폰의 공유 메뉴·설치형 앱 검증은 별도로 필요하다.
 
-앱 내부의 웹·X 검색, X 스레드 전체 수집, 기존 자료의 일괄 전환, 여러 자료를 묶은 지식 정리, 외부망 상시 접속은 후속 범위다. 로그인·봇 차단·동적 렌더링 때문에 확보하지 못한 본문은 번역할 수 없다. PDF·이미지 링크는 현재 번역 미지원 상태를 표시한다. 원문을 다시 수집해 본문이 바뀌면 기존 하이라이트 위치를 확인해야 한다.
+검색 공급자 API의 실제 연결, X 스레드 전체 수집, 기존 자료의 일괄 전환, 여러 자료를 묶은 지식 정리, 외부망 상시 접속은 후속 범위다. 로그인·봇 차단·동적 렌더링 때문에 확보하지 못한 본문은 번역할 수 없다. PDF·이미지 링크는 현재 번역 미지원 상태를 표시한다. 원문을 다시 수집해 본문이 바뀌면 기존 하이라이트 위치를 확인해야 한다.

@@ -90,7 +90,10 @@ export default function CredentialsForm() {
               }
               return;
             }
-            router.replace("/");
+            // Reload the server session provider before mounting the dashboard.
+            // A client transition can briefly retain the anonymous session and
+            // redirect away after a pending share has already been consumed.
+            window.location.assign("/");
           })}
           className="space-y-4"
         >

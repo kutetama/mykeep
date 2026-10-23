@@ -4,14 +4,19 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Karakeep",
     short_name: "Karakeep",
-    description:
-      "The Bookmark Everything app. Hoard links, notes, and images and they will get automatically tagged AI.",
+    description: "찾은 자료를 한국어로 읽고 메모와 함께 쌓는 개인 보관함",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
+    share_target: {
+      action: "/capture",
+      method: "POST",
+      enctype: "application/x-www-form-urlencoded",
+      params: { title: "title", text: "text", url: "url" },
+    },
     icons: [
       {
         src: "/icons/logo-16.png",

@@ -253,6 +253,8 @@ export const zNewBookmarkRequestSchema = z.intersection(
     archived: z.boolean().optional(),
     favourited: z.boolean().optional(),
     note: z.string().optional(),
+    // Capture flows can add context without replacing an earlier personal note.
+    appendNote: z.boolean().optional(),
     summary: z.string().optional(),
     createdAt: z.coerce
       .date()

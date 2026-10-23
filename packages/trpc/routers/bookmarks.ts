@@ -216,6 +216,17 @@ const RESAVE_EXEMPT_SOURCES: ReadonlySet<ZBookmarkSource> = new Set([
   "import",
 ]);
 
+function appendPersonalNote(
+  existing: string | null | undefined,
+  incoming: string,
+) {
+  const note = incoming.trim();
+  if (!existing) return note;
+  if (!note || `\n\n${existing}\n\n`.includes(`\n\n${note}\n\n`))
+    return existing;
+  return `${existing}\n\n${note}`;
+}
+
 async function shouldUseLowPriorityQueues(
   ctx: AuthedContext,
 ): Promise<boolean> {
@@ -312,7 +323,13 @@ export const bookmarksAppRouter = router({
             ...(input.favourited !== undefined
               ? { favourited: input.favourited }
               : {}),
-            ...(input.note !== undefined ? { note: input.note } : {}),
+            ...(input.note !== undefined
+              ? {
+                  note: input.appendNote
+                    ? appendPersonalNote(alreadyExists.note, input.note)
+                    : input.note,
+                }
+              : {}),
             ...(input.summary !== undefined ? { summary: input.summary } : {}),
           };
           await ctx.db

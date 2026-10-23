@@ -32,7 +32,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { zSignUpSchema } from "@karakeep/shared/types/users";
-import { isMobileAppRedirect } from "@karakeep/shared/utils/redirectUrl";
 
 interface SignUpFormProps {
   redirectUrl: string;
@@ -137,11 +136,8 @@ export default function SignUpForm({ redirectUrl }: SignUpFormProps) {
                 );
                 return;
               }
-              if (isMobileAppRedirect(redirectUrl)) {
-                window.location.href = redirectUrl;
-              } else {
-                router.replace(redirectUrl);
-              }
+              // Refresh the server session before resolving a pending share.
+              window.location.href = redirectUrl;
             })}
             className="space-y-4"
           >

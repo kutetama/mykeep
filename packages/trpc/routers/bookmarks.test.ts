@@ -1071,6 +1071,40 @@ describe("Bookmark Routes", () => {
     });
   });
 
+  test<CustomTestContext>("capture adds a note on duplicate saves without erasing or repeating earlier notes", async ({
+    apiCallers,
+  }) => {
+    const api = apiCallers[0].bookmarks;
+    const original = await api.createBookmark({
+      type: BookmarkTypes.LINK,
+      url: "https://example.com/capture-note",
+      source: "mobile",
+      note: "기존 메모",
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const captured = await api.createBookmark({
+        type: BookmarkTypes.LINK,
+        url: "https://example.com/capture-note",
+        source: "mobile",
+        note: "새로운 관점\n\n다음 문단",
+        appendNote: true,
+      });
+      expect(captured.id).toBe(original.id);
+      expect(captured.note).toBe("기존 메모\n\n새로운 관점\n\n다음 문단");
+    }
+    const empty = await api.createBookmark({
+      type: BookmarkTypes.LINK,
+      url: "https://example.com/capture-note",
+      source: "mobile",
+      note: "",
+      appendNote: true,
+    });
+    expect(empty.note).toBe("기존 메모\n\n새로운 관점\n\n다음 문단");
+    expect((await api.getBookmark({ bookmarkId: original.id })).note).toBe(
+      empty.note,
+    );
+  });
+
   test<CustomTestContext>("re-saving a link from an exempt source stays a no-op", async ({
     apiCallers,
     db,

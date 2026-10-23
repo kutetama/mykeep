@@ -13,12 +13,13 @@ export default async function MobileSidebar({
   const { t } = await useTranslation();
   return (
     <aside className="w-full overflow-x-auto">
-      <ul className="flex justify-between space-x-2 border-b-black px-5 py-2 pt-5">
+      <ul className="flex justify-between gap-0.5 border-b-black px-2 py-2 pt-5">
         {items(t).map((item) => (
           <MobileSidebarItem
             key={item.name}
             logo={item.icon}
             path={item.path}
+            name={item.name}
           />
         ))}
       </ul>
