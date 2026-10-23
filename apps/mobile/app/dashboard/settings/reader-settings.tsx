@@ -18,7 +18,6 @@ import { useColorScheme } from "@/lib/useColorScheme";
 import { RotateCcw } from "lucide-react-native";
 
 import {
-  formatFontFamily,
   formatFontSize,
   formatLineHeight,
   READER_SETTING_CONSTRAINTS,
@@ -130,9 +129,9 @@ export default function ReaderSettingsPage() {
     <SettingsScreen>
       <View className="w-full gap-2">
         <Text className="px-1 text-sm font-medium text-muted-foreground">
-          Font Family
+          글꼴
           {localOverrides.fontFamily !== undefined && (
-            <Text className="text-blue-500"> (local)</Text>
+            <Text className="text-blue-500"> (이 기기)</Text>
           )}
         </Text>
         <SettingsGroup>
@@ -142,7 +141,13 @@ export default function ReaderSettingsPage() {
               <View key={fontFamily}>
                 {index > 0 ? <SettingsSeparator /> : null}
                 <SettingsChoiceRow
-                  label={formatFontFamily(fontFamily)}
+                  label={
+                    {
+                      serif: "명조 계열",
+                      sans: "고딕 계열",
+                      mono: "고정 너비",
+                    }[fontFamily]
+                  }
                   labelStyle={{
                     fontFamily: MOBILE_FONT_FAMILIES[fontFamily],
                   }}
@@ -157,9 +162,9 @@ export default function ReaderSettingsPage() {
 
       <View className="w-full gap-2">
         <Text className="px-1 text-sm font-medium text-muted-foreground">
-          Font Size ({formatFontSize(displayFontSize)})
+          글자 크기 ({formatFontSize(displayFontSize)})
           {localOverrides.fontSize !== undefined && (
-            <Text className="text-blue-500"> (local)</Text>
+            <Text className="text-blue-500"> (이 기기)</Text>
           )}
         </Text>
         <SettingsGroup>
@@ -169,6 +174,7 @@ export default function ReaderSettingsPage() {
             </Text>
             <Slider
               style={{ height: 40, flex: 1 }}
+              accessibilityLabel="글자 크기"
               value={displayFontSize}
               minimumValue={READER_SETTING_CONSTRAINTS.fontSize.min}
               maximumValue={READER_SETTING_CONSTRAINTS.fontSize.max}
@@ -188,9 +194,9 @@ export default function ReaderSettingsPage() {
 
       <View className="w-full gap-2">
         <Text className="px-1 text-sm font-medium text-muted-foreground">
-          Line Height ({formatLineHeight(displayLineHeight)})
+          줄 간격 ({formatLineHeight(displayLineHeight)})
           {localOverrides.lineHeight !== undefined && (
-            <Text className="text-blue-500"> (local)</Text>
+            <Text className="text-blue-500"> (이 기기)</Text>
           )}
         </Text>
         <SettingsGroup>
@@ -200,6 +206,7 @@ export default function ReaderSettingsPage() {
             </Text>
             <Slider
               style={{ height: 40, flex: 1 }}
+              accessibilityLabel="줄 간격"
               value={displayLineHeight}
               minimumValue={READER_SETTING_CONSTRAINTS.lineHeight.min}
               maximumValue={READER_SETTING_CONSTRAINTS.lineHeight.max}
@@ -217,7 +224,7 @@ export default function ReaderSettingsPage() {
 
       <View className="w-full gap-2">
         <Text className="px-1 text-sm font-medium text-muted-foreground">
-          Preview
+          미리보기
         </Text>
         <ReaderPreview
           ref={previewRef}
@@ -231,7 +238,7 @@ export default function ReaderSettingsPage() {
         <SettingsActionRow
           centered
           disabled={!hasLocalOverrides}
-          label="Save as Default (All Devices)"
+          label="모든 기기의 기본값으로 저장"
           onPress={handleSaveAsDefault}
           tone="primary"
         />
@@ -240,7 +247,7 @@ export default function ReaderSettingsPage() {
             <SettingsSeparator />
             <SettingsActionRow
               centered
-              label="Clear Local Overrides"
+              label="이 기기의 변경만 초기화"
               leading={
                 <RotateCcw size={16} color={isDark ? "#9ca3af" : "#6b7280"} />
               }
@@ -254,7 +261,7 @@ export default function ReaderSettingsPage() {
             <SettingsSeparator />
             <SettingsActionRow
               centered
-              label="Clear Server Defaults"
+              label="모든 기기의 기본값 초기화"
               leading={
                 <RotateCcw size={16} color={isDark ? "#9ca3af" : "#6b7280"} />
               }

@@ -1,31 +1,31 @@
 import type { Settings } from "@/lib/settings";
 
 const THEME_LABELS: Record<Settings["theme"], string> = {
-  dark: "Dark",
-  light: "Light",
-  system: "System",
+  dark: "어둡게",
+  light: "밝게",
+  system: "기기 설정에 맞춤",
 };
 
 const BOOKMARK_VIEW_LABELS: Record<Settings["defaultBookmarkView"], string> = {
-  browser: "Browser",
-  externalBrowser: "External Browser",
-  reader: "Reader",
+  browser: "앱 안에서 원문 사이트",
+  externalBrowser: "외부 브라우저",
+  reader: "저장한 본문",
 };
 
 const UPLOAD_QUALITY_OPTIONS = [
   {
-    description: "Smaller files and faster uploads",
-    label: "Data Saver",
+    description: "파일 크기를 줄여 빠르게 올립니다",
+    label: "데이터 절약",
     value: 0.2,
   },
   {
-    description: "A balance of detail and file size",
-    label: "Standard",
+    description: "화질과 파일 크기를 균형 있게 유지합니다",
+    label: "표준",
     value: 0.6,
   },
   {
-    description: "Keep the most image detail",
-    label: "Original",
+    description: "이미지의 세부 표현을 최대한 유지합니다",
+    label: "원본 화질",
     value: 1,
   },
 ] as const;

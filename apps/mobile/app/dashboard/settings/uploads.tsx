@@ -18,8 +18,8 @@ export default function UploadSettings() {
   return (
     <SettingsScreen>
       <SettingsGroup
-        header="Image quality"
-        footer="This controls image compression when adding an image bookmark."
+        header="이미지 화질"
+        footer="이미지를 자료로 추가할 때 적용할 압축 정도입니다."
       >
         {UPLOAD_QUALITY_OPTIONS.map((option, index) => {
           const isSelected = selectedLabel === option.label;

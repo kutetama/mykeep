@@ -5,6 +5,7 @@ import {
   commitCloudLibrary,
   getCloudArticle,
   saveCloudReadingPosition,
+  createCloudPositionRecorder,
   getCloudReadingPosition,
   getCloudKnowledge,
 } from "./cloudLibrary";
@@ -77,6 +78,17 @@ function manifest(articles: CloudArticle[]): CloudManifest {
 }
 beforeEach(() => clearCloudLibrary());
 describe("durable Drive copies", () => {
+  it("rejects late reader callbacks after logout even when the same account reconnects", () => {
+    const old = createCloudPositionRecorder("a", "article", "revision");
+    expect(old(500)).toBe(true);
+    clearCloudLibrary();
+    const fresh = createCloudPositionRecorder("a", "article", "revision");
+    expect(fresh(200)).toBe(true);
+    expect(old(800)).toBe(false);
+    expect(getCloudReadingPosition("a", "article", "revision")).toBe(200);
+    expect(fresh(Number.NaN)).toBe(false);
+    expect(getCloudReadingPosition("a", "article", "revision")).toBe(200);
+  });
   it("restores complete knowledge atomically, isolates accounts and clears on logout", () => {
     const knowledge: CloudKnowledge = {
       schemaVersion: 1,

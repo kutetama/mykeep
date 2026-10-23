@@ -34,10 +34,11 @@ import useAppSettings from "@/lib/settings";
 import { formatStorageSize, megabytesToBytes } from "@/lib/storageSize";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
+import { ko } from "date-fns/locale";
 
 const RECENT_LIMIT_MENU = RECENT_LIMIT_OPTIONS.map((value) => ({
   value,
-  label: `${value} articles`,
+  label: `${value}개 글`,
 }));
 
 const BUDGET_MENU = BUDGET_MB_OPTIONS.map((value) => ({
@@ -45,48 +46,46 @@ const BUDGET_MENU = BUDGET_MB_OPTIONS.map((value) => ({
   label: formatStorageSize(megabytesToBytes(value)),
 }));
 
-function pluralize(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
 function statusTitle(status: OfflineSyncStatus) {
   switch (status.phase) {
     case "checking":
-      return "Checking for new articles…";
+      return "새 글을 확인하고 있습니다…";
     case "downloading":
-      return "Downloading articles…";
+      return "글을 내려받고 있습니다…";
     case "wifi":
-      return "Waiting for Wi-Fi";
+      return "Wi-Fi 연결을 기다립니다";
     case "offline":
-      return "Waiting for a connection";
+      return "연결을 기다립니다";
     case "paused":
-      return "Paused";
+      return "일시 중지됨";
     case "error":
-      return "Couldn't check for new articles";
+      return "새 글을 확인하지 못했습니다";
     case "ready":
       if (status.budgetReached) {
-        return "Storage limit reached";
+        return "기기 저장 한도에 도달했습니다";
       }
-      return status.failed > 0 ? "Some articles are missing" : "Up to date";
+      return status.failed > 0
+        ? "일부 글을 내려받지 못했습니다"
+        : "내려받기를 마쳤습니다";
     case "idle":
     case "disabled":
-      return "Not checked yet";
+      return "아직 확인하지 않았습니다";
   }
 }
 
 function statusNotes(status: OfflineSyncStatus) {
   const notes: string[] = [];
   if (status.phase === "error") {
-    notes.push("Articles that were already downloaded are still available.");
+    notes.push("이미 내려받은 글은 계속 읽을 수 있습니다.");
   }
   if (status.failed > 0) {
     notes.push(
-      `${pluralize(status.failed, "article")} couldn't be downloaded yet. Some may still be processing on the server.`,
+      `${status.failed}개 글을 아직 내려받지 못했습니다. 서버에서 처리 중인 글일 수 있습니다.`,
     );
   }
   if (status.budgetReached) {
     notes.push(
-      "Raise the storage limit or keep fewer articles to download the rest.",
+      "저장 한도를 늘리거나 내려받을 글 수를 줄이면 나머지도 받을 수 있습니다.",
     );
   }
   return notes;
@@ -148,12 +147,12 @@ export default function OfflineContent() {
 
   const confirmRemoveAll = () => {
     Alert.alert(
-      "Remove all offline content?",
-      "Every downloaded article is removed from this device, and automatic downloads are turned off.",
+      "내려받은 서버 글을 모두 지울까요?",
+      "이 기기에 내려받은 서버 글 사본을 지우고 자동 내려받기를 끕니다. 서버의 글과 Drive 사본은 유지됩니다.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: "취소", style: "cancel" },
         {
-          text: "Remove All",
+          text: "모두 지우기",
           style: "destructive",
           onPress: () => {
             cancelOfflineDownloads();
@@ -172,17 +171,17 @@ export default function OfflineContent() {
 
   const confirmClearRecentCache = () => {
     Alert.alert(
-      "Clear recent cache?",
-      "Downloaded articles are kept. Everything else will be cached again as you browse.",
+      "최근 열어 본 자료의 임시 저장분을 지울까요?",
+      "따로 내려받은 글은 유지됩니다. 최근 열어 본 자료의 임시 저장분은 다시 열 때 받습니다.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: "취소", style: "cancel" },
         {
-          text: "Clear Cache",
+          text: "임시 저장분 지우기",
           style: "destructive",
           onPress: () => {
             queryClient.clear();
             clearPersistedCache();
-            toast({ message: "Recent cache cleared" });
+            toast({ message: "최근 자료의 임시 저장분을 지웠습니다" });
           },
         },
       ],
@@ -194,15 +193,16 @@ export default function OfflineContent() {
   return (
     <SettingsScreen>
       <Text className="px-1 text-sm text-muted-foreground">
-        Keep articles on this device so you can read them without a connection.
+        서버 글을 이 기기에 내려받으면 연결 없이 읽을 수 있습니다. Drive 사본은
+        ‘보관·동기화’에서 관리합니다.
       </Text>
 
       <SettingsGroup
-        header="Automatic downloads"
-        footer="Recent articles keeps your newest unarchived articles, replacing the oldest as new ones arrive."
+        header="자동 내려받기"
+        footer="보관 처리하지 않은 최신 글을 유지합니다. 새 글이 들어오면 오래된 자동 내려받기 사본을 교체합니다."
       >
         <SettingsToggleRow
-          label="Recent articles"
+          label="최근 글"
           onValueChange={(recentEnabled) =>
             updateOfflineDownloadPrefs(scope, (current) => ({
               ...current,
@@ -215,7 +215,7 @@ export default function OfflineContent() {
           <>
             <SettingsSeparator />
             <SettingsMenuRow
-              label="Keep"
+              label="유지할 글 수"
               onSelect={(recentLimit) =>
                 updateOfflineDownloadPrefs(scope, (current) => ({
                   ...current,
@@ -229,22 +229,22 @@ export default function OfflineContent() {
         ) : null}
         <SettingsSeparator />
         <SettingsNavigationRow
-          label="Lists"
+          label="내려받을 목록"
           onPress={() => router.push("/dashboard/settings/offline-lists")}
           value={
             prefs.listIds.length > 0
-              ? `${prefs.listIds.length} selected`
-              : "None"
+              ? `${prefs.listIds.length}개 선택`
+              : "선택 없음"
           }
         />
       </SettingsGroup>
 
       <SettingsGroup
-        header="Storage & network"
-        footer="Lists take priority over recent articles when space runs out. Articles you save yourself are never removed automatically."
+        header="저장 공간과 연결"
+        footer="공간이 부족하면 선택한 목록을 최근 글보다 먼저 받습니다. 직접 내려받은 글은 자동으로 지우지 않습니다."
       >
         <SettingsMenuRow
-          label="Storage limit"
+          label="기기 저장 한도"
           onSelect={(budgetMb) =>
             updateOfflineDownloadPrefs(scope, (current) => ({
               ...current,
@@ -256,7 +256,7 @@ export default function OfflineContent() {
         />
         <SettingsSeparator />
         <SettingsToggleRow
-          label="Download only on Wi-Fi"
+          label="Wi-Fi에서만 내려받기"
           onValueChange={(wifiOnly) =>
             updateOfflineDownloadPrefs(scope, (current) => ({
               ...current,
@@ -269,8 +269,8 @@ export default function OfflineContent() {
 
       {autoEnabled ? (
         <SettingsGroup
-          header="Status"
-          footer="Articles download while the app is open. Open it before going offline to be sure you have the latest."
+          header="내려받기 상태"
+          footer="앱이 열려 있는 동안 내려받습니다. 연결이 끊기기 전에 앱을 열어 완료 여부를 확인해 주세요."
         >
           <View className="gap-2 px-4 py-2">
             <View className="flex-row items-center justify-between gap-3">
@@ -283,10 +283,10 @@ export default function OfflineContent() {
             </View>
             {status.total > 0 ? <DownloadProgress status={status} /> : null}
             <Text variant="footnote" color="tertiary">
-              {formatStorageSize(usedBytes)} of{" "}
-              {formatStorageSize(megabytesToBytes(prefs.budgetMb))} used
+              {formatStorageSize(usedBytes)} /{" "}
+              {formatStorageSize(megabytesToBytes(prefs.budgetMb))} 사용
               {status.lastCheckedAt !== undefined
-                ? ` · Checked ${formatDistanceToNow(status.lastCheckedAt, { addSuffix: true })}`
+                ? ` · ${formatDistanceToNow(status.lastCheckedAt, { addSuffix: true, locale: ko })} 확인`
                 : ""}
             </Text>
             {notes.map((note) => (
@@ -299,7 +299,7 @@ export default function OfflineContent() {
           <SettingsActionRow
             disabled={isBusy}
             isLoading={isBusy}
-            label="Download now"
+            label="지금 내려받기"
             onPress={() => void refreshOfflineDownloads({ force: true })}
             tone="primary"
           />
@@ -308,12 +308,12 @@ export default function OfflineContent() {
 
       <View className="gap-1.5">
         <SectionHeader
-          title="On this device"
+          title="이 기기에 있는 서버 글"
           detail={formatStorageSize(usedBytes)}
         />
-        <SettingsGroup footer="Downloads include the article text and its images. Videos, PDFs and other attachments aren't downloaded.">
+        <SettingsGroup footer="글 본문과 이미지를 내려받습니다. 동영상, PDF, 기타 첨부 파일은 포함하지 않습니다.">
           <SettingsNavigationRow
-            label="Downloaded articles"
+            label="내려받은 글"
             onPress={() => router.push("/dashboard/settings/offline-articles")}
             value={String(offlineLibrary.length)}
           />
@@ -321,7 +321,7 @@ export default function OfflineContent() {
             <>
               <SettingsSeparator />
               <SettingsActionRow
-                label="Remove all offline content"
+                label="내려받은 서버 글 모두 지우기"
                 onPress={confirmRemoveAll}
               />
             </>
@@ -331,12 +331,12 @@ export default function OfflineContent() {
 
       <View className="gap-1.5">
         <SectionHeader
-          title="Recent cache"
+          title="최근 자료 임시 저장분"
           detail={formatStorageSize(recentCacheSize)}
         />
         <SettingsGroup>
           <SettingsActionRow
-            label="Clear recent cache"
+            label="최근 자료 임시 저장분 지우기"
             onPress={confirmClearRecentCache}
           />
         </SettingsGroup>

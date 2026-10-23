@@ -267,33 +267,33 @@ export default function Dashboard() {
         options={{
           ...settingsScreenOptions,
           headerTitle: "설정",
-          title: "Settings",
+          title: "설정",
         }}
       />
       <Stack.Screen
         name="settings/reading"
         options={{
           ...settingsScreenOptions,
-          headerBackTitle: "Settings",
+          headerBackTitle: "설정",
           headerTitle: "한국어로 읽기",
-          title: "Reader View",
+          title: "읽기 화면",
         }}
       />
       <Stack.Screen
         name="settings/uploads"
         options={{
           ...settingsScreenOptions,
-          headerBackTitle: "Settings",
-          headerTitle: "Uploads",
-          title: "Uploads",
+          headerBackTitle: "설정",
+          headerTitle: "이미지 업로드",
+          title: "이미지 업로드",
         }}
       />
       <Stack.Screen
         name="settings/theme"
         options={{
           ...settingsScreenOptions,
-          title: "Theme",
-          headerTitle: "Theme",
+          title: "화면 테마",
+          headerTitle: "화면 테마",
           headerBackTitle: "뒤로",
         }}
       />
@@ -301,8 +301,8 @@ export default function Dashboard() {
         name="settings/bookmark-default-view"
         options={{
           ...settingsScreenOptions,
-          title: "Open Bookmarks In",
-          headerTitle: "Open Bookmarks In",
+          title: "글을 여는 방식",
+          headerTitle: "글을 여는 방식",
           headerBackTitle: "뒤로",
         }}
       />
@@ -310,8 +310,8 @@ export default function Dashboard() {
         name="settings/reader-settings"
         options={{
           ...settingsScreenOptions,
-          title: "Text and Layout",
-          headerTitle: "Text and Layout",
+          title: "글자와 줄 간격",
+          headerTitle: "글자와 줄 간격",
           headerBackTitle: "뒤로",
         }}
       />
@@ -319,8 +319,8 @@ export default function Dashboard() {
         name="settings/offline"
         options={{
           ...settingsScreenOptions,
-          title: "Downloads",
-          headerTitle: "Downloads",
+          title: "기기 내려받기",
+          headerTitle: "기기 내려받기",
           headerBackTitle: "뒤로",
         }}
       />
@@ -328,8 +328,8 @@ export default function Dashboard() {
         name="settings/offline-lists"
         options={{
           ...settingsScreenOptions,
-          title: "Lists",
-          headerTitle: "Keep Lists Offline",
+          title: "목록",
+          headerTitle: "내려받을 목록",
           headerBackTitle: "뒤로",
         }}
       />
@@ -337,8 +337,8 @@ export default function Dashboard() {
         name="settings/offline-articles"
         options={{
           ...settingsScreenOptions,
-          title: "Downloaded Articles",
-          headerTitle: "Downloaded Articles",
+          title: "내려받은 글",
+          headerTitle: "내려받은 글",
           headerBackTitle: "뒤로",
         }}
       />
@@ -346,8 +346,8 @@ export default function Dashboard() {
         name="settings/usage"
         options={{
           ...settingsScreenOptions,
-          title: "Statistics",
-          headerTitle: "Statistics",
+          title: "사용 현황",
+          headerTitle: "사용 현황",
           headerBackTitle: "뒤로",
         }}
       />
@@ -355,8 +355,8 @@ export default function Dashboard() {
         name="settings/toolbar-settings"
         options={{
           ...settingsScreenOptions,
-          title: "Reader Toolbar",
-          headerTitle: "Reader Toolbar",
+          title: "읽기 도구 모음",
+          headerTitle: "읽기 도구 모음",
           headerBackTitle: "뒤로",
         }}
       />

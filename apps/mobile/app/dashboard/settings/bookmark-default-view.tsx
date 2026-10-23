@@ -8,6 +8,7 @@ import {
 } from "@/components/settings/settings-list";
 import { useToast } from "@/components/ui/Toast";
 import useAppSettings from "@/lib/settings";
+import { BOOKMARK_VIEW_LABELS } from "@/lib/settings-display";
 
 export default function BookmarkDefaultViewSettings() {
   const router = useRouter();
@@ -23,13 +24,13 @@ export default function BookmarkDefaultViewSettings() {
         defaultBookmarkView: mode,
       });
       toast({
-        message: "Bookmark opening preference updated",
+        message: "글을 여는 방식을 바꿨습니다",
         showProgress: false,
       });
       router.back();
     } catch {
       toast({
-        message: "Something went wrong",
+        message: "설정을 저장하지 못했습니다. 다시 시도해 주세요.",
         variant: "destructive",
         showProgress: false,
       });
@@ -40,18 +41,12 @@ export default function BookmarkDefaultViewSettings() {
 
   return (
     <SettingsScreen>
-      <SettingsGroup footer="Choose what opens when you tap a bookmark.">
+      <SettingsGroup footer="글을 눌렀을 때 여는 화면입니다. 번역 상태가 있는 글은 저장한 본문을 먼저 엽니다.">
         {modes.map((mode, index) => (
           <View key={mode}>
             {index > 0 ? <SettingsSeparator /> : null}
             <SettingsChoiceRow
-              label={
-                {
-                  browser: "Browser",
-                  externalBrowser: "External Browser",
-                  reader: "Reader",
-                }[mode]
-              }
+              label={BOOKMARK_VIEW_LABELS[mode]}
               onPress={() => void handleUpdate(mode)}
               selected={settings.defaultBookmarkView === mode}
             />

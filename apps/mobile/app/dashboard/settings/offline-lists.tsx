@@ -43,11 +43,11 @@ export default function OfflineLists() {
   return (
     <SettingsScreen>
       <Text className="px-1 text-sm text-muted-foreground">
-        Articles in these lists are downloaded, including ones added later.
-        Nested lists have to be selected separately.
+        선택한 목록의 글과 나중에 추가되는 글을 내려받습니다. 하위 목록은 따로
+        선택해 주세요.
       </Text>
       <ListPicker
-        emptyMessage="You don't have any lists yet"
+        emptyMessage="아직 만든 목록이 없습니다"
         onSelect={(listId) =>
           setListKeptOffline(scope, listId, !prefs.listIds.includes(listId))
         }

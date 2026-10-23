@@ -12,6 +12,7 @@ import type {
 } from "@karakeep/shared/cloud/types";
 
 const storage = createMMKV({ id: "mykeep-cloud-library" });
+let generation = 0;
 const indexKey = (scope: string) => `index:${encodeURIComponent(scope)}`;
 const recordKey = (scope: string, revision: string) =>
   `article:${encodeURIComponent(scope)}:${revision}`;
@@ -105,7 +106,20 @@ export function commitCloudLibrary(
       storage.remove(key);
 }
 export function clearCloudLibrary() {
+  generation++;
   storage.clearAll();
+}
+export function createCloudPositionRecorder(
+  scope: string,
+  id: string,
+  revision: string,
+) {
+  const version = generation;
+  return (offset: number) => {
+    if (version !== generation || !Number.isFinite(offset)) return false;
+    saveCloudReadingPosition(scope, id, revision, offset);
+    return true;
+  };
 }
 export function saveCloudReadingPosition(
   scope: string,

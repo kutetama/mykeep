@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Pressable, View } from "react-native";
-import { useKeepAwake } from "expo-keep-awake";
+import ReaderWakeLock from "@/components/reader/ReaderWakeLock";
 import {
   Stack,
   useLocalSearchParams,
@@ -29,11 +29,6 @@ import { useColorScheme } from "nativewind";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { getBookmarkRefreshInterval } from "@karakeep/shared/utils/bookmarkUtils";
-
-function KeepScreenOn() {
-  useKeepAwake();
-  return null;
-}
 
 export default function BookmarkView() {
   const focused = useIsFocused();
@@ -125,7 +120,7 @@ export default function BookmarkView() {
       style={{ flex: 1 }}
       behavior="height"
     >
-      {focused && settings.keepScreenOnWhileReading && <KeepScreenOn />}
+      <ReaderWakeLock />
       <Stack.Screen
         options={{
           headerTitle: title ?? "",

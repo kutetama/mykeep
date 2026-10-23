@@ -6,6 +6,7 @@ import {
   SettingsSeparator,
 } from "@/components/settings/settings-list";
 import useAppSettings from "@/lib/settings";
+import { THEME_LABELS } from "@/lib/settings-display";
 
 export default function ThemePage() {
   const { settings, setSettings } = useAppSettings();
@@ -19,13 +20,7 @@ export default function ThemePage() {
           <View key={theme}>
             {index > 0 ? <SettingsSeparator /> : null}
             <SettingsChoiceRow
-              label={
-                {
-                  dark: "Dark Mode",
-                  light: "Light Mode",
-                  system: "System",
-                }[theme]
-              }
+              label={THEME_LABELS[theme]}
               onPress={() => setSettings({ ...settings, theme })}
               selected={settings.theme === theme}
             />

@@ -4,11 +4,15 @@ import { useTRPC } from "@karakeep/shared-react/trpc";
 import { useReadingProgress } from "@karakeep/shared-react/hooks/reading-progress";
 import {
   useReadingPositions,
-  createPositionRecorder,
   createPositionObserver,
 } from "./readingPositions";
+import { createArticleReadingRecorder } from "./readingSession";
 
-export function useMobileReadingProgress(scope: string, bookmarkId: string) {
+export function useMobileReadingProgress(
+  scope: string,
+  bookmarkId: string,
+  title: string,
+) {
   const api = useTRPC();
   const query = useQuery(
     api.bookmarks.getReadingProgress.queryOptions({ bookmarkId }),
@@ -26,8 +30,8 @@ export function useMobileReadingProgress(scope: string, bookmarkId: string) {
             percent: query.data.readingProgressPercent,
           };
   const save = useMemo(
-    () => createPositionRecorder(scope, bookmarkId),
-    [scope, bookmarkId],
+    () => createArticleReadingRecorder(scope, bookmarkId, title),
+    [scope, bookmarkId, title],
   );
   const observe = useMemo(
     () => createPositionObserver(scope, bookmarkId),

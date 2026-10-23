@@ -14,22 +14,22 @@ export default function ReaderViewSettings() {
 
   return (
     <SettingsScreen>
-      <SettingsGroup header="Reader">
+      <SettingsGroup header="읽기 화면">
         <SettingsNavigationRow
-          label="Text and layout"
+          label="글자와 줄 간격"
           onPress={() => router.push("/dashboard/settings/reader-settings")}
         />
         <SettingsSeparator />
         <SettingsNavigationRow
-          label="Reader toolbar"
+          label="읽기 도구 모음"
           onPress={() => router.push("/dashboard/settings/toolbar-settings")}
         />
       </SettingsGroup>
 
-      <SettingsGroup header="Behavior">
+      <SettingsGroup header="읽는 동안">
         <SettingsToggleRow
           disabled={isLoading}
-          label="Keep screen awake"
+          label="읽기 화면 켜두기"
           onValueChange={(keepScreenOnWhileReading) =>
             setSettings({ ...settings, keepScreenOnWhileReading })
           }

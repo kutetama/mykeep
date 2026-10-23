@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import Markdown from "react-native-markdown-display";
@@ -10,11 +10,12 @@ import { getOfflineLibraryScope } from "@/lib/offlineLibrary";
 import {
   useCloudLibrary,
   getCloudReadingPosition,
-  saveCloudReadingPosition,
+  createCloudPositionRecorder,
 } from "@/lib/cloudLibrary";
 import { useReaderSettings, MOBILE_FONT_FAMILIES } from "@/lib/readerSettings";
 import { normalizeCaptureUrl } from "@karakeep/shared/discovery";
 import { useReadingRecorder } from "@/lib/readingHistory";
+import ReaderWakeLock from "@/components/reader/ReaderWakeLock";
 import type {
   CloudArticle,
   CloudKnowledge,
@@ -31,6 +32,10 @@ function Reader({
 }) {
   const { colors } = useColorScheme();
   const recordReading = useReadingRecorder(scope);
+  const savePosition = useMemo(
+    () => createCloudPositionRecorder(scope, article.id, article.revision),
+    [scope, article.id, article.revision],
+  );
   const { settings: reading } = useReaderSettings();
   const scroll = useRef<ScrollView>(null);
   const userScrolled = useRef(false);
@@ -83,12 +88,7 @@ function Reader({
       }}
       onScroll={(e) => {
         if (!userScrolled.current) return;
-        saveCloudReadingPosition(
-          scope,
-          article.id,
-          article.revision,
-          e.nativeEvent.contentOffset.y,
-        );
+        if (!savePosition(e.nativeEvent.contentOffset.y)) return;
         if (e.nativeEvent.contentOffset.y > 100)
           recordReading({
             id: article.id,
@@ -97,6 +97,7 @@ function Reader({
           });
       }}
     >
+      <ReaderWakeLock />
       <Stack.Screen
         options={{
           title: "내 서재",

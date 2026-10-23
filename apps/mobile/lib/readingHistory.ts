@@ -29,21 +29,33 @@ export function rememberReading(
   item: Omit<RecentReading, "updatedAt">,
   now = Date.now(),
 ) {
+  const history = getReadingHistory(scope);
+  const current = history[0];
+  const title = item.title.slice(0, 300);
+  // Keep every position durable without rewriting the same Home card on each
+  // throttled scroll. Switching article/source/title is still immediate.
+  if (
+    current?.id === item.id &&
+    current.title === title &&
+    current.source === item.source &&
+    now >= current.updatedAt &&
+    now - current.updatedAt < 10000
+  )
+    return;
   storage.set(
     key(scope),
     JSON.stringify(
       [
-        { ...item, title: item.title.slice(0, 300), updatedAt: now },
-        ...getReadingHistory(scope).filter((r) => r.id !== item.id),
+        { ...item, title, updatedAt: now },
+        ...history.filter((r) => r.id !== item.id),
       ].slice(0, 10),
     ),
   );
 }
 export function forgetReading(scope: string, id: string) {
-  storage.set(
-    key(scope),
-    JSON.stringify(getReadingHistory(scope).filter((r) => r.id !== id)),
-  );
+  const history = getReadingHistory(scope);
+  if (!history.some((r) => r.id === id)) return;
+  storage.set(key(scope), JSON.stringify(history.filter((r) => r.id !== id)));
 }
 export function clearReadingHistory() {
   generation++;

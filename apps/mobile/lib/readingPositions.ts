@@ -123,11 +123,11 @@ export function createPositionRecorder(scope: string, bookmarkId: string) {
       version !== generation ||
       revision !== revisions.get(revisionKey(scope, bookmarkId))
     )
-      return;
+      return false;
     const position = zReadingPosition.parse(value);
     const entries = getReadingPositions(scope);
     const current = entries.find((e) => e.bookmarkId === bookmarkId);
-    if (current && sameReadingPosition(current.position, position)) return;
+    if (current && sameReadingPosition(current.position, position)) return true;
     write(scope, [
       ...entries.filter((e) => e.bookmarkId !== bookmarkId),
       {
@@ -142,6 +142,7 @@ export function createPositionRecorder(scope: string, bookmarkId: string) {
         ...(current?.state === "synced" ? { state: "pending" as const } : {}),
       },
     ]);
+    return true;
   };
 }
 export function resolveReadingConflict(

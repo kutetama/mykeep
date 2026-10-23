@@ -7,7 +7,7 @@ import { useColorScheme } from "@/lib/useColorScheme";
 import { ZReaderFontFamily } from "@karakeep/shared/types/users";
 
 const PREVIEW_TEXT =
-  "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. How vexingly quick daft zebras jump!";
+  "오늘 발견한 좋은 글을 내 서재에 담습니다. 읽기 편한 글자 크기와 줄 간격을 골라 보세요. 중요한 문장은 다시 읽고, 떠오른 생각은 나만의 메모로 남깁니다. mykeep 123";
 
 export interface ReaderPreviewRef {
   updateStyles: (
