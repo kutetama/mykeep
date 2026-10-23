@@ -3,6 +3,7 @@ import "expo-dev-client";
 
 import ShareCaptureRouter from "@/components/ShareCaptureRouter";
 import CloudSyncCoordinator from "@/components/CloudSyncCoordinator";
+import CaptureQueueCoordinator from "@/components/CaptureQueueCoordinator";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -41,6 +42,7 @@ export default function RootLayout() {
                     <Providers>
                       <ShareCaptureRouter />
                       <CloudSyncCoordinator />
+                      <CaptureQueueCoordinator />
                       {props.children}
                     </Providers>
                   </ShareIntentProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +24,7 @@ import {
   getOfflineLibraryScope,
   useOfflineLibrary,
 } from "@/lib/offlineLibrary";
+import { useCaptureQueue } from "@/lib/captureQueue";
 import { useSession } from "@/lib/session";
 import {
   BOOKMARK_VIEW_LABELS,
@@ -40,6 +41,9 @@ export default function Settings() {
   const api = useTRPC();
   const { logout } = useSession();
   const { settings, isLoading } = useAppSettings();
+  const pendingCaptures = useCaptureQueue(
+    getOfflineLibraryScope(settings),
+  ).filter((e) => e.state !== "done");
   const offlineLibrary = useOfflineLibrary(getOfflineLibraryScope(settings));
   const { data, error } = useQuery(api.users.whoami.queryOptions());
   const {
@@ -71,12 +75,6 @@ export default function Settings() {
     }),
   );
 
-  useEffect(() => {
-    if (error?.data?.code === "UNAUTHORIZED") {
-      logout();
-    }
-  }, [error?.data?.code, logout]);
-
   const closePasswordModal = () => {
     setShowPasswordModal(false);
     setPassword("");
@@ -105,6 +103,12 @@ export default function Settings() {
 
   return (
     <SettingsScreen>
+      {error && (
+        <Text accessibilityRole="alert" className="text-muted-foreground">
+          계정 정보를 확인하지 못했습니다. 연결을 확인해 주세요. 대기 중인
+          링크와 메모는 이 기기에 남아 있습니다.
+        </Text>
+      )}
       <UserProfileHeader
         image={data?.image}
         name={data?.name}
@@ -142,7 +146,7 @@ export default function Settings() {
 
       <SettingsGroup header="Data">
         <SettingsNavigationRow
-          label="Google Drive · 클라우드 서재"
+          label="보관·동기화"
           onPress={() => router.push("/dashboard/cloud")}
         />
         <SettingsSeparator />
@@ -159,7 +163,25 @@ export default function Settings() {
       </SettingsGroup>
 
       <SettingsGroup header="Account">
-        <SettingsActionRow label="Log Out" onPress={logout} />
+        <SettingsActionRow
+          label="로그아웃"
+          onPress={() => {
+            if (pendingCaptures.length)
+              Alert.alert(
+                "전송하지 않은 글이 있습니다",
+                `대기 중인 ${pendingCaptures.length}개의 링크와 메모가 이 기기에서 지워집니다. 먼저 전송하거나 필요한 내용을 복사해 주세요.`,
+                [
+                  { text: "돌아가기", style: "cancel" },
+                  {
+                    text: "대기 자료를 지우고 로그아웃",
+                    style: "destructive",
+                    onPress: logout,
+                  },
+                ],
+              );
+            else logout();
+          }}
+        />
         <SettingsSeparator />
         <SettingsActionRow
           disabled={isDeleting}

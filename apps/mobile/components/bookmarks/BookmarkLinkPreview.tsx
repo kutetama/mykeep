@@ -310,15 +310,15 @@ export function BookmarkLinkReaderPreview({
           <BookOpen size={16} className="text-muted-foreground" />
           <Text className="flex-1 text-sm text-muted-foreground">
             {bannerPercent && bannerPercent > 0
-              ? `Continue where you left off (${bannerPercent}%)`
-              : "Continue where you left off"}
+              ? `읽던 곳으로 이어 읽기 (${bannerPercent}%)`
+              : "읽던 곳으로 이어 읽기"}
           </Text>
           <TouchableOpacity
             onPress={onContinue}
             className="rounded-md bg-primary px-3 py-1"
           >
             <Text className="text-xs font-medium text-primary-foreground">
-              Continue
+              이어 읽기
             </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onDismiss} className="p-1">

@@ -7,13 +7,16 @@ import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 
 import BookmarkList from "./BookmarkList";
+import UnifiedLibraryList from "../UnifiedLibraryList";
 
 export default function UpdatingBookmarkList({
   query,
   header,
+  unified = false,
 }: {
   query: Omit<ZGetBookmarksRequest, "sortOrder" | "includeContent">; // Sort order is handled by mobile settings
   header?: React.ReactElement;
+  unified?: boolean;
 }) {
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -38,12 +41,14 @@ export default function UpdatingBookmarkList({
       },
       {
         initialCursor: null,
+        retry: false,
+        refetchInterval: unified ? 15000 : false,
         getNextPageParam: (lastPage) => lastPage.nextCursor,
       },
     ),
   );
 
-  if (!data) {
+  if (!data && !unified) {
     return <QueryPageState error={error} onRetry={() => refetch()} />;
   }
 
@@ -59,9 +64,22 @@ export default function UpdatingBookmarkList({
     void fetchNextPage({ cancelRefetch: false });
   };
 
+  if (unified)
+    return (
+      <UnifiedLibraryList
+        bookmarks={data?.pages.flatMap((p) => p.bookmarks) ?? []}
+        hideArchived
+        header={header}
+        error={!!error}
+        loading={isFetching}
+        onRefresh={onRefresh}
+        onEndReached={onEndReached}
+      />
+    );
+
   return (
     <BookmarkList
-      bookmarks={data.pages
+      bookmarks={data!.pages
         .flatMap((p) => p.bookmarks)
         .filter((b) => b.content.type != BookmarkTypes.UNKNOWN)}
       header={header}

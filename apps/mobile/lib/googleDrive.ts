@@ -9,7 +9,11 @@ import { GoogleDriveClient, DriveError } from "@karakeep/shared/cloud/drive";
 import { DRIVE_SCOPE, zDriveId } from "@karakeep/shared/cloud/types";
 import { readCloudLibrary } from "@karakeep/shared/cloud/sync";
 import * as SecureStore from "./secureStorage";
-import { commitCloudLibrary, getCloudArticle } from "./cloudLibrary";
+import {
+  commitCloudLibrary,
+  getCloudArticle,
+  markCloudChecked,
+} from "./cloudLibrary";
 
 const identitySchema = z.object({
   scope: z.string(),
@@ -110,6 +114,7 @@ export function syncDriveLibrary(
     )
       throw new DriveError("unauthorized");
     commitCloudLibrary(identity.scope, result.manifest, result.articles);
+    markCloudChecked(identity.scope);
   })().finally(() => {
     running = undefined;
   });

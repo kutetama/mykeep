@@ -470,6 +470,13 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
+      bookmarkClickAction: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+        defaultValue: "expand_bookmark_preview",
+      },
       role: {
         type: ["admin", "user"],
         input: false,
@@ -514,6 +521,7 @@ export const auth = betterAuth({
             data: {
               ...user,
               name: normalizeSafeDisplayName(user.name),
+              bookmarkClickAction: "expand_bookmark_preview",
               role: (await isFirstUser()) ? "admin" : "user",
               bookmarkQuota: serverConfig.quotas.free.bookmarkLimit,
               storageQuota: serverConfig.quotas.free.assetSizeBytes,

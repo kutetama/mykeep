@@ -32,7 +32,7 @@ export default function CloudSettings() {
           <p className="text-sm text-muted-foreground">
             {value.exportedCount}개 보관 ·{" "}
             {value.lastSyncedAt
-              ? new Date(value.lastSyncedAt).toLocaleString()
+              ? new Date(value.lastSyncedAt).toLocaleString("ko-KR")
               : "첫 업로드 대기"}
           </p>
           {value.pending && (
@@ -65,7 +65,7 @@ export default function CloudSettings() {
         </>
       )}
       <p className="text-sm text-muted-foreground">
-        연결·해제와 기기 동기화는 Android 앱의 ‘클라우드 서재’에서 진행합니다.
+        연결·해제와 기기 동기화는 Android 앱의 ‘보관·동기화’에서 진행합니다.
         연결 해제 후에도 Drive 파일은 유지합니다.
       </p>
     </section>

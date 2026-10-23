@@ -197,7 +197,9 @@ export default function EditorCard({ className }: { className?: string }) {
       >
         <div className="flex justify-between">
           <p className="text-sm">{t("editor.new_item")}</p>
-          <Kbd>⌘ + E</Kbd>
+          <span className="hidden sm:inline">
+            <Kbd>⌘ + E</Kbd>
+          </span>
         </div>
         <Separator />
         <FormItem className="flex-1">

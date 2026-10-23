@@ -11,6 +11,7 @@ import useAppSettings from "./settings";
 import { clearKnowledgeDrafts } from "./knowledgeDrafts";
 import { clearCloudLibrary } from "./cloudLibrary";
 import { forgetDriveIdentity } from "./googleDrive";
+import { clearCaptureQueue } from "./captureQueue";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -24,6 +25,7 @@ export function useSession() {
   const logout = useCallback(() => {
     void forgetDriveIdentity();
     clearCloudLibrary();
+    clearCaptureQueue();
     if (settings.apiKeyId) {
       deleteKey({ id: settings.apiKeyId });
     }

@@ -1,76 +1,53 @@
+import { useRef, useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import Markdown from "react-native-markdown-display";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import useAppSettings from "@/lib/settings";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { getOfflineLibraryScope } from "@/lib/offlineLibrary";
-import { useCloudLibrary } from "@/lib/cloudLibrary";
+import {
+  useCloudLibrary,
+  getCloudReadingPosition,
+  saveCloudReadingPosition,
+} from "@/lib/cloudLibrary";
+import { useReaderSettings, MOBILE_FONT_FAMILIES } from "@/lib/readerSettings";
 import { normalizeCaptureUrl } from "@karakeep/shared/discovery";
+import type { CloudArticle } from "@karakeep/shared/cloud/types";
 
-export default function CloudReader() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings } = useAppSettings();
+function Reader({ article, scope }: { article: CloudArticle; scope: string }) {
   const { colors } = useColorScheme();
-  const library = useCloudLibrary(getOfflineLibraryScope(settings));
-  const article = library.articles.find((a) => a.id === id);
-  if (!article)
-    return (
-      <View className="flex-1 bg-background p-6">
-        <Text>
-          이 기기에 보관된 글이 없습니다. 클라우드 서재에서 먼저 동기화해
-          주세요.
-        </Text>
-      </View>
-    );
-  const body = [
-    ...(article.summary ? [`## 핵심 요약\n\n${article.summary}`] : []),
-    article.bodyMarkdown,
-    ...(article.note ? [`## 내 메모\n\n${article.note}`] : []),
-  ].join("\n\n");
-  return (
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+  const { settings: reading } = useReaderSettings();
+  const scroll = useRef<ScrollView>(null);
+  const userScrolled = useRef(false);
+  const positions = useRef<Record<string, number>>({});
+  const [resume, setResume] = useState(() =>
+    getCloudReadingPosition(scope, article.id, article.revision),
+  );
+  const style = {
+    body: {
+      color: colors.foreground,
+      fontSize: reading.fontSize,
+      lineHeight: reading.fontSize * reading.lineHeight,
+      fontFamily: MOBILE_FONT_FAMILIES[reading.fontFamily],
+    },
+    link: { color: colors.primary },
+    code_inline: { color: colors.foreground, backgroundColor: colors.grey6 },
+    fence: { color: colors.foreground, backgroundColor: colors.grey6 },
+  };
+  const section = (name: string, title: string, body: string) => (
+    <View
+      onLayout={(e) => {
+        positions.current[name] = e.nativeEvent.layout.y;
+      }}
+      className="gap-3 py-4"
     >
-      <Stack.Screen
-        options={{
-          title: "Drive 보관본",
-          headerLargeTitle: false,
-          headerTransparent: false,
-        }}
-      />
-      <Text className="mb-4 text-2xl font-semibold" selectable>
-        {article.title}
+      <Text accessibilityRole="header" className="text-xl font-semibold">
+        {title}
       </Text>
-      {!!article.tags.length && (
-        <Text className="mb-3 text-sm text-muted-foreground">
-          {article.tags.map((t) => `#${t}`).join(" ")}
-        </Text>
-      )}
-      <Text className="mb-4 text-xs text-muted-foreground">
-        이 기기에 저장된 전문입니다. 내용 수정과 새 링크 번역은 기존 서버
-        서재에서 할 수 있습니다.
-      </Text>
-      {article.url && (
-        <Button
-          variant="secondary"
-          onPress={() => void Linking.openURL(article.url!)}
-        >
-          <Text>출처 열기</Text>
-        </Button>
-      )}
       <Markdown
-        style={{
-          body: { color: colors.foreground, fontSize: 17, lineHeight: 28 },
-          link: { color: colors.primary },
-          code_inline: {
-            color: colors.foreground,
-            backgroundColor: colors.grey6,
-          },
-          fence: { color: colors.foreground, backgroundColor: colors.grey6 },
-        }}
+        style={style}
         rules={{ image: () => null }}
         onLinkPress={(url) => {
           const safe = normalizeCaptureUrl(url);
@@ -80,6 +57,130 @@ export default function CloudReader() {
       >
         {body}
       </Markdown>
+    </View>
+  );
+  return (
+    <ScrollView
+      ref={scroll}
+      className="flex-1 bg-background"
+      contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+      scrollEventThrottle={500}
+      onScrollBeginDrag={() => {
+        userScrolled.current = true;
+      }}
+      onScroll={(e) =>
+        userScrolled.current &&
+        saveCloudReadingPosition(
+          scope,
+          article.id,
+          article.revision,
+          e.nativeEvent.contentOffset.y,
+        )
+      }
+    >
+      <Stack.Screen
+        options={{
+          title: "내 서재",
+          headerLargeTitle: false,
+          headerTransparent: false,
+        }}
+      />
+      <Text selectable className="mb-3 text-2xl font-semibold">
+        {article.title}
+      </Text>
+      <Text className="mb-3 text-sm text-muted-foreground">
+        오프라인으로 읽을 수 있습니다.
+      </Text>
+      {resume > 100 && (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            scroll.current?.scrollTo({ y: resume, animated: false });
+            setResume(0);
+          }}
+        >
+          <Text>읽던 곳으로 이어 읽기</Text>
+        </Button>
+      )}
+      <View className="my-3 flex-row flex-wrap gap-2">
+        {[
+          ...(article.summary ? [["summary", "요약"]] : []),
+          ["body", "본문"],
+          ...(article.note ? [["note", "내 메모"]] : []),
+        ].map(([name, title]) => (
+          <Button
+            key={name}
+            variant="secondary"
+            onPress={() =>
+              scroll.current?.scrollTo({
+                y: positions.current[name] ?? 0,
+                animated: true,
+              })
+            }
+          >
+            <Text>{title}</Text>
+          </Button>
+        ))}
+        <Button
+          variant="plain"
+          onPress={() => router.push("/dashboard/settings/reader-settings")}
+        >
+          <Text>글자 설정</Text>
+        </Button>
+      </View>
+      {!!article.tags.length && (
+        <Text className="text-muted-foreground">
+          {article.tags.map((t) => `#${t}`).join(" ")}
+        </Text>
+      )}
+      {!!article.summary && section("summary", "핵심 요약", article.summary)}
+      {section("body", "본문", article.bodyMarkdown)}
+      {!!article.note && section("note", "내 메모", article.note)}
+      <Text className="mb-3 text-sm text-muted-foreground">
+        내용 수정은 서버 연결이 필요합니다. 이 화면에서는 기기에 받은 보관본을
+        읽습니다.
+      </Text>
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          onPress={() => router.push(`/dashboard/bookmarks/${article.id}`)}
+        >
+          <Text>서버에서 수정하기</Text>
+        </Button>
+        {article.url && (
+          <Button
+            variant="plain"
+            onPress={() => void Linking.openURL(article.url!)}
+          >
+            <Text>출처 열기</Text>
+          </Button>
+        )}
+      </View>
     </ScrollView>
+  );
+}
+export default function CloudReader() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { settings } = useAppSettings();
+  const scope = getOfflineLibraryScope(settings);
+  const library = useCloudLibrary(scope);
+  const article = library.articles.find((a) => a.id === id);
+  if (!article)
+    return (
+      <View className="flex-1 gap-4 bg-background p-6">
+        <Text>
+          아직 이 기기에 받은 글이 없습니다. 보관·동기화에서 자료를 받아 주세요.
+        </Text>
+        <Button onPress={() => router.replace("/dashboard/cloud")}>
+          <Text>보관·동기화 열기</Text>
+        </Button>
+      </View>
+    );
+  return (
+    <Reader
+      key={`${scope}:${article.id}:${article.revision}`}
+      article={article}
+      scope={scope}
+    />
   );
 }

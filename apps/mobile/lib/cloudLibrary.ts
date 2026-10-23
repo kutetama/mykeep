@@ -61,16 +61,51 @@ export function commitCloudLibrary(
 export function clearCloudLibrary() {
   storage.clearAll();
 }
+export function saveCloudReadingPosition(
+  scope: string,
+  id: string,
+  revision: string,
+  offset: number,
+) {
+  storage.set(
+    `reading:${encodeURIComponent(scope)}:${id}`,
+    JSON.stringify({ revision, offset: Math.max(0, offset) }),
+  );
+}
+export function getCloudReadingPosition(
+  scope: string,
+  id: string,
+  revision: string,
+) {
+  try {
+    const value = JSON.parse(
+      storage.getString(`reading:${encodeURIComponent(scope)}:${id}`) ?? "null",
+    );
+    return value?.revision === revision && Number.isFinite(value.offset)
+      ? Math.max(0, value.offset)
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+export function markCloudChecked(scope: string) {
+  storage.set(`checked:${encodeURIComponent(scope)}`, new Date().toISOString());
+}
 export function useCloudLibrary(scope: string) {
   const [raw] = useMMKVString(indexKey(scope), storage);
+  const [checkedAt] = useMMKVString(
+    `checked:${encodeURIComponent(scope)}`,
+    storage,
+  );
   return useMemo(() => {
     const index = manifest(raw);
     return {
       manifest: index,
+      checkedAt,
       articles:
         index?.articles
           .map((a) => getCloudArticle(scope, a.id, a.revision))
           .filter((a): a is CloudArticle => !!a) ?? [],
     };
-  }, [raw, scope]);
+  }, [raw, scope, checkedAt]);
 }

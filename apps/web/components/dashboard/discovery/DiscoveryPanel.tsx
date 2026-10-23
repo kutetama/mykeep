@@ -32,6 +32,9 @@ export default function DiscoveryPanel({
   invalidShare: boolean;
 }) {
   const api = useTRPC();
+  const [mode, setMode] = useState<"search" | "capture">(
+    initialUrl || invalidShare ? "capture" : "search",
+  );
   const [query, setQuery] = useState("");
   const [channel, setChannel] = useState<"web" | "x">("web");
   const [submitted, setSubmitted] = useState<{
@@ -90,7 +93,26 @@ export default function DiscoveryPanel({
           홈 화면에 설치하고 공유 메뉴로 저장하기
         </Link>
       </header>
+      <div className="grid grid-cols-2 gap-2" aria-label="자료 찾기 방식">
+        <Button
+          className="min-h-12"
+          variant={mode === "search" ? "default" : "outline"}
+          aria-pressed={mode === "search"}
+          onClick={() => setMode("search")}
+        >
+          웹·X 검색
+        </Button>
+        <Button
+          className="min-h-12"
+          variant={mode === "capture" ? "default" : "outline"}
+          aria-pressed={mode === "capture"}
+          onClick={() => setMode("capture")}
+        >
+          링크 담기
+        </Button>
+      </div>
       <section
+        hidden={mode !== "search"}
         className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
         aria-labelledby="discovery-search-title"
       >
@@ -269,6 +291,7 @@ export default function DiscoveryPanel({
       <section
         className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
         aria-labelledby="discovery-capture-title"
+        hidden={mode !== "capture"}
       >
         <h2
           id="discovery-capture-title"

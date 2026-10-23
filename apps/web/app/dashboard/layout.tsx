@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import AllLists from "@/components/dashboard/sidebar/AllLists";
-import MobileSidebar from "@/components/shared/sidebar/MobileSidebar";
+import MobileLibraryNav from "@/components/shared/sidebar/MobileLibraryNav";
 import Sidebar from "@/components/shared/sidebar/Sidebar";
 import SidebarLayout from "@/components/shared/sidebar/SidebarLayout";
 import { Separator } from "@/components/ui/separator";
@@ -10,15 +10,7 @@ import { api } from "@/server/api/client";
 import { getServerAuthSession } from "@/server/auth";
 import { TRPCError } from "@trpc/server";
 import { TFunction } from "i18next";
-import {
-  Archive,
-  ClipboardList,
-  Compass,
-  Highlighter,
-  Home,
-  Search,
-  Tag,
-} from "lucide-react";
+import { Archive, Compass, Highlighter, Home, Search, Tag } from "lucide-react";
 
 import { PluginManager, PluginType } from "@karakeep/shared/plugins";
 import { tryCatch } from "@karakeep/shared/tryCatch";
@@ -94,15 +86,6 @@ export default async function Dashboard({
       },
     ].flat();
 
-  const mobileSidebar = (t: TFunction) => [
-    ...items(t),
-    {
-      name: t("lists.all_lists"),
-      icon: <ClipboardList size={18} />,
-      path: "/dashboard/lists",
-    },
-  ];
-
   return (
     <UserSettingsContextProvider userSettings={userSettings.data}>
       <ReaderSettingsProvider>
@@ -118,7 +101,8 @@ export default async function Dashboard({
               }
             />
           }
-          mobileSidebar={<MobileSidebar items={mobileSidebar} />}
+          mobileSidebar={<MobileLibraryNav />}
+          bottomNavigation
           modal={modal}
         >
           {children}

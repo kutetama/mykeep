@@ -93,6 +93,7 @@ export class User {
             .insert(users)
             .values({
               name: input.name,
+              bookmarkClickAction: "expand_bookmark_preview",
               // Emails are stored lowercased, which is what better-auth expects
               // when looking users up by email.
               email: input.email.toLowerCase(),

@@ -25,6 +25,7 @@ vi.mock("./secureStorage", () => ({
 vi.mock("./cloudLibrary", () => ({
   commitCloudLibrary: vi.fn(),
   getCloudArticle: vi.fn(),
+  markCloudChecked: vi.fn(),
 }));
 vi.mock("@karakeep/shared/cloud/sync", () => ({ readCloudLibrary: vi.fn() }));
 vi.mock("expo-crypto", () => ({

@@ -63,9 +63,9 @@ export default function InlineSearch({
         {rightElement}
         <Pressable
           onPress={onClose}
-          accessibilityLabel="Close"
+          accessibilityLabel="검색 닫기"
           accessibilityRole="button"
-          className="p-1"
+          className="min-h-12 min-w-12 items-center justify-center"
         >
           <TailwindResolver
             className="text-muted-foreground"

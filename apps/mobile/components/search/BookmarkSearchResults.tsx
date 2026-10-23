@@ -1,6 +1,5 @@
 import { FlatList, Pressable, View } from "react-native";
-import BookmarkList from "@/components/bookmarks/BookmarkList";
-import QueryPageState from "@/components/QueryPageState";
+import UnifiedLibraryList from "@/components/UnifiedLibraryList";
 import { Text } from "@/components/ui/Text";
 import { READABLE_CONTENT_MAX_WIDTH } from "@/lib/responsive";
 
@@ -26,7 +25,6 @@ export default function BookmarkSearchResults({
     clearHistory,
     data,
     error,
-    refetch,
     isPending,
     onEndReached,
     isFetchingNextPage,
@@ -58,12 +56,10 @@ export default function BookmarkSearchResults({
           <View>
             {header}
             <View className="flex-row items-center justify-between p-3">
-              <Text className="text-sm font-bold text-gray-500">
-                Recent Searches
-              </Text>
+              <Text className="text-sm font-bold text-gray-500">최근 검색</Text>
               {history.length > 0 && (
                 <Pressable onPress={clearHistory}>
-                  <Text className="text-sm text-blue-500">Clear</Text>
+                  <Text className="text-sm text-blue-500">기록 지우기</Text>
                 </Pressable>
               )}
             </View>
@@ -71,7 +67,7 @@ export default function BookmarkSearchResults({
         }
         ListEmptyComponent={
           <Text className="p-3 text-center text-gray-500">
-            No recent searches
+            제목·본문·내 메모에서 찾을 단어를 입력해 보세요.
           </Text>
         }
         keyboardShouldPersistTaps="handled"
@@ -79,17 +75,18 @@ export default function BookmarkSearchResults({
     );
   }
 
-  if (!data) {
-    return <QueryPageState error={error} onRetry={() => refetch()} />;
-  }
-
   return (
-    <BookmarkList
-      bookmarks={data.pages.flatMap((p) => p.bookmarks)}
-      fetchNextPage={onEndReached}
-      isFetchingNextPage={isFetchingNextPage}
+    <UnifiedLibraryList
+      bookmarks={
+        state.isPlaceholderData || state.query !== rawSearch
+          ? []
+          : (data?.pages.flatMap((p) => p.bookmarks) ?? [])
+      }
+      query={rawSearch}
+      onEndReached={onEndReached}
+      error={!!error}
+      loading={isPending || isFetchingNextPage}
       onRefresh={onRefresh}
-      isRefreshing={isPending}
       header={header}
     />
   );

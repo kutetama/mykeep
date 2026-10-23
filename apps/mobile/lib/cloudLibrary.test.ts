@@ -4,6 +4,8 @@ import {
   clearCloudLibrary,
   commitCloudLibrary,
   getCloudArticle,
+  saveCloudReadingPosition,
+  getCloudReadingPosition,
 } from "./cloudLibrary";
 import type { CloudArticle, CloudManifest } from "@karakeep/shared/cloud/types";
 const { instances } = vi.hoisted(() => ({
@@ -70,6 +72,14 @@ function manifest(articles: CloudArticle[]): CloudManifest {
 }
 beforeEach(() => clearCloudLibrary());
 describe("durable Drive copies", () => {
+  it("keeps reading position private and only resumes the same article revision", () => {
+    saveCloudReadingPosition("a", "article", "revision-1", 730);
+    expect(getCloudReadingPosition("a", "article", "revision-1")).toBe(730);
+    expect(getCloudReadingPosition("a", "article", "revision-2")).toBe(0);
+    expect(getCloudReadingPosition("b", "article", "revision-1")).toBe(0);
+    clearCloudLibrary();
+    expect(getCloudReadingPosition("a", "article", "revision-1")).toBe(0);
+  });
   it("stores the full body independently of server query-cache expiry and isolates accounts", () => {
     commitCloudLibrary("account-one", manifest([a]), [a]);
     expect(getCloudArticle("account-one", "a")?.bodyMarkdown).toBe(

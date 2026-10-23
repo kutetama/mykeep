@@ -493,6 +493,27 @@ export function useOfflineLibrary(scope: string) {
   return useMemo(() => parseManifestMemoized(rawManifest), [rawManifest]);
 }
 
+export function getOfflineBookmark(
+  scope: string,
+  id: string,
+  includeContent = false,
+) {
+  const bookmark = readOfflineArticle(scope, id)?.bookmark;
+  if (
+    !bookmark ||
+    bookmark.content.type !== BookmarkTypes.LINK ||
+    !includeContent
+  )
+    return bookmark;
+  return {
+    ...bookmark,
+    content: {
+      ...bookmark.content,
+      htmlContent: readOfflineArticleContent(scope, id) ?? null,
+    },
+  };
+}
+
 // Deliberately manifest-based: this runs once per rendered bookmark card, so it
 // must not deserialize the (potentially multi-megabyte) article records.
 export function useIsAvailableOffline(scope: string, bookmarkId: string) {

@@ -14,11 +14,13 @@ export default function SidebarLayout({
   mobileSidebar,
   sidebar,
   modal,
+  bottomNavigation = false,
 }: {
   children: React.ReactNode;
   mobileSidebar: React.ReactNode;
   sidebar: React.ReactNode;
   modal?: React.ReactNode;
+  bottomNavigation?: boolean;
 }) {
   return (
     <div className="sm:fixed sm:inset-0 sm:overflow-hidden">
@@ -33,7 +35,9 @@ export default function SidebarLayout({
             <Separator />
           </div>
           {modal}
-          <div className="min-h-30 container p-4">
+          <div
+            className={`min-h-30 container p-4 ${bottomNavigation ? "pb-28 sm:pb-4" : ""}`}
+          >
             <ErrorBoundary fallback={<ErrorFallback />}>
               <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
             </ErrorBoundary>

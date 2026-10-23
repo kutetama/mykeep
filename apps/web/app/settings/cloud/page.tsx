@@ -30,10 +30,10 @@ export default async function CloudPage() {
     >
       <div className="max-w-3xl space-y-7">
         <CloudSettings />
-        <section className="space-y-3 text-sm leading-relaxed">
-          <h2 className="text-lg font-semibold">
-            처음 한 번 필요한 Google 앱 등록
-          </h2>
+        <details className="space-y-3 rounded-xl border p-5 text-sm leading-relaxed">
+          <summary className="cursor-pointer text-base font-semibold">
+            고급 설정 · 처음 연결할 때 필요한 등록 안내
+          </summary>
           <ol className="list-decimal space-y-3 pl-5">
             <li>
               <a
@@ -69,8 +69,9 @@ export default async function CloudPage() {
               <Link className="underline" href="/settings/mobile">
                 최신 Android APK
               </Link>
-              를 설치하고 홈 화면의 ‘클라우드 서재 → Google Drive 연결’을
-              누릅니다. 서버 업로드가 끝나면 ‘Drive에서 가져오기’를 누릅니다.
+              를 설치하고 홈 화면의 ‘보관·동기화 → Google Drive 연결’을
+              누릅니다. 자료는 자동으로 받아 오며 ‘지금 동기화’로 다시 확인할 수
+              있습니다.
             </li>
           </ol>
           <div className="space-y-2 rounded-lg bg-muted p-4">
@@ -86,7 +87,7 @@ export default async function CloudPage() {
             토큰이 7일 뒤 만료될 수 있습니다. 장기 사용 시 Google의 게시·검증
             안내에 맞춰 앱 상태를 설정해야 합니다.
           </p>
-        </section>
+        </details>
         <section className="space-y-3 text-sm text-muted-foreground">
           <h2 className="text-lg font-semibold text-foreground">보관 방식</h2>
           <p>

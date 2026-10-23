@@ -11,12 +11,12 @@ export default function ConnectionHint() {
     <View className="gap-2 rounded-xl bg-muted/30 p-4">
       <Text accessibilityLiveRegion="polite" className="font-semibold">
         {status === "device-offline"
-          ? "인터넷 연결을 확인해 주세요"
-          : "서재 서버에 연결하지 못했습니다"}
+          ? "오프라인으로 이용 중입니다"
+          : "기기에 받은 서재를 이용할 수 있습니다"}
       </Text>
       <Text className="text-sm text-muted-foreground">
-        Tailscale 연결과 노트북의 서비스 상태를 확인해 주세요. 내려받은 한국어
-        글은 오프라인에서도 읽을 수 있습니다.
+        받은 글은 읽고 검색할 수 있고, 새 링크는 기기에 담아 둡니다. 서버에
+        연결되면 대기 중인 글을 전달하고 번역합니다.
       </Text>
       <Button
         size="lg"

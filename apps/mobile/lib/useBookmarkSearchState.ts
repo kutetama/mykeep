@@ -16,7 +16,7 @@ import type { ZBookmarkSearchMode } from "@karakeep/shared/types/bookmarks";
 import { useClientConfig } from "./client-config";
 
 const MAX_DISPLAY_SUGGESTIONS = 5;
-const DEBOUNCE_MS = 10;
+const DEBOUNCE_MS = 200;
 
 export function useBookmarkSearchState(rawSearch: string) {
   const query = useDebounce(rawSearch, DEBOUNCE_MS);
@@ -50,11 +50,13 @@ export function useBookmarkSearchState(rawSearch: string) {
     hasNextPage,
     isFetching,
     isFetchingNextPage,
+    isPlaceholderData,
   } = useInfiniteQuery(
     api.bookmarks.searchBookmarks.infiniteQueryOptions(
       { text: query, searchMode: effectiveSearchMode },
       {
         enabled: query.trim().length > 0,
+        retry: false,
         placeholderData: keepPreviousData,
         gcTime: 0,
         initialCursor: null,
@@ -88,6 +90,7 @@ export function useBookmarkSearchState(rawSearch: string) {
 
   return {
     query,
+    isPlaceholderData,
     searchMode,
     setSearchMode,
     semanticSearchEnabled,

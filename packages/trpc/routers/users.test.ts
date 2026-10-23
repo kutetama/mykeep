@@ -217,7 +217,7 @@ describe("User Routes", () => {
     const settings = await caller.users.settings();
     // The default settings
     expect(settings).toEqual({
-      bookmarkClickAction: "open_original_link",
+      bookmarkClickAction: "expand_bookmark_preview",
       archiveDisplayBehaviour: "show",
       timezone: "UTC",
       backupsEnabled: false,

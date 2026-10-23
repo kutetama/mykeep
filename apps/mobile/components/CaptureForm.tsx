@@ -2,10 +2,9 @@ import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCreateBookmark } from "@karakeep/shared-react/hooks/bookmarks";
-import { useTRPC } from "@karakeep/shared-react/trpc";
-import { captureInput } from "@/lib/capture";
+import { enqueueCapture, useCaptureQueue } from "@/lib/captureQueue";
+import { getOfflineLibraryScope } from "@/lib/offlineLibrary";
+import useAppSettings from "@/lib/settings";
 import { clearPendingCapture } from "@/lib/pendingCapture";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
@@ -21,18 +20,18 @@ export default function CaptureForm({
   const [url, setUrl] = useState(initialUrl);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<{ id: string; duplicate: boolean } | null>(
-    null,
-  );
-  const api = useTRPC();
-  const client = useQueryClient();
-  const create = useCreateBookmark();
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { settings } = useAppSettings();
+  const scope = getOfflineLibraryScope(settings);
+  const queue = useCaptureQueue(scope);
+  const saved = queue.find((e) => e.id === savedId);
   const save = async () => {
     setError("");
+    setBusy(true);
     try {
-      const result = await create.mutateAsync(captureInput(url, note));
-      setSaved({ id: result.id, duplicate: result.alreadyExists });
-      void client.invalidateQueries(api.bookmarks.getBookmarks.pathFilter());
+      const result = enqueueCapture(scope, url, note);
+      setSavedId(result.id);
       if (shared) await clearPendingCapture().catch(() => undefined);
     } catch (e) {
       setError(
@@ -40,6 +39,8 @@ export default function CaptureForm({
           ? e.message
           : "저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.",
       );
+    } finally {
+      setBusy(false);
     }
   };
   const close = async () => {
@@ -53,26 +54,44 @@ export default function CaptureForm({
     >
       <View className="gap-2">
         <Text className="text-3xl font-semibold">
-          {saved ? "서재에 담았습니다" : "발견을 담아 두세요"}
+          {saved
+            ? saved.state === "done"
+              ? "서재에 전달했습니다"
+              : "기기에 담았습니다"
+            : "발견을 담아 두세요"}
         </Text>
         <Text className="text-base text-muted-foreground">
           {saved
-            ? saved.duplicate
-              ? "이미 담은 링크입니다. 입력한 메모는 기존 메모 뒤에 더했습니다."
-              : "한국어 번역이 끝나면 보관함에서 읽을 수 있습니다."
+            ? saved.state !== "done"
+              ? "링크와 메모를 이 기기에 안전하게 담았습니다. 서버에 연결되면 자동으로 전달하고 번역합니다."
+              : saved.duplicate
+                ? "이미 담은 링크입니다. 입력한 메모는 기존 메모 뒤에 더했습니다."
+                : "한국어 번역이 끝나면 보관함에서 읽을 수 있습니다."
             : "링크를 저장하면 한국어 본문을 준비합니다. 공유된 원문과 제목은 보관하지 않습니다."}
         </Text>
       </View>
       {saved ? (
         <>
-          <Button
-            size="lg"
-            onPress={() => router.replace(`/dashboard/bookmarks/${saved.id}`)}
-          >
-            <Text>저장한 글 열기</Text>
-          </Button>
+          {saved.bookmarkId && (
+            <Button
+              size="lg"
+              onPress={() =>
+                router.replace(`/dashboard/bookmarks/${saved.bookmarkId}`)
+              }
+            >
+              <Text>저장한 글 열기</Text>
+            </Button>
+          )}
+          {saved.state !== "done" && (
+            <Button
+              size="lg"
+              onPress={() => router.replace("/dashboard/outbox")}
+            >
+              <Text>저장 진행 상황</Text>
+            </Button>
+          )}
           <Button size="lg" variant="secondary" onPress={() => void close()}>
-            <Text>보관함으로</Text>
+            <Text>내 서재로</Text>
           </Button>
         </>
       ) : (
@@ -86,7 +105,7 @@ export default function CaptureForm({
             autoCorrect={false}
             keyboardType="url"
             placeholder="https://…"
-            editable={!create.isPending}
+            editable={!busy}
           />
           <Text>내 메모 · 선택</Text>
           <Input
@@ -98,7 +117,7 @@ export default function CaptureForm({
             inputClasses="min-h-32"
             maxLength={10000}
             placeholder="왜 다시 읽고 싶은가요?"
-            editable={!create.isPending}
+            editable={!busy}
           />
           {!!error && (
             <Text accessibilityRole="alert" className="text-destructive">
@@ -108,18 +127,16 @@ export default function CaptureForm({
           <Button
             size="lg"
             onPress={() => void save()}
-            disabled={create.isPending || !url.trim()}
+            disabled={busy || !url.trim()}
           >
-            {create.isPending && <ActivityIndicator color="white" />}
-            <Text>
-              {create.isPending ? "담는 중…" : "한국어로 읽을 글 담기"}
-            </Text>
+            {busy && <ActivityIndicator color="white" />}
+            <Text>{busy ? "담는 중…" : "한국어로 읽을 글 담기"}</Text>
           </Button>
           <Button
             size="lg"
             variant="plain"
             onPress={() => void close()}
-            disabled={create.isPending}
+            disabled={busy}
           >
             <Text>취소</Text>
           </Button>

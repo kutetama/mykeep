@@ -28,9 +28,10 @@ export default function MobileSidebarItem({
         aria-label={name}
         aria-current={path === currentPath ? "page" : undefined}
         title={name}
-        className="m-auto flex min-h-11 min-w-11 items-center justify-center px-2"
+        className="m-auto flex min-h-12 min-w-14 flex-col items-center justify-center gap-1 px-2 py-1"
       >
         {logo}
+        <span className="whitespace-nowrap text-xs">{name}</span>
       </Link>
     </li>
   );
