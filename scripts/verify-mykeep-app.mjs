@@ -71,6 +71,17 @@ try {
   assert(full.key);
   await rpc("cloud.status", undefined, { status: 401 });
   const cloud = await rpc("cloud.status", undefined, { key: full.key });
+  assert.equal(
+    cloud.configured,
+    !!(
+      process.env.GOOGLE_DRIVE_CLIENT_ID &&
+      process.env.GOOGLE_DRIVE_CLIENT_SECRET
+    ),
+  );
+  assert.equal(
+    cloud.clientId,
+    cloud.configured ? process.env.GOOGLE_DRIVE_CLIENT_ID : null,
+  );
   assert.equal(cloud.connected, false);
   assert.equal(cloud.folderId, null);
   assert(!("refreshToken" in cloud) && !("clientSecret" in cloud));

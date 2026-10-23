@@ -1,3 +1,21 @@
+# mykeep
+
+<img src="./brand/mykeep-logo/logo.svg" alt="mykeep" width="220" />
+
+웹과 X에서 찾은 자료를 한국어 전문으로 모으고, 메모와 핵심 정보를 쌓는 개인 서재입니다. Android를 주기기로 사용하며 [Karakeep](https://github.com/karakeep-app/karakeep)을 기반으로 만들었습니다.
+
+- 전체 본문 수집과 한국어 번역·요약·태그. 원문 페이지 사본을 자동 보관하지 않습니다.
+- Android APK의 링크 공유·읽기·메모·지식 노트와 자료 검색.
+- 개인 Google Drive에 전문 Markdown·JSON 보관, 앱의 직접 동기화·오프라인 전문 검색.
+- 노트북 서버·Tailscale 개인 HTTPS, 로컬 데이터 백업과 비공개 GitHub 코드 보관.
+
+사용 안내는 [개인판 안내](KOREAN_EDITION.md), [Android 설치](docs/ANDROID_APP.md), [Google Drive 연결](docs/GOOGLE_DRIVE.md), [현재 완료 상태](docs/COMPLETION_STATUS.md)에서 확인할 수 있습니다. Drive의 최초 Google 계정 동의는 휴대폰 앱에서 진행합니다. 새 글 수집·번역·수정은 서버가 담당합니다.
+
+개인 저장소: [kutetama/mykeep](https://github.com/kutetama/mykeep). 사용자 데이터·인증 키·실행 설정은 Git에 넣지 않습니다. 원본 저작권과 [AGPL-3.0 라이선스](LICENSE)를 유지합니다.
+
+<details>
+<summary>기반 프로젝트 Karakeep의 원본 안내</summary>
+
 <div align="center">
     <a href="https://github.com/karakeep-app/karakeep/actions/workflows/ci.yml">
         <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/karakeep-app/karakeep/ci.yml" />
@@ -119,3 +137,5 @@ Karakeep is licensed under [AGPL-3.0](https://github.com/karakeep-app/karakeep/b
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=karakeep-app/karakeep&type=Date)](https://star-history.com/#karakeep-app/karakeep&Date)
+
+</details>

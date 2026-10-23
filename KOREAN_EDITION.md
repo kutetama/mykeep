@@ -158,4 +158,4 @@ node --test scripts/service-ownership.test.mjs
 
 ## 개인 GitHub 코드 보관
 
-개인 비공개 저장소는 `kutetama/karakeep-personal`이다. 원본은 upstream으로 보존하고 개인화한 소스는 personal 브랜치로 보관한다. 사용자 데이터·설정·인증 키·로그는 업로드하지 않는다. 로컬의 정확한 커밋 이력은 별도 Git bundle로도 보관한다. 이 PC의 Git CLI 로그인은 아직 없어 GitHub 연결 도구로 코드 스냅샷을 동기화하며, 원격 커밋 식별자는 로컬 커밋과 다를 수 있다.
+개인 비공개 저장소는 `kutetama/mykeep`이다. 원본은 upstream으로 보존하고 개인화한 소스는 personal 브랜치로 보관한다. 사용자 데이터·설정·인증 키·로그는 업로드하지 않는다. 로컬의 정확한 커밋 이력은 별도 Git bundle로도 보관한다. 이 PC의 Git CLI 로그인은 아직 없어 GitHub 연결 도구로 코드 스냅샷을 동기화하며, 원격 커밋 식별자는 로컬 커밋과 다를 수 있다.
