@@ -2,7 +2,9 @@ import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
-import { enqueueCapture, useCaptureQueue } from "@/lib/captureQueue";
+import { enqueueCapture } from "@/lib/captureQueue";
+import { useCaptureProgress } from "@/lib/useCaptureProgress";
+import CaptureProgressView from "./CaptureProgressView";
 import { getOfflineLibraryScope } from "@/lib/offlineLibrary";
 import useAppSettings from "@/lib/settings";
 import { clearPendingCapture } from "@/lib/pendingCapture";
@@ -24,8 +26,9 @@ export default function CaptureForm({
   const [busy, setBusy] = useState(false);
   const { settings } = useAppSettings();
   const scope = getOfflineLibraryScope(settings);
-  const queue = useCaptureQueue(scope);
-  const saved = queue.find((e) => e.id === savedId);
+  const queue = useCaptureProgress(scope);
+  const savedStatus = queue.find((e) => e.entry.id === savedId);
+  const saved = savedStatus?.entry;
   const save = async () => {
     setError("");
     setBusy(true);
@@ -72,6 +75,12 @@ export default function CaptureForm({
       </View>
       {saved ? (
         <>
+          {savedStatus && (
+            <CaptureProgressView
+              progress={savedStatus.progress}
+              bookmarkId={saved.bookmarkId}
+            />
+          )}
           {saved.bookmarkId && (
             <Button
               size="lg"
@@ -82,14 +91,9 @@ export default function CaptureForm({
               <Text>저장한 글 열기</Text>
             </Button>
           )}
-          {saved.state !== "done" && (
-            <Button
-              size="lg"
-              onPress={() => router.replace("/dashboard/outbox")}
-            >
-              <Text>저장 진행 상황</Text>
-            </Button>
-          )}
+          <Button size="lg" onPress={() => router.replace("/dashboard/outbox")}>
+            <Text>저장 진행 상황</Text>
+          </Button>
           <Button size="lg" variant="secondary" onPress={() => void close()}>
             <Text>내 서재로</Text>
           </Button>

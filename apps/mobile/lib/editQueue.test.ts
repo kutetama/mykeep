@@ -25,6 +25,47 @@ const edit: OfflineEdit = {
 };
 beforeEach(clearEditQueue);
 describe("durable offline edits", () => {
+  it("automatically recovers when connectivity changes during an acknowledged request", async () => {
+    enqueueEdit("owner", edit);
+    let active = true;
+    await flushEditQueue(
+      "owner",
+      async () => {
+        active = false;
+        return { status: "applied" };
+      },
+      () => active,
+    );
+    expect(getEditQueue("owner")[0].state).toBe("pending");
+    active = true;
+    await flushEditQueue(
+      "owner",
+      async () => ({ status: "applied" }),
+      () => active,
+    );
+    expect(getEditQueue("owner")[0].state).toBe("done");
+  });
+  it("unlocks a missing response, retaining the original edit for a safe retry", async () => {
+    vi.useFakeTimers();
+    try {
+      enqueueEdit("owner", edit);
+      const pending = flushEditQueue(
+        "owner",
+        () =>
+          new Promise(() => {
+            // Simulate a transport that never settles.
+          }),
+      );
+      await vi.advanceTimersByTimeAsync(45001);
+      await pending;
+      expect(getEditQueue("owner")[0]).toMatchObject({ state: "error", edit });
+      await vi.advanceTimersByTimeAsync(30001);
+      await flushEditQueue("owner", async () => ({ status: "applied" }));
+      expect(getEditQueue("owner")[0].state).toBe("done");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("keeps failed edits private and retries the same payload after reconnect", async () => {
     enqueueEdit("owner", edit);
     const send = vi

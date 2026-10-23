@@ -14,6 +14,7 @@ import {
 } from "@/lib/cloudLibrary";
 import { useReaderSettings, MOBILE_FONT_FAMILIES } from "@/lib/readerSettings";
 import { normalizeCaptureUrl } from "@karakeep/shared/discovery";
+import { useReadingRecorder } from "@/lib/readingHistory";
 import type {
   CloudArticle,
   CloudKnowledge,
@@ -29,6 +30,7 @@ function Reader({
   marks: CloudKnowledge["highlights"];
 }) {
   const { colors } = useColorScheme();
+  const recordReading = useReadingRecorder(scope);
   const { settings: reading } = useReaderSettings();
   const scroll = useRef<ScrollView>(null);
   const userScrolled = useRef(false);
@@ -79,15 +81,21 @@ function Reader({
       onScrollBeginDrag={() => {
         userScrolled.current = true;
       }}
-      onScroll={(e) =>
-        userScrolled.current &&
+      onScroll={(e) => {
+        if (!userScrolled.current) return;
         saveCloudReadingPosition(
           scope,
           article.id,
           article.revision,
           e.nativeEvent.contentOffset.y,
-        )
-      }
+        );
+        if (e.nativeEvent.contentOffset.y > 100)
+          recordReading({
+            id: article.id,
+            title: article.title,
+            source: "cloud",
+          });
+      }}
     >
       <Stack.Screen
         options={{

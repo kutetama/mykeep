@@ -35,7 +35,8 @@ export default function CaptureQueueCoordinator() {
       current.current.mounted &&
       current.current.scope === scope &&
       current.current.key === settings.apiKey &&
-      current.current.connection === "online";
+      current.current.connection === "online" &&
+      AppState.currentState === "active";
     if (settings.apiKey && valid() && AppState.currentState === "active")
       void flushCaptureQueue(scope, mutateAsync, valid).catch(() => undefined);
   }, [scope, settings.apiKey, mutateAsync]);

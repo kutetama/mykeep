@@ -42,6 +42,7 @@ import {
   getTranslationLabel,
 } from "@karakeep/shared/types/translation";
 import { getBookmarkRefreshInterval } from "@karakeep/shared/utils/bookmarkUtils";
+import { useReadingRecorder, forgetReading } from "@/lib/readingHistory";
 
 import BookmarkAssetImage from "./BookmarkAssetImage";
 import BookmarkHtmlHighlighterDom from "./BookmarkHtmlHighlighterDom";
@@ -126,6 +127,7 @@ export function BookmarkLinkReaderPreview({
   const { isDarkColorScheme: isDark } = useColorScheme();
   const { settings: readerSettings } = useReaderSettings();
   const { settings } = useAppSettings();
+  const recordReading = useReadingRecorder(getOfflineLibraryScope(settings));
   const api = useTRPC();
   const retryTranslation = useRecrawlBookmark();
   const queryClient = useQueryClient();
@@ -334,7 +336,23 @@ export function BookmarkLinkReaderPreview({
         readingProgressOffset={readingProgressOffset}
         readingProgressAnchor={readingProgressAnchor}
         restoreReadingPosition={restorePosition}
-        onSavePosition={onSavePosition}
+        onSavePosition={(position) => {
+          onSavePosition(position);
+          if (showBanner) return;
+          const scope = getOfflineLibraryScope(settings);
+          if (position.percent >= 100) forgetReading(scope, bookmark.id);
+          else if (position.offset > 0 && position.percent >= 10)
+            recordReading({
+              id: bookmark.id,
+              title:
+                bookmark.title ||
+                (bookmark.content.type === "link"
+                  ? bookmark.content.title
+                  : null) ||
+                "읽던 글",
+              source: "server",
+            });
+        }}
         onScrollPositionChange={onScrollPositionChange}
         onLinkPress={handleLinkPress}
         onImagePress={handleImagePress}

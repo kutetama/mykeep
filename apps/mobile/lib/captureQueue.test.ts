@@ -13,7 +13,7 @@ vi.mock("react-native-mmkv", async () => {
   const { createFakeMMKV } = await import("./testing/fakeMmkv");
   return {
     createMMKV: ({ id }: { id: string }) => {
-      const value = createFakeMMKV();
+      const value = stores.get(id) ?? createFakeMMKV();
       stores.set(id, value);
       return value;
     },
@@ -22,6 +22,55 @@ vi.mock("react-native-mmkv", async () => {
 });
 beforeEach(() => clearCaptureQueue());
 describe("durable mobile capture queue", () => {
+  it("releases a stalled sender and safely reconciles a response-loss retry", async () => {
+    vi.useFakeTimers();
+    try {
+      enqueueCapture("a", "https://example.com", "메모");
+      let finish!: (v: { id: string }) => void;
+      const stalled = flushCaptureQueue(
+        "a",
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      await vi.advanceTimersByTimeAsync(45001);
+      await stalled;
+      expect(getCaptureQueue("a")[0].state).toBe("error");
+      await vi.advanceTimersByTimeAsync(30001);
+      await flushCaptureQueue("a", async () => ({
+        id: "same-bookmark",
+        alreadyExists: true,
+      }));
+      finish({ id: "same-bookmark" });
+      await Promise.resolve();
+      expect(getCaptureQueue("a")[0]).toMatchObject({
+        state: "done",
+        bookmarkId: "same-bookmark",
+        note: "메모",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("restores an interrupted on-disk send after the JavaScript process restarts", async () => {
+    const entry = enqueueCapture("restart", "https://example.com", "다시 읽기");
+    stores
+      .get("mykeep-capture-queue")
+      .set("queue:restart", JSON.stringify([{ ...entry, state: "sending" }]));
+    vi.resetModules();
+    const restarted = await import("./captureQueue");
+    restarted.recoverCaptureQueue("restart");
+    expect(restarted.getCaptureQueue("restart")[0].state).toBe("pending");
+    await restarted.flushCaptureQueue("restart", async () => ({
+      id: "restored",
+    }));
+    expect(restarted.getCaptureQueue("restart")[0]).toMatchObject({
+      state: "done",
+      bookmarkId: "restored",
+      note: "다시 읽기",
+    });
+  });
   it("keeps multiple normalized URLs and personal notes without shared source prose, isolated per account", () => {
     enqueueCapture(
       "a",

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { createMMKV, useMMKVString } from "react-native-mmkv";
 import * as Crypto from "expo-crypto";
 import { z } from "zod";
+import { withRequestDeadline } from "./requestDeadline";
 import { zOfflineEdit } from "@karakeep/shared/types/offlineEdits";
 import type {
   OfflineEdit,
@@ -34,6 +35,7 @@ const running = new Map<string, Promise<void>>();
 let generation = 0;
 export function clearEditQueue() {
   generation++;
+  running.clear();
   storage.clearAll();
 }
 export function recoverEditQueue(scope: string) {
@@ -142,7 +144,7 @@ export function flushEditQueue(
         ),
       );
       try {
-        const result = await send(entry.edit);
+        const result = await withRequestDeadline(send(entry.edit));
         if (!valid()) return;
         write(
           scope,
@@ -191,6 +193,7 @@ export function flushEditQueue(
     }
   })().finally(() => {
     if (running.get(scope) === task) running.delete(scope);
+    if (generation === version) recoverEditQueue(scope);
   });
   running.set(scope, task);
   return task;

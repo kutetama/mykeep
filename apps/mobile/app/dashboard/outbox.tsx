@@ -2,18 +2,16 @@ import { Alert, FlatList, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import {
-  useCaptureQueue,
-  retryCapture,
-  cancelCapture,
-} from "@/lib/captureQueue";
+import { retryCapture, cancelCapture } from "@/lib/captureQueue";
 import { getOfflineLibraryScope } from "@/lib/offlineLibrary";
 import useAppSettings from "@/lib/settings";
+import { useCaptureProgress } from "@/lib/useCaptureProgress";
+import CaptureProgressView from "@/components/CaptureProgressView";
 
 export default function Outbox() {
   const { settings } = useAppSettings();
   const scope = getOfflineLibraryScope(settings);
-  const entries = useCaptureQueue(scope);
+  const entries = useCaptureProgress(scope);
   return (
     <View className="flex-1 bg-background">
       <Stack.Screen
@@ -26,10 +24,11 @@ export default function Outbox() {
       <FlatList
         data={[...entries].sort(
           (a, b) =>
-            Number(a.state === "done") - Number(b.state === "done") ||
-            b.createdAt - a.createdAt,
+            Number(a.progress.stage === "ready") -
+              Number(b.progress.stage === "ready") ||
+            b.entry.createdAt - a.entry.createdAt,
         )}
-        keyExtractor={(e) => e.id}
+        keyExtractor={(e) => e.entry.id}
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}
         ListHeaderComponent={
           <View className="gap-3">
@@ -42,6 +41,7 @@ export default function Outbox() {
             <Text className="mb-3 text-muted-foreground">
               대기 중인 링크와 메모는 기기에 남습니다. 앱을 열고 서버에 연결하면
               자동으로 전달합니다. 로그아웃하면 기기의 대기 자료도 지워집니다.
+              {"\n"}서버에 전달한 최근 30건의 수집·번역 상태를 함께 보여 줍니다.
             </Text>
           </View>
         }
@@ -50,29 +50,16 @@ export default function Outbox() {
             대기 중인 글이 없습니다. 공유 메뉴나 글 담기로 링크를 추가해 보세요.
           </Text>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item: { entry: item, progress } }) => (
           <View className="gap-3 rounded-xl border border-border p-4">
-            <Text className="font-semibold">
-              {item.state === "done"
-                ? "서재에 전달됨 · 번역 상태는 글에서 확인"
-                : item.state === "sending"
-                  ? "전송 중"
-                  : item.state === "error"
-                    ? "전송 확인 필요"
-                    : "기기에 담음 · 연결 대기"}
-            </Text>
+            <CaptureProgressView
+              progress={progress}
+              bookmarkId={item.bookmarkId}
+            />
             <Text selectable numberOfLines={3}>
               {item.url}
             </Text>
             {!!item.note && <Text selectable>{item.note}</Text>}
-            {!!item.message && (
-              <Text
-                accessibilityLiveRegion="polite"
-                className="text-muted-foreground"
-              >
-                {item.message}
-              </Text>
-            )}
             <View className="flex-row flex-wrap gap-2">
               {item.bookmarkId && (
                 <Button

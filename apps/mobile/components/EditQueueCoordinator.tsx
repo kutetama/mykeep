@@ -38,7 +38,8 @@ export default function EditQueueCoordinator() {
       current.current.mounted &&
       current.current.scope === scope &&
       current.current.key === settings.apiKey &&
-      current.current.connection === "online";
+      current.current.connection === "online" &&
+      AppState.currentState === "active";
     if (settings.apiKey && active() && AppState.currentState === "active")
       void flushEditQueue(scope, mutateAsync, active).catch(() => undefined);
   }, [scope, settings.apiKey, mutateAsync]);

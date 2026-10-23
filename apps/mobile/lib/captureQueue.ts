@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { createMMKV, useMMKVString } from "react-native-mmkv";
 import { z } from "zod";
 import { captureInput } from "./capture";
+import { withRequestDeadline } from "./requestDeadline";
 
 const storage = createMMKV({ id: "mykeep-capture-queue" });
 const key = (scope: string) => `queue:${encodeURIComponent(scope)}`;
@@ -103,6 +104,7 @@ export function retryCapture(scope: string, id: string) {
 }
 export function clearCaptureQueue() {
   generation++;
+  running.clear();
   storage.clearAll();
 }
 export function useCaptureQueue(scope: string) {
@@ -137,10 +139,12 @@ export function flushCaptureQueue(
         ),
       );
       try {
-        const result = await send({
-          ...captureInput(entry.url, entry.note),
-          createdAt: new Date(entry.createdAt),
-        });
+        const result = await withRequestDeadline(
+          send({
+            ...captureInput(entry.url, entry.note),
+            createdAt: new Date(entry.createdAt),
+          }),
+        );
         if (!valid()) return;
         write(
           scope,
@@ -193,6 +197,7 @@ export function flushCaptureQueue(
     }
   })().finally(() => {
     if (running.get(scope) === task) running.delete(scope);
+    if (generation === currentGeneration) recoverCaptureQueue(scope);
   });
   running.set(scope, task);
   return task;
