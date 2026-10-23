@@ -21,7 +21,7 @@ function request(path, { method = "GET", body, key, session = false } = {}) {
     signal: AbortSignal.timeout(30000),
     headers: {
       "Content-Type": "application/json",
-      Origin: origin,
+      ...(session || path.startsWith("/api/auth/") ? { Origin: origin } : {}),
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
       ...(session ? { Cookie: cookie } : {}),
     },

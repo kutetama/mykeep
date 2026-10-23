@@ -53,7 +53,7 @@ export default {
       blockedPermissions: ["android.permission.RECORD_AUDIO"],
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
-        backgroundColor: "#172D2A",
+        backgroundColor: "#F7F8F4",
         monochromeImage: "./assets/adaptive-icon.png",
       },
       splash: {

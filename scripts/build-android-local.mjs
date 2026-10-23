@@ -64,6 +64,7 @@ run(process.execPath, [
   "--platform",
   "android",
   "--no-install",
+  "--no-clean",
 ]);
 const gradle = resolve(
   mobile,
