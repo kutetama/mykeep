@@ -3,6 +3,7 @@ import { fetchWithProxy } from "network";
 import type { RunProxyConfig } from "network";
 
 import { isXPost, normalizeCaptureUrl } from "@karakeep/shared/discovery";
+import { parseXArticle } from "./xArticle";
 
 export interface PublishedSource {
   url: string;
@@ -72,6 +73,7 @@ export function parsePublicPost(
   body.find("script,style,iframe,object,embed").remove();
   const text = postText(body.html() ?? "");
   const incomplete =
+    !text ||
     /(?:…|\.{3})\s*$/.test(text) ||
     body
       .find("a")
@@ -112,6 +114,19 @@ export function parseExpandedPublicPost(
     tweet.id !== postId(url) ||
     typeof tweet.url !== "string" ||
     postId(tweet.url) !== postId(url) ||
+    tweet.truncated === true
+  )
+    return null;
+  if (tweet.article || tweet.is_article === true) {
+    const document = parseXArticle(tweet.article);
+    return article(
+      url,
+      document?.title ?? preview?.title ?? "X article",
+      document?.html ?? preview?.readableHtml ?? "",
+      document?.complete ? "complete" : "incomplete",
+    );
+  }
+  if (
     typeof tweet.text !== "string" ||
     !tweet.text.trim() ||
     tweet.text.length > 500_000 ||
@@ -237,7 +252,8 @@ export async function fetchPublicPost(
   } catch {
     options.signal.throwIfAborted();
   }
-  if (preview?.contentCompleteness === "complete") return preview;
+  // An apparently complete oEmbed may contain only an Article link or teaser.
+  // Check the attached document before accepting a post as the complete body.
   try {
     const response = await fetchWithProxy(
       `https://api.fxtwitter.com/status/${postId(url)}`,

@@ -103,8 +103,8 @@ describe("publicly published content sources", () => {
         { ...expanded(), tweet: { ...expanded().tweet, is_article: true } },
         tweet,
         preview,
-      ),
-    ).toBeNull();
+      )?.contentCompleteness,
+    ).toBe("incomplete");
     expect(
       parseExpandedPublicPost(
         { ...expanded(), tweet: { ...expanded().tweet, truncated: true } },
@@ -189,6 +189,57 @@ describe("publicly published content sources", () => {
       .mockResolvedValueOnce({
         status: 200,
         json: async () => excerpt,
+      } as Awaited<ReturnType<typeof fetchWithProxy>>)
+      .mockResolvedValueOnce({ status: 429 } as Awaited<
+        ReturnType<typeof fetchWithProxy>
+      >);
+    expect((await fetchPublicPost(tweet, options()))?.contentCompleteness).toBe(
+      "incomplete",
+    );
+  });
+  it("fetches attached article blocks even when oEmbed presents a complete-looking teaser", async () => {
+    vi.mocked(fetchWithProxy)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({
+          url: tweet,
+          html: '<blockquote class="twitter-tweet"><p>Read my article <a href="https://t.co/article">article</a></p></blockquote>',
+        }),
+      } as Awaited<ReturnType<typeof fetchWithProxy>>)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({
+          ...expanded(""),
+          tweet: {
+            ...expanded("").tweet,
+            article: {
+              id: "67890",
+              title: "Entire document",
+              content: {
+                blocks: [
+                  { type: "unstyled", text: "First paragraph." },
+                  { type: "unstyled", text: "Last paragraph." },
+                ],
+                entityMap: [],
+              },
+            },
+          },
+        }),
+      } as Awaited<ReturnType<typeof fetchWithProxy>>);
+    const result = await fetchPublicPost(tweet, options());
+    expect(result?.contentCompleteness).toBe("complete");
+    expect(result?.title).toBe("Entire document");
+    expect(result?.readableHtml).toContain("Last paragraph.");
+    expect(result?.readableHtml).not.toContain("Read my article");
+  });
+  it("never declares a link-only article preview complete when its document is unavailable", async () => {
+    vi.mocked(fetchWithProxy)
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({
+          url: tweet,
+          html: '<blockquote class="twitter-tweet"><p><a href="https://t.co/article">https://t.co/article</a></p></blockquote>',
+        }),
       } as Awaited<ReturnType<typeof fetchWithProxy>>)
       .mockResolvedValueOnce({ status: 429 } as Awaited<
         ReturnType<typeof fetchWithProxy>
