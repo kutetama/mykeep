@@ -13,6 +13,10 @@ import {
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@karakeep/trpc/routers/_app";
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import {
+  isGroupAccessDenied,
+  useGroupNoteDraft,
+} from "@karakeep/shared-react/hooks/group-note-draft";
 import { getBookmarkTitle } from "@karakeep/shared/utils/bookmarkUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,8 +57,9 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
     ),
   );
   const [tab, setTab] = useState("library");
+  const [notesOpened, setNotesOpened] = useState(false);
   const [articleId, setArticleId] = useState<string | null>(null);
-  if (group.error)
+  if (group.error && (!group.data || isGroupAccessDenied(group.error)))
     return (
       <main className="space-y-4 p-4">
         <Link href="/dashboard/groups">← 그룹 목록</Link>
@@ -71,70 +76,90 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
   const data = group.data;
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
-      <Link
-        className="inline-flex min-h-11 items-center text-sm underline"
-        href="/dashboard/groups"
-      >
-        ← 그룹 목록
-      </Link>
-      <header>
-        <h1 className="text-2xl font-bold">{data.name}</h1>
-        <p className="mt-2 text-muted-foreground">{data.description}</p>
-        <p className="mt-2 text-sm">
-          {data.members.length}명 · {roleNames[data.membership.role]}
-        </p>
-      </header>
-      <Link
-        className="inline-flex min-h-11 items-center underline"
-        href={`/dashboard/research?groupId=${groupId}`}
-      >
-        그룹 자료에 질문·비교하기
-      </Link>
-      <nav
-        aria-label="그룹 메뉴"
-        className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
-      >
-        {[
-          ["library", "공유 자료"],
-          ["notes", "공동 노트"],
-          ["activity", "활동"],
-          ["members", "멤버·초대"],
-        ].map(([key, title]) => (
-          <button
-            key={key}
-            aria-current={tab === key ? "page" : undefined}
-            className={`min-h-12 rounded-md px-2 text-sm ${tab === key ? "bg-background font-semibold" : ""}`}
-            onClick={() => {
-              setTab(key);
-              setArticleId(null);
-            }}
-          >
-            {title}
-          </button>
-        ))}
-      </nav>
-      {tab === "library" &&
-        (articleId ? (
-          <GroupArticle
-            key={articleId}
-            group={data}
-            articleId={articleId}
-            onBack={() => setArticleId(null)}
-          />
-        ) : (
-          <GroupLibrary group={data} onOpen={setArticleId} />
-        ))}
-      {tab === "notes" && <JointNotes group={data} />}
-      {tab === "activity" && (
-        <Activities
-          group={data}
-          onOpen={(id) => {
-            setArticleId(id);
-            setTab("library");
-          }}
-        />
+      {group.error && (
+        <div className="space-y-3">
+          <GroupError error={group.error} />
+          <p>
+            연결을 다시 확인하는 동안 입력한 공동 노트는 이 화면에 유지됩니다.
+          </p>
+          <Button onClick={() => void group.refetch()}>다시 확인</Button>
+        </div>
       )}
-      {tab === "members" && <Members group={data} />}
+      <div
+        key={`${data.id}:${data.membership.userId}`}
+        hidden={!!group.error}
+        className="space-y-5"
+      >
+        <Link
+          className="inline-flex min-h-11 items-center text-sm underline"
+          href="/dashboard/groups"
+        >
+          ← 그룹 목록
+        </Link>
+        <header>
+          <h1 className="text-2xl font-bold">{data.name}</h1>
+          <p className="mt-2 text-muted-foreground">{data.description}</p>
+          <p className="mt-2 text-sm">
+            {data.members.length}명 · {roleNames[data.membership.role]}
+          </p>
+        </header>
+        <Link
+          className="inline-flex min-h-11 items-center underline"
+          href={`/dashboard/research?groupId=${groupId}`}
+        >
+          그룹 자료에 질문·비교하기
+        </Link>
+        <nav
+          aria-label="그룹 메뉴"
+          className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
+        >
+          {[
+            ["library", "공유 자료"],
+            ["notes", "공동 노트"],
+            ["activity", "활동"],
+            ["members", "멤버·초대"],
+          ].map(([key, title]) => (
+            <button
+              key={key}
+              aria-current={tab === key ? "page" : undefined}
+              className={`min-h-12 rounded-md px-2 text-sm ${tab === key ? "bg-background font-semibold" : ""}`}
+              onClick={() => {
+                if (key === "notes") setNotesOpened(true);
+                setTab(key);
+                setArticleId(null);
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+        {tab === "library" &&
+          (articleId ? (
+            <GroupArticle
+              key={articleId}
+              group={data}
+              articleId={articleId}
+              onBack={() => setArticleId(null)}
+            />
+          ) : (
+            <GroupLibrary group={data} onOpen={setArticleId} />
+          ))}
+        {notesOpened && (
+          <div hidden={tab !== "notes"}>
+            <JointNotes group={data} active={tab === "notes" && !group.error} />
+          </div>
+        )}
+        {tab === "activity" && (
+          <Activities
+            group={data}
+            onOpen={(id) => {
+              setArticleId(id);
+              setTab("library");
+            }}
+          />
+        )}
+        {tab === "members" && <Members group={data} />}
+      </div>
     </main>
   );
 }
@@ -713,33 +738,37 @@ function GroupArticle({
     </article>
   );
 }
-function JointNotes({ group }: { group: Group }) {
+function JointNotes({ group, active }: { group: Group; active: boolean }) {
   const api = useTRPC();
   const notes = useQuery(
     api.groups.notes.queryOptions(
       { groupId: group.id },
-      { retry: false, gcTime: 0 },
+      { retry: false, gcTime: 0, enabled: active, subscribed: active },
     ),
   );
   const sources = useInfiniteQuery(
     api.groups.articles.infiniteQueryOptions(
       { groupId: group.id, limit: 50 },
-      { getNextPageParam: (p) => p.nextCursor ?? undefined, gcTime: 0 },
+      {
+        getNextPageParam: (p) => p.nextCursor ?? undefined,
+        gcTime: 0,
+        enabled: active,
+        subscribed: active,
+      },
     ),
   );
-  const [topic, setTopic] = useState("");
-  const [content, setContent] = useState("");
-  const [version, setVersion] = useState(0);
-  const [sourceIds, setSourceIds] = useState<string[]>([]);
-  const [dirty, setDirty] = useState(false);
+  const editor = useGroupNoteDraft();
+  const { topic, content, version, sourceIds, dirty } = editor.draft;
   const [saved, setSaved] = useState(false);
   const mutation = useMutation(
     api.groups.saveNote.mutationOptions({
-      onSuccess: (n) => {
-        setVersion(n.version);
-        setDirty(false);
+      onSuccess: (n, submitted) => {
+        editor.acknowledge(
+          { ...submitted, sourceIds: submitted.sourceIds ?? [] },
+          n.version,
+        );
         setSaved(true);
-        void notes.refetch();
+        if (active) void notes.refetch();
       },
     }),
   );
@@ -747,8 +776,9 @@ function JointNotes({ group }: { group: Group }) {
   return (
     <section className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        자료의 공통점·차이·결론을 함께 정리하세요. 다른 멤버의 수정과 충돌하면
-        내 입력은 유지됩니다.
+        자료의 공통점·차이·결론을 함께 정리하세요. 메뉴를 바꾸거나 일시적인 연결
+        오류가 나도 이 그룹 화면을 열어 둔 동안 초안을 유지합니다. 화면을 닫거나
+        새로고침하기 전에 저장해 주세요.
       </p>
       <GroupError error={notes.error} />
       {notes.data?.map((n) => (
@@ -763,6 +793,7 @@ function JointNotes({ group }: { group: Group }) {
           {canEdit && (
             <Button
               variant="outline"
+              disabled={mutation.isPending}
               onClick={() => {
                 if (
                   dirty &&
@@ -771,11 +802,7 @@ function JointNotes({ group }: { group: Group }) {
                   )
                 )
                   return;
-                setTopic(n.topic);
-                setContent(n.content);
-                setVersion(n.version);
-                setSourceIds(n.sourceIds);
-                setDirty(false);
+                editor.replace(n);
                 setSaved(false);
                 mutation.reset();
               }}
@@ -811,8 +838,7 @@ function JointNotes({ group }: { group: Group }) {
               value={topic}
               disabled={version > 0}
               onChange={(e) => {
-                setTopic(e.target.value);
-                setDirty(true);
+                editor.change({ topic: e.target.value });
               }}
             />
           </label>
@@ -823,8 +849,7 @@ function JointNotes({ group }: { group: Group }) {
               value={content}
               maxLength={50000}
               onChange={(e) => {
-                setContent(e.target.value);
-                setDirty(true);
+                editor.change({ content: e.target.value });
               }}
             />
           </label>
@@ -840,12 +865,11 @@ function JointNotes({ group }: { group: Group }) {
                     type="checkbox"
                     checked={sourceIds.includes(a.id)}
                     onChange={(e) => {
-                      setSourceIds(
-                        e.target.checked
+                      editor.change({
+                        sourceIds: e.target.checked
                           ? [...sourceIds, a.id]
                           : sourceIds.filter((id) => id !== a.id),
-                      );
-                      setDirty(true);
+                      });
                     }}
                   />
                   {a.title}
@@ -871,7 +895,8 @@ function JointNotes({ group }: { group: Group }) {
               최신 노트 확인 · 내 입력 유지
             </Button>
           )}
-          {saved && <p role="status">저장했습니다.</p>}
+          {saved && !dirty && <p role="status">저장했습니다.</p>}
+          {dirty && <p role="status">아직 저장하지 않은 입력이 있습니다.</p>}
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={mutation.isPending || !topic.trim()}
@@ -882,17 +907,14 @@ function JointNotes({ group }: { group: Group }) {
             <Button
               type="button"
               variant="outline"
+              disabled={mutation.isPending}
               onClick={() => {
                 if (
                   dirty &&
                   !window.confirm("현재 초안을 비우고 새 노트를 쓸까요?")
                 )
                   return;
-                setTopic("");
-                setContent("");
-                setVersion(0);
-                setSourceIds([]);
-                setDirty(false);
+                editor.replace();
                 setSaved(false);
                 mutation.reset();
               }}

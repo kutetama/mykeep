@@ -10,6 +10,7 @@ import {
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@karakeep/trpc/routers/_app";
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import { useGroupNoteDraft } from "@karakeep/shared-react/hooks/group-note-draft";
 import { getBookmarkTitle } from "@karakeep/shared/utils/bookmarkUtils";
 import { Text } from "@/components/ui/Text";
 import { Input } from "@/components/ui/Input";
@@ -541,32 +542,42 @@ export function GroupArticle({
     </View>
   );
 }
-export function GroupNotes({ group }: { group: Group }) {
+export function GroupNotes({
+  group,
+  active = true,
+}: {
+  group: Group;
+  active?: boolean;
+}) {
   const api = useTRPC();
   const query = useQuery(
     api.groups.notes.queryOptions(
       { groupId: group.id },
-      { retry: false, gcTime: 0 },
+      { retry: false, gcTime: 0, enabled: active, subscribed: active },
     ),
   );
   const sources = useInfiniteQuery(
     api.groups.articles.infiniteQueryOptions(
       { groupId: group.id, limit: 50 },
-      { getNextPageParam: (p) => p.nextCursor ?? undefined, gcTime: 0 },
+      {
+        getNextPageParam: (p) => p.nextCursor ?? undefined,
+        gcTime: 0,
+        enabled: active,
+        subscribed: active,
+      },
     ),
   );
-  const [topic, setTopic] = useState("");
-  const [content, setContent] = useState("");
-  const [version, setVersion] = useState(0);
-  const [sourceIds, setSourceIds] = useState<string[]>([]);
-  const [dirty, setDirty] = useState(false);
+  const editor = useGroupNoteDraft();
+  const { topic, content, version, sourceIds, dirty } = editor.draft;
   const [choosing, setChoosing] = useState(false);
   const mutation = useMutation(
     api.groups.saveNote.mutationOptions({
-      onSuccess: (n) => {
-        setVersion(n.version);
-        setDirty(false);
-        void query.refetch();
+      onSuccess: (n, submitted) => {
+        editor.acknowledge(
+          { ...submitted, sourceIds: submitted.sourceIds ?? [] },
+          n.version,
+        );
+        if (active) void query.refetch();
       },
     }),
   );
@@ -581,8 +592,9 @@ export function GroupNotes({ group }: { group: Group }) {
   return (
     <View className="gap-4">
       <Text className="text-muted-foreground">
-        자료의 공통점·차이·결론을 함께 정리하세요. 충돌하면 현재 입력을
-        유지합니다.
+        자료의 공통점·차이·결론을 함께 정리하세요. 메뉴를 바꾸거나 일시적인 연결
+        오류가 나도 이 그룹 화면을 열어 둔 동안 초안을 유지합니다. 화면을 닫거나
+        앱을 종료하기 전에 저장해 주세요.
       </Text>
       <GroupError error={query.error} />
       {query.data?.map((n) => (
@@ -597,14 +609,11 @@ export function GroupNotes({ group }: { group: Group }) {
           {group.membership.role !== "viewer" && (
             <Action
               title="이 노트 편집"
+              disabled={mutation.isPending}
               secondary
               onPress={() =>
                 replace(() => {
-                  setTopic(n.topic);
-                  setContent(n.content);
-                  setVersion(n.version);
-                  setSourceIds(n.sourceIds);
-                  setDirty(false);
+                  editor.replace(n);
                   mutation.reset();
                 })
               }
@@ -624,8 +633,7 @@ export function GroupNotes({ group }: { group: Group }) {
             editable={version === 0}
             maxLength={80}
             onChangeText={(v) => {
-              setTopic(v);
-              setDirty(true);
+              editor.change({ topic: v });
             }}
           />
           <Input
@@ -636,8 +644,7 @@ export function GroupNotes({ group }: { group: Group }) {
             value={content}
             maxLength={50000}
             onChangeText={(v) => {
-              setContent(v);
-              setDirty(true);
+              editor.change({ content: v });
             }}
           />
           <Action
@@ -655,12 +662,11 @@ export function GroupNotes({ group }: { group: Group }) {
                     title={a.title}
                     value={sourceIds.includes(a.id)}
                     onChange={(v) => {
-                      setSourceIds(
-                        v
+                      editor.change({
+                        sourceIds: v
                           ? [...sourceIds, a.id]
                           : sourceIds.filter((id) => id !== a.id),
-                      );
-                      setDirty(true);
+                      });
                     }}
                   />
                 ))}
@@ -682,6 +688,7 @@ export function GroupNotes({ group }: { group: Group }) {
             />
           )}
           {mutation.isSuccess && !dirty && <Text>저장했습니다.</Text>}
+          {dirty && <Text>아직 저장하지 않은 입력이 있습니다.</Text>}
           <Action
             title="노트 저장"
             disabled={!topic.trim() || mutation.isPending}
@@ -697,14 +704,11 @@ export function GroupNotes({ group }: { group: Group }) {
           />
           <Action
             title="새 노트 쓰기"
+            disabled={mutation.isPending}
             secondary
             onPress={() =>
               replace(() => {
-                setTopic("");
-                setContent("");
-                setVersion(0);
-                setSourceIds([]);
-                setDirty(false);
+                editor.replace();
                 mutation.reset();
               })
             }

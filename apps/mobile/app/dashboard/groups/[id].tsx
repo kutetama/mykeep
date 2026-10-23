@@ -3,6 +3,7 @@ import { ScrollView, View } from "react-native";
 import { Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import { isGroupAccessDenied } from "@karakeep/shared-react/hooks/group-note-draft";
 import { Text } from "@/components/ui/Text";
 import { Action, GroupError } from "@/components/groups/GroupUI";
 import {
@@ -29,6 +30,7 @@ export default function GroupPage() {
     ),
   );
   const [tab, setTab] = useState("library");
+  const [notesOpened, setNotesOpened] = useState(false);
   const [articleId, setArticleId] = useState<string | null>(null);
   return (
     <ScrollView
@@ -39,11 +41,16 @@ export default function GroupPage() {
     >
       <Stack.Screen
         options={{
-          title: group.data?.name ?? "그룹 서재",
+          title: group.error ? "그룹 서재" : (group.data?.name ?? "그룹 서재"),
           headerLargeTitle: false,
         }}
       />
       <GroupError error={group.error} />
+      {group.error && group.data && !isGroupAccessDenied(group.error) && (
+        <Text>
+          연결을 다시 확인하는 동안 입력한 공동 노트는 이 화면에 유지됩니다.
+        </Text>
+      )}
       {group.error && (
         <Action
           title="접근 권한 다시 확인"
@@ -51,8 +58,12 @@ export default function GroupPage() {
         />
       )}
       {!group.data && !group.error && <Text>그룹을 확인하는 중…</Text>}
-      {group.data && !group.error && (
-        <>
+      {group.data && !isGroupAccessDenied(group.error) && (
+        <View
+          key={`${group.data.id}:${group.data.membership.userId}`}
+          className="gap-4"
+          style={group.error ? { display: "none" } : undefined}
+        >
           <Text className="text-muted-foreground">
             {group.data.description || "함께 읽고 정리하는 비공개 서재"}
           </Text>
@@ -78,6 +89,7 @@ export default function GroupPage() {
                 secondary={key !== tab}
                 title={label}
                 onPress={() => {
+                  if (key === "notes") setNotesOpened(true);
                   setTab(key);
                   setArticleId(null);
                 }}
@@ -95,7 +107,14 @@ export default function GroupPage() {
             ) : (
               <GroupLibrary group={group.data} onOpen={setArticleId} />
             ))}
-          {tab === "notes" && <GroupNotes group={group.data} />}
+          {notesOpened && (
+            <View style={tab !== "notes" ? { display: "none" } : undefined}>
+              <GroupNotes
+                group={group.data}
+                active={focused && tab === "notes" && !group.error}
+              />
+            </View>
+          )}
           {tab === "members" && <GroupMembers group={group.data} />}
           {tab === "activity" && (
             <GroupActivity
@@ -106,7 +125,7 @@ export default function GroupPage() {
               }}
             />
           )}
-        </>
+        </View>
       )}
     </ScrollView>
   );
