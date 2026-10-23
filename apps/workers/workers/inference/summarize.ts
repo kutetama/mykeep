@@ -14,8 +14,11 @@ import { InferenceClient } from "@karakeep/shared/inference";
 import logger from "@karakeep/shared/logger";
 import { buildSummaryPrompt } from "@karakeep/shared/prompts.server";
 import { DequeuedJob } from "@karakeep/shared/queueing";
+import { translatePlainText } from "@karakeep/shared/translation";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { Bookmark } from "@karakeep/trpc/models/bookmarks";
+
+import { createTranslationProvider } from "../translation/provider";
 
 async function fetchBookmarkDetailsForSummary(bookmarkId: string) {
   const bookmark = await db.query.bookmarks.findFirst({
@@ -147,7 +150,10 @@ URL: ${link.url ?? ""}
   });
 
   const summaryPrompt = await buildSummaryPrompt(
-    userSettings?.inferredTagLang ?? serverConfig.inference.inferredTagLang,
+    serverConfig.translation.enabled
+      ? "korean"
+      : (userSettings?.inferredTagLang ??
+          serverConfig.inference.inferredTagLang),
     prompts.map((p) => p.text),
     textToSummarize,
     serverConfig.inference.contextLength,
@@ -177,10 +183,18 @@ URL: ${link.url ?? ""}
     `[inference][${jobId}] Generated summary for bookmark "${bookmarkId}" using ${summaryResult.totalTokens} tokens.`,
   );
 
+  const summary = serverConfig.translation.enabled
+    ? await translatePlainText(
+        summaryResult.response,
+        createTranslationProvider(),
+        { ...serverConfig.translation, signal: job.abortSignal },
+      )
+    : summaryResult.response;
+
   await db
     .update(bookmarks)
     .set({
-      summary: summaryResult.response,
+      summary,
       modifiedAt: new Date(),
     })
     .where(eq(bookmarks.id, bookmarkId));

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useUserSettings } from "@/lib/userSettings";
 
 import type { ZBookmarkTypeLink } from "@karakeep/shared/types/bookmarks";
+import { getTranslationLabel } from "@karakeep/shared/types/translation";
 import {
   getBookmarkLinkImageUrl,
   getBookmarkTitle,
@@ -19,10 +20,12 @@ const useOnClickUrl = (bookmark: ZBookmarkTypeLink) => {
   const userSettings = useUserSettings();
   return {
     urlTarget:
+      !bookmark.content.translationStatus &&
       userSettings.bookmarkClickAction === "open_original_link"
         ? ("_blank" as const)
         : ("_self" as const),
     onClickUrl:
+      bookmark.content.translationStatus ||
       userSettings.bookmarkClickAction === "expand_bookmark_preview"
         ? `/dashboard/preview/${bookmark.id}`
         : bookmark.content.url,
@@ -99,7 +102,16 @@ export default function LinkCard({
   return (
     <BookmarkLayoutAdaptingCard
       title={<LinkTitle bookmark={bookmarkLink} />}
-      footer={<FooterLinkURL url={getSourceUrl(bookmarkLink)} />}
+      footer={
+        <div className="min-w-0 space-y-1">
+          {bookmarkLink.content.translationStatus && (
+            <p className="text-xs text-muted-foreground">
+              {getTranslationLabel(bookmarkLink.content.translationStatus)}
+            </p>
+          )}
+          <FooterLinkURL url={getSourceUrl(bookmarkLink)} />
+        </div>
+      }
       bookmark={bookmarkLink}
       wrapTags={false}
       image={(_layout, className) => (

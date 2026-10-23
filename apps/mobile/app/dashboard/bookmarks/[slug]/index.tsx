@@ -39,11 +39,8 @@ export default function BookmarkView() {
   const connectionStatus = useConnectionStatus();
   const api = useTRPC();
 
-  const [bookmarkLinkType, setBookmarkLinkType] = useState<BookmarkLinkType>(
-    settings.defaultBookmarkView === "externalBrowser"
-      ? "browser"
-      : settings.defaultBookmarkView,
-  );
+  const [bookmarkLinkType, setBookmarkLinkType] =
+    useState<BookmarkLinkType | null>(null);
 
   if (typeof slug !== "string") {
     throw new Error("Unexpected param type");
@@ -78,7 +75,15 @@ export default function BookmarkView() {
     connectionStatus === "device-offline" ||
     connectionStatus === "server-unreachable";
   const displayedBookmarkLinkType: BookmarkLinkType =
-    isOffline && offlineArticle ? "reader" : bookmarkLinkType;
+    isOffline && offlineArticle
+      ? "reader"
+      : (bookmarkLinkType ??
+        (displayedBookmark?.content.type === BookmarkTypes.LINK &&
+        displayedBookmark.content.translationStatus
+          ? "reader"
+          : settings.defaultBookmarkView === "externalBrowser"
+            ? "browser"
+            : settings.defaultBookmarkView));
 
   if (!displayedBookmark) {
     return <QueryPageState error={error} onRetry={refetch} />;

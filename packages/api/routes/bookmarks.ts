@@ -303,6 +303,19 @@ const app = new Hono()
   )
 
   // GET /bookmarks/[bookmarkId]
+  .get("/:bookmarkId/export/markdown", async (c) => {
+    const result = await c.var.api.bookmarks.exportMarkdown({
+      bookmarkId: c.req.param("bookmarkId"),
+    });
+    c.header("Content-Type", "text/markdown; charset=utf-8");
+    c.header(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(result.filename)}`,
+    );
+    return c.body(result.content);
+  })
+
+  // GET /bookmarks/[bookmarkId]
   .get(
     "/:bookmarkId",
     zValidator("query", zIncludeContentSearchParamsSchema),

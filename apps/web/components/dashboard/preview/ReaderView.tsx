@@ -14,6 +14,7 @@ import {
 import { useReadingProgress } from "@karakeep/shared-react/hooks/reading-progress";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import { getBookmarkRefreshInterval } from "@karakeep/shared/utils/bookmarkUtils";
 
 import ReadingProgressBanner from "./ReadingProgressBanner";
 
@@ -44,6 +45,10 @@ export default function ReaderView({
         includeContent: true,
       },
       {
+        refetchInterval: (query) =>
+          query.state.data
+            ? getBookmarkRefreshInterval(query.state.data)
+            : false,
         select: (data) =>
           data.content.type == BookmarkTypes.LINK
             ? data.content.htmlContent

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isAllowedBookmarkUrl } from "../utils/url";
 import { zCursorV2 } from "./pagination";
 import { zAttachedByEnumSchema, zBookmarkTagSchema } from "./tags";
+import { zTranslationStatus } from "./translation";
 
 export const MAX_BOOKMARK_TITLE_LENGTH = 1000;
 export const DEFAULT_READABLE_CONTENT_MAX_CHARS = 12_000;
@@ -132,6 +133,13 @@ export const zBookmarkedLinkSchema = z.object({
   favicon: z.string().nullish(),
   htmlContent: z.string().nullish(),
   contentAssetId: z.string().nullish(),
+  translationStatus: zTranslationStatus.nullish(),
+  translationError: z.string().nullish(),
+  translatedAt: z.date().nullish(),
+  translationSourceHash: z.string().nullish(),
+  translationVersion: z.number().int().nullish(),
+  translationModel: z.string().nullish(),
+  sourceLanguage: z.string().nullish(),
   readerViewStatus: zReaderViewStatusSchema.nullish(),
   readerViewScore: z.number().int().min(0).max(100).nullish(),
   preferredPreview: zPreferredLinkPreviewSchema.nullish(),

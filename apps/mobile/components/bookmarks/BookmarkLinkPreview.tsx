@@ -1,11 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
-import { Linking, Pressable, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import ImageView from "react-native-image-viewing";
 import WebView from "react-native-webview";
 import {
   ShouldStartLoadRequest,
   WebViewSourceUri,
 } from "react-native-webview/lib/WebViewTypes";
+import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import QueryPageState from "@/components/QueryPageState";
 import { Text } from "@/components/ui/Text";
@@ -18,9 +25,10 @@ import { useReaderSettings, WEBVIEW_FONT_FAMILIES } from "@/lib/readerSettings";
 import { READABLE_CONTENT_MAX_WIDTH } from "@/lib/responsive";
 import useAppSettings from "@/lib/settings";
 import { useColorScheme } from "@/lib/useColorScheme";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, X } from "lucide-react-native";
 
+import { useRecrawlBookmark } from "@karakeep/shared-react/hooks/bookmarks";
 import {
   useCreateHighlight,
   useDeleteHighlight,
@@ -29,6 +37,11 @@ import {
 import { useReadingProgress } from "@karakeep/shared-react/hooks/reading-progress";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes, ZBookmark } from "@karakeep/shared/types/bookmarks";
+import {
+  getTranslationDescription,
+  getTranslationLabel,
+} from "@karakeep/shared/types/translation";
+import { getBookmarkRefreshInterval } from "@karakeep/shared/utils/bookmarkUtils";
 
 import BookmarkAssetImage from "./BookmarkAssetImage";
 import BookmarkHtmlHighlighterDom from "./BookmarkHtmlHighlighterDom";
@@ -114,6 +127,9 @@ export function BookmarkLinkReaderPreview({
   const { settings: readerSettings } = useReaderSettings();
   const { settings } = useAppSettings();
   const api = useTRPC();
+  const retryTranslation = useRecrawlBookmark();
+  const queryClient = useQueryClient();
+  const [isExporting, setIsExporting] = useState(false);
   const offlineHtmlContent = useOfflineArticleContent(
     getOfflineLibraryScope(settings),
     bookmark.id,
@@ -124,10 +140,18 @@ export function BookmarkLinkReaderPreview({
     error,
     refetch,
   } = useQuery(
-    api.bookmarks.getBookmark.queryOptions({
-      bookmarkId: bookmark.id,
-      includeContent: true,
-    }),
+    api.bookmarks.getBookmark.queryOptions(
+      {
+        bookmarkId: bookmark.id,
+        includeContent: true,
+      },
+      {
+        refetchInterval: (query) =>
+          query.state.data
+            ? getBookmarkRefreshInterval(query.state.data)
+            : false,
+      },
+    ),
   );
   // The offline body is stored on its own, so fold it back into the bookmark
   // this component was already handed rather than reading the saved metadata.
@@ -210,6 +234,76 @@ export function BookmarkLinkReaderPreview({
         doubleTapToZoomEnabled={true}
         images={viewingImage ? [{ uri: viewingImage }] : []}
       />
+      {displayedBookmarkWithContent.content.translationStatus && (
+        <View
+          accessibilityRole="summary"
+          className="gap-2 border-b border-border px-4 py-3"
+        >
+          <Text className="text-sm font-medium">
+            {getTranslationLabel(
+              displayedBookmarkWithContent.content.translationStatus,
+            )}
+          </Text>
+          {["waiting", "failed"].includes(
+            displayedBookmarkWithContent.content.translationStatus,
+          ) && (
+            <>
+              <Text className="text-xs text-muted-foreground">
+                {getTranslationDescription(
+                  displayedBookmarkWithContent.content.translationError,
+                )}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={retryTranslation.isPending}
+                onPress={() =>
+                  retryTranslation.mutate({ bookmarkId: bookmark.id })
+                }
+                className="self-start rounded-md border border-border px-4 py-2"
+              >
+                <Text className="text-sm">
+                  {retryTranslation.isPending ? "요청 중…" : "다시 시도"}
+                </Text>
+              </Pressable>
+            </>
+          )}
+          {["translated", "skipped"].includes(
+            displayedBookmarkWithContent.content.translationStatus,
+          ) && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={isExporting}
+              className="self-start rounded-md border border-border px-4 py-2"
+              onPress={async () => {
+                setIsExporting(true);
+                try {
+                  const result = await queryClient.fetchQuery(
+                    api.bookmarks.exportMarkdown.queryOptions({
+                      bookmarkId: bookmark.id,
+                    }),
+                  );
+                  await Clipboard.setStringAsync(result.content);
+                  Alert.alert(
+                    "Markdown을 복사했습니다",
+                    "옵시디언에 붙여넣으면 번역 본문과 요약·메모를 함께 사용할 수 있습니다.",
+                  );
+                } catch {
+                  Alert.alert(
+                    "내보내기 실패",
+                    "연결을 확인한 뒤 다시 시도해 주세요.",
+                  );
+                } finally {
+                  setIsExporting(false);
+                }
+              }}
+            >
+              <Text className="text-sm">
+                {isExporting ? "준비 중…" : "Markdown 복사"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {showBanner && (
         <View className="flex-row items-center gap-2 border-b border-border bg-background px-4 py-2">
           <BookOpen size={16} className="text-muted-foreground" />

@@ -46,6 +46,11 @@ export function isBookmarkStillSummarizing(bookmark: ZBookmark) {
 }
 
 export function isBookmarkStillLoading(bookmark: ZBookmark) {
+  if (
+    bookmark.content.type === BookmarkTypes.LINK &&
+    ["waiting", "failed"].includes(bookmark.content.translationStatus ?? "")
+  )
+    return false;
   return (
     isBookmarkStillTagging(bookmark) ||
     isBookmarkStillCrawling(bookmark) ||

@@ -1,0 +1,82 @@
+# 한국어 자료 보관용 Karakeep
+
+Karakeep v0.34.1을 기반으로 만든 개인용 초기 버전이다. 링크를 접수하면 읽기용 본문을 추출하고, 한국어로 번역한 결과를 저장한다. 요약·태그·검색은 저장된 한국어 본문을 사용한다. 상위 프로젝트의 AGPL-3.0 라이선스를 유지한다.
+
+## 이 노트북에서 사용
+
+현재 실행 주소는 Git에서 제외한 `.env.local`의 `NEXTAUTH_URL`에 있다. 노트북에서는 `http://localhost:3000`, 휴대폰에서는 같은 Wi-Fi에 연결해 노트북의 IPv4 주소와 `:3000`으로 접속한다. 번역 API 서버 주소와 앱 접속 주소는 서로 다르다.
+
+1. `Start-Karakeep.cmd`를 실행하면 서버·검색·백그라운드 작업이 시작된다. 창을 닫아도 서비스는 실행된다.
+2. 브라우저에서 가입한다. 첫 번째 사용자가 관리자가 된다.
+3. 새 항목에 URL을 붙여 넣고 저장한다. 번역 상태가 완료되면 한국어 본문을 읽고 메모·하이라이트·태그를 남긴다.
+4. 번역본의 **Markdown** 버튼으로 본문·출처·요약·태그·하이라이트·메모를 한 파일로 내려받아 옵시디언에서 연다.
+5. 종료할 때는 `Stop-Karakeep.cmd`를 실행한다. 저장한 데이터는 유지된다.
+
+노트북 전원·네트워크·절전 상태에 따라 접속 가능 여부가 달라진다. 현재 LAN 시험 환경은 외부 이동통신 접속이나 HTTPS 상시 서비스가 아니다. 재부팅 후에는 시작 파일을 다시 실행한다. 자동 시작·절전 설정·공유기 포트 전달은 변경하지 않았다.
+
+주소가 바뀌면 `.env.local`의 `NEXTAUTH_URL`을 수정하고 서비스를 다시 시작한다. 포트는 URL에서 읽는다. 3000 포트를 다른 앱이 사용 중이라면 먼저 충돌을 해결한다. 서비스 기록은 `.local/service.log`, `.local/service-error.log`에 있다.
+
+## API 설정
+
+API 주소·모델·인증값은 `.env.local` 한 곳에서 관리한다. 이 파일은 Git에 포함하지 않는다. 초기 설정 파일은 다음처럼 생성한다. 기존 파일이 있으면 덮어쓰지 않는다.
+
+```sh
+node scripts/setup-local.mjs --origin http://YOUR_PC_IP:3000 --base-url http://YOUR_MODEL_HOST:8000/v1 --model YOUR_MODEL_NAME
+node scripts/build-local.mjs
+node scripts/local-service.mjs start
+```
+
+주요 설정:
+
+| 설정 | 의미 |
+| --- | --- |
+| `OPENAI_BASE_URL` | OpenAI 호환 모델 서버의 `/v1` 주소 |
+| `OPENAI_API_KEY` | 해당 서버의 인증 토큰. 인증 없는 로컬 서버는 SDK용 임의 문자열 사용 |
+| `INFERENCE_TEXT_MODEL` | 요약·태그 모델 |
+| `TRANSLATION_MODEL` | 본문 번역 모델. 미지정 시 위 모델 사용 |
+| `INFERENCE_OUTPUT_SCHEMA=json` | 현재 로컬 모델에서 확인한 JSON 응답 형식 |
+| `INFERENCE_DISABLE_THINKING=true` | 호환 서버에 `enable_thinking: false` 전달 |
+| `TRANSLATION_CHUNK_CHARS` | 번역 요청별 최대 원문 문자 수. 로컬 설정은 2500 |
+| `TRANSLATION_MAX_CHARS` | 문서 전체 한도. 기본 500000자 |
+| `TRANSLATION_MAX_CHUNKS` | 문서당 번역 요청 수 한도. 기본 200회 |
+| `TRANSLATION_TIMEOUT_SEC` | 번역 요청 제한 시간. 기본 120초 |
+| `CRAWLER_JOB_TIMEOUT_SEC` | 수집·번역 작업 전체 제한 시간. 로컬 설정은 1800초 |
+
+제공받은 모델 서버에서 262144 토큰 컨텍스트와 실제 번역 응답을 확인했다. 앱은 긴 문서를 구간별로 번역한다. 262K 전체를 한 번에 보내지 않는다. FP8 KV 캐시는 모델 서버의 실행 설정이며 앱 요청에서 설정하지 않는다.
+
+## 저장 정책
+
+- 원문 HTML·외국어 제목·설명은 처리 과정에서만 사용한다. 모든 번역 구간의 형식·누락 검사를 통과한 뒤 한국어 본문을 저장한다.
+- 이미 한국어인 본문은 번역 API 없이 저장한다. 코드·URL·제품 식별자는 보존한다. 원문 HTML 주석과 숨은 속성 텍스트는 제거한다.
+- 원본 페이지 보관·스크린샷·PDF·동영상·배너 이미지 다운로드를 차단한다. SingleFile HTML 업로드로 우회할 수 없다.
+- API 미설정 시 URL과 대기 상태를 남긴다. 실패하거나 한도를 넘으면 원문을 대신 저장하지 않고 재시도 상태를 남긴다.
+- 같은 출처 본문 해시와 번역 버전·모델의 완료 결과는 재사용한다. 다시 수집해도 개인 메모는 보존한다.
+- 자동 요약에도 한국어 검사를 적용한다. 긴 영어 문장이 섞인 결과는 저장 전에 번역하며, 결과 검사가 실패하면 요약 작업을 실패로 처리한다.
+- 기존 설치에 있던 원문 자료·백업은 자동 삭제하지 않는다. 신규 링크 저장 경로에 적용되는 정책이다.
+
+상태는 `pending → translating → translated/skipped`이며 실패는 `failed`, API 미설정은 `waiting`이다. 상세 화면에서 소유자만 재시도를 요청할 수 있다. 모델 응답의 오류 내용이나 원문을 오류 메시지에 첨부하지 않는다. 구조·숫자·외국어 문장 검사는 의미의 완전한 일치를 보장하는 번역 감수가 아니므로 중요한 자료는 출처와 대조할 수 있어야 한다.
+
+## 개발·검증
+
+Node.js 24와 pnpm 11을 사용했다. 의존성 설치 후 `node scripts/build-local.mjs`로 웹을 빌드한다. 개발 모드는 `node scripts/run-local.mjs`다. Windows에서 시작·종료 도구는 저장된 PID와 실제 실행 파일 경로가 일치하는지 확인한 다음 해당 프로세스 트리만 제어한다.
+
+검증 명령은 각 패키지 디렉터리에서 실행한다. pnpm의 자동 의존성 재검사를 피하려면 `--config.verify-deps-before-run=false`를 추가한다.
+
+```sh
+# packages/shared
+pnpm --config.verify-deps-before-run=false exec vitest run translation.test.ts
+# apps/workers
+pnpm --config.verify-deps-before-run=false exec vitest run workers/translation/crawler.integration.test.ts
+# packages/trpc
+pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.test.ts
+```
+
+번역 단위 검사, 실제 SQLite 저장 경계 검사, 북마크·내보내기 접근 권한·메모 보존 검사를 제공한다. 웹·모바일·워커·tRPC 타입 검사와 웹·워커 빌드를 확인했다. `scripts/verify-e2e.mjs`는 실행 중인 서버에 별도 검증 계정을 생성해 실제 번역·중복 저장·한국어 검색·자동 요약·Markdown 다운로드를 검사한다. 기본 대상은 로컬 서버이며 다른 주소는 `VERIFY_ORIGIN`으로 지정한다. 검증 계정과 자료가 생성되므로 개인 운영 계정과 구분해 사용한다. 결과는 Git에서 제외한 `.local/verification.json`에 기록한다.
+
+백업할 때는 서비스를 종료한 뒤 `.local/data`와 `.env.local`을 별도로 안전하게 복사한다. 검색 인덱스는 재구성할 수 있다. `.local`의 데이터·실행 파일·검증 계정·로그를 Git에 넣지 않는다.
+
+## 남은 범위
+
+현재 목표는 모바일 브라우저에서 URL 저장 → 한국어 읽기 → 메모 → 검색 → 옵시디언 내보내기다. 반응형 화면 검수와 모바일 소스 타입 검사를 수행했으며 실제 휴대폰의 공유 메뉴·설치형 앱 검증은 별도로 필요하다.
+
+앱 내부의 웹·X 검색, X 스레드 전체 수집, 기존 자료의 일괄 전환, 여러 자료를 묶은 지식 정리, 외부망 상시 접속은 후속 범위다. 로그인·봇 차단·동적 렌더링 때문에 확보하지 못한 본문은 번역할 수 없다. PDF·이미지 링크는 현재 번역 미지원 상태를 표시한다. 원문을 다시 수집해 본문이 바뀌면 기존 하이라이트 위치를 확인해야 한다.

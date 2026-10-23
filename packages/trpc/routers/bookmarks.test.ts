@@ -12,8 +12,8 @@ import * as sharedServer from "@karakeep/shared-server";
 import serverConfig from "@karakeep/shared/config";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 
-import { WebhooksService } from "../models/webhooks.service";
 import type { APICallerType, CustomTestContext } from "../testUtils";
+import { WebhooksService } from "../models/webhooks.service";
 import {
   defaultBeforeEach,
   getApiKeyCallerForPlainKey,
@@ -49,6 +49,135 @@ vi.mock("@karakeep/shared-server", async (original) => {
 beforeEach<CustomTestContext>(defaultBeforeEach(true));
 
 describe("Bookmark Routes", () => {
+  test<CustomTestContext>("mobile capture defers automatic source title and summary until translation", async ({
+    apiCallers,
+    db,
+  }) => {
+    const bookmark = await apiCallers[0].bookmarks.createBookmark({
+      type: BookmarkTypes.LINK,
+      url: "https://example.com/mobile",
+      source: "mobile",
+      title: "ORIGINAL_AUTOMATIC_TITLE",
+      summary: "ORIGINAL_AUTOMATIC_SUMMARY",
+      note: "내 메모",
+    });
+    const row = await db.query.bookmarkLinks.findFirst({
+      where: eq(bookmarkLinks.id, bookmark.id),
+    });
+    expect(row).toMatchObject({
+      title: null,
+      htmlContent: null,
+      translationStatus: "pending",
+    });
+    expect(bookmark).toMatchObject({
+      title: null,
+      summary: null,
+      note: "내 메모",
+    });
+  });
+
+  test<CustomTestContext>("translated-only mode rejects uploaded original archives before ownership checks", async ({
+    apiCallers,
+  }) => {
+    await expect(
+      apiCallers[0].bookmarks.createBookmark({
+        type: BookmarkTypes.LINK,
+        url: "https://example.com/archive",
+        precrawledArchiveId: "original-archive",
+      }),
+    ).rejects.toThrow(/원본 HTML/);
+  });
+
+  test<CustomTestContext>("Obsidian export includes the complete translated body, summary, tags, highlights and notes with access checks", async ({
+    apiCallers,
+    db,
+  }) => {
+    const api = apiCallers[0];
+    const bookmark = await api.bookmarks.createBookmark({
+      type: BookmarkTypes.LINK,
+      url: "https://example.com/export",
+      title: "번역 제목:\n태그: [가짜]",
+      summary: "한국어 핵심 요약",
+      note: "다시 읽을 때 참고할 내 메모",
+    });
+    await db
+      .update(bookmarkLinks)
+      .set({
+        htmlContent:
+          "<p>한국어로 번역한 전체 본문입니다.</p><p>마지막 문단까지 포함합니다.</p>",
+        title: "번역한 제목",
+        translationStatus: "translated",
+        translatedAt: new Date(),
+        translationSourceHash: "abc123",
+      })
+      .where(eq(bookmarkLinks.id, bookmark.id));
+    await api.highlights.create({
+      bookmarkId: bookmark.id,
+      startOffset: 0,
+      endOffset: 10,
+      text: "중요한 한국어 문장",
+      note: "하이라이트 메모",
+    });
+    const tag = await api.tags.create({ name: "지식 관리" });
+    await api.bookmarks.updateTags({
+      bookmarkId: bookmark.id,
+      attach: [{ tagId: tag.id }],
+      detach: [],
+    });
+    const result = await api.bookmarks.exportMarkdown({
+      bookmarkId: bookmark.id,
+    });
+    for (const expected of [
+      "한국어 핵심 요약",
+      "전체 본문",
+      "마지막 문단",
+      "https://example.com/export",
+      "지식 관리",
+      "중요한 한국어 문장",
+      "하이라이트 메모",
+      "다시 읽을 때 참고",
+      'translation_hash: "abc123"',
+    ])
+      expect(result.content).toContain(expected);
+    expect(result.content).toContain('title: "번역 제목:\\n태그: [가짜]"');
+    expect(result.filename).not.toMatch(/[<>:"/\\|?*\r\n]/);
+    await expect(
+      apiCallers[1].bookmarks.exportMarkdown({ bookmarkId: bookmark.id }),
+    ).rejects.toThrow();
+  });
+
+  test<CustomTestContext>("translation retry preserves the last saved body and personal note", async ({
+    apiCallers,
+    db,
+  }) => {
+    const api = apiCallers[0].bookmarks;
+    const bookmark = await api.createBookmark({
+      type: BookmarkTypes.LINK,
+      url: "https://example.com/retry",
+      note: "나의 생각",
+    });
+    await db
+      .update(bookmarkLinks)
+      .set({
+        htmlContent: "<p>기존 한국어 본문</p>",
+        translationStatus: "failed",
+        translationError: "provider_failed",
+      })
+      .where(eq(bookmarkLinks.id, bookmark.id));
+    await api.recrawlBookmark({ bookmarkId: bookmark.id });
+    const row = await db.query.bookmarkLinks.findFirst({
+      where: eq(bookmarkLinks.id, bookmark.id),
+    });
+    expect(row).toMatchObject({
+      htmlContent: "<p>기존 한국어 본문</p>",
+      translationStatus: "pending",
+      translationError: null,
+    });
+    expect((await api.getBookmark({ bookmarkId: bookmark.id })).note).toBe(
+      "나의 생각",
+    );
+  });
+
   async function createTestTag(api: APICallerType, tagName: string) {
     const result = await api.tags.create({ name: tagName });
     return result.id;

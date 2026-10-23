@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-
 import { TRPCError } from "@trpc/server";
 import {
   and,
@@ -18,6 +17,15 @@ import invariant from "tiny-invariant";
 import TurndownService from "turndown";
 import { z } from "zod";
 
+import type {
+  ZBareBookmark,
+  ZBookmark,
+  ZBookmarkContent,
+  ZBookmarkReadableContent,
+  ZBookmarkReadableContentFormat,
+  ZPublicBookmark,
+} from "@karakeep/shared/types/bookmarks";
+import type { ZCursor } from "@karakeep/shared/types/pagination";
 import { db as DONT_USE_db } from "@karakeep/db";
 import {
   assets,
@@ -37,23 +45,12 @@ import {
   readAsset,
   SearchIndexingQueue,
 } from "@karakeep/shared-server";
-
-import { WebhooksService } from "./webhooks.service";
 import { getAlignedExpiry } from "@karakeep/shared/signedTokens";
 import {
   BookmarkTypes,
   DEFAULT_NUM_BOOKMARKS_PER_PAGE,
   zGetBookmarksRequestSchema,
 } from "@karakeep/shared/types/bookmarks";
-import type {
-  ZBareBookmark,
-  ZBookmark,
-  ZBookmarkContent,
-  ZBookmarkReadableContent,
-  ZBookmarkReadableContentFormat,
-  ZPublicBookmark,
-} from "@karakeep/shared/types/bookmarks";
-import type { ZCursor } from "@karakeep/shared/types/pagination";
 import {
   getBookmarkLinkAssetIdOrUrl,
   getBookmarkTitle,
@@ -65,6 +62,7 @@ import { mapDBAssetTypeToUserType } from "../lib/attachments";
 import { getPreferredLinkPreview } from "../lib/linkPreview";
 import { Asset } from "./assets";
 import { List } from "./lists";
+import { WebhooksService } from "./webhooks.service";
 
 async function dummyDrizzleReturnType() {
   const x = await DONT_USE_db.query.bookmarks.findFirst({
@@ -210,6 +208,13 @@ export class Bookmark extends BareBookmark {
           ),
         }),
         crawledAt: link.crawledAt,
+        translationStatus: link.translationStatus,
+        translationError: link.translationError,
+        translatedAt: link.translatedAt,
+        translationSourceHash: link.translationSourceHash,
+        translationVersion: link.translationVersion,
+        translationModel: link.translationModel,
+        sourceLanguage: link.sourceLanguage,
         crawlStatus: link.crawlStatus,
         author: link.author,
         publisher: link.publisher,
@@ -626,6 +631,13 @@ export class Bookmark extends BareBookmark {
                   : row.bookmarkLinks.htmlContent
                 : null,
               contentAssetId: row.bookmarkLinks.contentAssetId,
+              translationStatus: row.bookmarkLinks.translationStatus,
+              translationError: row.bookmarkLinks.translationError,
+              translatedAt: row.bookmarkLinks.translatedAt,
+              translationSourceHash: row.bookmarkLinks.translationSourceHash,
+              translationVersion: row.bookmarkLinks.translationVersion,
+              translationModel: row.bookmarkLinks.translationModel,
+              sourceLanguage: row.bookmarkLinks.sourceLanguage,
               readerViewStatus: row.bookmarkLinks.readerViewStatus,
               readerViewScore: row.bookmarkLinks.readerViewScore,
               preferredPreview: getPreferredLinkPreview({

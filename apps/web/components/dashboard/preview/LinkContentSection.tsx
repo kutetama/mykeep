@@ -43,6 +43,7 @@ import { contentRendererRegistry } from "./content-renderers";
 import ReaderSettingsPopover from "./ReaderSettingsPopover";
 import ReaderView from "./ReaderView";
 import SavedPageOverview from "./SavedPageOverview";
+import TranslationNotice from "./TranslationNotice";
 
 function CustomRendererErrorFallback({ error }: { error: Error }) {
   return (
@@ -124,7 +125,11 @@ export default function LinkContentSection({
 }) {
   const { t } = useTranslation();
   const { settings } = useReaderSettings();
-  const availableRenderers = contentRendererRegistry.getRenderers(bookmark);
+  const availableRenderers =
+    bookmark.content.type === BookmarkTypes.LINK &&
+    bookmark.content.translationStatus
+      ? []
+      : contentRendererRegistry.getRenderers(bookmark);
   let defaultSection = availableRenderers[0]?.id ?? "cached";
   if (
     availableRenderers.length === 0 &&
@@ -188,6 +193,7 @@ export default function LinkContentSection({
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col items-center overflow-hidden">
+      <TranslationNotice bookmark={bookmark} />
       <div className="flex w-full items-center justify-center gap-2 border-b px-3 py-1.5">
         <Select onValueChange={setSection} value={section}>
           <SelectTrigger className="w-fit">

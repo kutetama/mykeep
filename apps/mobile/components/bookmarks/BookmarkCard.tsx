@@ -1,16 +1,17 @@
+import { Linking, View } from "react-native";
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
 import { Text } from "@/components/ui/Text";
 import useAppSettings from "@/lib/settings";
 import { buildApiHeaders } from "@/lib/utils";
-import { useWhoAmI } from "@karakeep/shared-react/hooks/users";
 import { useQuery } from "@tanstack/react-query";
 import { format, isAfter, subYears } from "date-fns";
-import { Image } from "expo-image";
-import { useRouter } from "expo-router";
-import { Linking, View } from "react-native";
 
-import { useTRPC } from "@karakeep/shared-react/trpc";
 import type { ZBookmark } from "@karakeep/shared/types/bookmarks";
+import { useWhoAmI } from "@karakeep/shared-react/hooks/users";
+import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import { getTranslationLabel } from "@karakeep/shared/types/translation";
 import {
   getBookmarkLinkImageUrl,
   getBookmarkRefreshInterval,
@@ -20,12 +21,12 @@ import {
 import { useToast } from "../ui/Toast";
 import BookmarkAssetImage from "./BookmarkAssetImage";
 import BookmarkTextMarkdown from "./BookmarkTextMarkdown";
+import ActionBar from "./card/ActionBar";
 import {
   BookmarkCardContainer,
   BookmarkCardContext,
 } from "./card/BookmarkCard";
 import TagList from "./card/TagList";
-import ActionBar from "./card/ActionBar";
 import { useBookmarkActions } from "./card/use-bookmark-actions";
 
 const UNTITLED_BOOKMARK_TITLE = "Untitled";
@@ -138,6 +139,9 @@ function useLinkCardContext({
     title: getDisplayTitle(bookmark),
     footerExtras: (
       <Text className="my-auto shrink" numberOfLines={1} selectable>
+        {bookmark.content.translationStatus
+          ? `${getTranslationLabel(bookmark.content.translationStatus)} · `
+          : ""}
         {parsedUrl.host}
       </Text>
     ),
@@ -307,6 +311,7 @@ export default function BookmarkCard({
   const onOpenBookmark = (bookmark: ZBookmark) => {
     if (
       bookmark.content.type === BookmarkTypes.LINK &&
+      !bookmark.content.translationStatus &&
       settings.defaultBookmarkView === "externalBrowser"
     ) {
       void Linking.openURL(bookmark.content.url).catch(() => {

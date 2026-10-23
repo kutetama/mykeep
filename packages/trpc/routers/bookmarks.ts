@@ -2,6 +2,12 @@ import { experimental_trpcMiddleware, TRPCError } from "@trpc/server";
 import { and, eq, gt, inArray, like, lt, or } from "drizzle-orm";
 import { z } from "zod";
 
+import type {
+  ZBookmarkContent,
+  ZBookmarkSource,
+} from "@karakeep/shared/types/bookmarks";
+import type { ZBookmarkTags } from "@karakeep/shared/types/tags";
+import type { VectorFilterQuery } from "@karakeep/shared/vectorStore";
 import {
   assets,
   AssetTypes,
@@ -31,6 +37,7 @@ import {
   VideoWorkerQueue,
 } from "@karakeep/shared-server";
 import serverConfig from "@karakeep/shared/config";
+import { toObsidianMarkdown } from "@karakeep/shared/import-export/obsidian";
 import {
   EmbeddingClientFactory,
   InferenceClientFactory,
@@ -41,17 +48,13 @@ import { EnqueueOptions } from "@karakeep/shared/queueing";
 import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
 import { FilterQuery, getSearchClient } from "@karakeep/shared/search";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
-import type {
-  ZBookmarkContent,
-  ZBookmarkSource,
-} from "@karakeep/shared/types/bookmarks";
 import {
   BookmarkTypes,
   DEFAULT_NUM_BOOKMARKS_PER_PAGE,
   MAX_NUM_BOOKMARKS_PER_PAGE,
-  zBookmarkSchema,
   zBookmarkReadableContentFormatSchema,
   zBookmarkReadableContentSchema,
+  zBookmarkSchema,
   zGetBookmarksRequestSchema,
   zGetBookmarksResponseSchema,
   zManipulatedTagSchema,
@@ -60,12 +63,9 @@ import {
   zSearchBookmarksRequestSchema,
   zUpdateBookmarksRequestSchema,
 } from "@karakeep/shared/types/bookmarks";
-import type { ZBookmarkTags } from "@karakeep/shared/types/tags";
 import { ANCHOR_TEXT_MAX_LENGTH } from "@karakeep/shared/utils/reading-progress-dom";
 import { normalizeTagName } from "@karakeep/shared/utils/tag";
 import { getVectorStoreClient } from "@karakeep/shared/vectorStore";
-import type { VectorFilterQuery } from "@karakeep/shared/vectorStore";
-import { bookmarkCreationCounter } from "../stats";
 
 import type { AuthedContext } from "../index";
 import {
@@ -80,7 +80,9 @@ import { getBookmarkIdsFromMatcher } from "../lib/search";
 import { reciprocalRankFusion } from "../lib/searchRanking";
 import { Asset } from "../models/assets";
 import { BareBookmark, Bookmark } from "../models/bookmarks";
+import { HighlightsService } from "../models/highlights.service";
 import { WebhooksService } from "../models/webhooks.service";
+import { bookmarkCreationCounter } from "../stats";
 
 const bookmarksProcedure = createScopedAuthedProcedure("bookmarks");
 const HYBRID_CANDIDATES_PER_SOURCE = MAX_NUM_BOOKMARKS_PER_PAGE;
@@ -273,6 +275,21 @@ export const bookmarksAppRouter = router({
           : {}),
       });
       if (input.type == BookmarkTypes.LINK) {
+        if (serverConfig.translation.enabled) {
+          if (input.precrawledArchiveId) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message:
+                "번역본 보관 모드에서는 원본 HTML 업로드 대신 URL을 저장해 주세요.",
+            });
+          }
+          // Preserve a manually entered title/note, but not titles supplied by
+          // automatic mobile/extension/API/import capture.
+          if (input.source && input.source !== "web") {
+            input.title = undefined;
+            input.summary = undefined;
+          }
+        }
         // This doesn't 100% protect from duplicates because of races, but it's more than enough for this usecase.
         const alreadyExists = await attemptToDedupLink(ctx, input.url);
         if (alreadyExists) {
@@ -388,6 +405,9 @@ export const bookmarksAppRouter = router({
                 .values({
                   id: bookmark.id,
                   url: input.url.trim(),
+                  translationStatus: serverConfig.translation.enabled
+                    ? "pending"
+                    : null,
                 })
                 .returning()
                 .all()[0];
@@ -846,7 +866,12 @@ export const bookmarksAppRouter = router({
       });
       await ctx.db
         .update(bookmarkLinks)
-        .set({ crawlStatus: "pending" })
+        .set({
+          crawlStatus: "pending",
+          ...(serverConfig.translation.enabled
+            ? { translationStatus: "pending" as const, translationError: null }
+            : {}),
+        })
         .where(eq(bookmarkLinks.id, input.bookmarkId));
     }),
   preserveVideo: bookmarksProcedure
@@ -982,6 +1007,22 @@ export const bookmarksAppRouter = router({
       return (
         await Bookmark.fromId(ctx, input.bookmarkId, /* includeContent: */ true)
       ).asReadableContent(input.format);
+    }),
+  exportMarkdown: bookmarksProcedure
+    .input(z.object({ bookmarkId: z.string() }))
+    .output(z.object({ filename: z.string(), content: z.string() }))
+    .use(ensureBookmarkAccess)
+    .query(async ({ input, ctx }) => {
+      const bookmark = await Bookmark.fromId(ctx, input.bookmarkId, true);
+      const readable = await bookmark.asReadableContent("markdown");
+      const highlights = await new HighlightsService(ctx.db).getForBookmark(
+        input.bookmarkId,
+      );
+      return toObsidianMarkdown(
+        bookmark.asZBookmark(),
+        readable.content,
+        highlights,
+      );
     }),
   searchBookmarks: bookmarksProcedure
     .use(createBookmarksQueriedMiddleware())

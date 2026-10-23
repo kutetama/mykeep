@@ -702,7 +702,10 @@ export async function runTagging(
     inferenceClient,
     job.abortSignal,
     userSettings?.tagStyle ?? "as-generated",
-    userSettings?.inferredTagLang ?? serverConfig.inference.inferredTagLang,
+    serverConfig.translation.enabled
+      ? "korean"
+      : (userSettings?.inferredTagLang ??
+          serverConfig.inference.inferredTagLang),
     curatedTagNames,
     potentialRelevantTags,
   );

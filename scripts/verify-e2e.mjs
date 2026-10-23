@@ -1,0 +1,173 @@
+// Runs against the local development server. Credentials stay in memory.
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const origin = process.env.VERIFY_ORIGIN ?? "http://localhost:3000";
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const report = { startedAt: new Date().toISOString(), checks: [] };
+let cookie = "";
+async function request(path, options = {}) {
+  const response = await fetch(origin + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...options.headers,
+    },
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json();
+  if (!response.ok)
+    throw new Error(
+      `${path}: HTTP ${response.status} (${data.code ?? "request_failed"})`,
+    );
+  return { data, response };
+}
+const email = process.env.VERIFY_EMAIL ?? `qa-${Date.now()}@example.test`;
+const password = process.env.VERIFY_PASSWORD ?? randomBytes(24).toString("hex");
+console.log("Creating isolated local verification account…");
+const signup = await request("/api/auth/sign-up/email", {
+  method: "POST",
+  body: JSON.stringify({ name: "개발 검증", email, password }),
+});
+cookie = signup.response.headers
+  .getSetCookie()
+  .map((value) => value.split(";")[0])
+  .join("; ");
+assert(cookie, "Signup did not create an authenticated session");
+report.checks.push("personal login");
+const source = "https://www.iana.org/help/example-domains";
+const created = await request("/api/v1/bookmarks", {
+  method: "POST",
+  body: JSON.stringify({
+    type: "link",
+    url: source,
+    source: "mobile",
+    title: "ORIGINAL_SENTINEL_AUTOMATIC_TITLE",
+    note: "모바일 저장 흐름 검증",
+  }),
+});
+const id = created.data.id;
+assert(id);
+assert(
+  !JSON.stringify(created.data).includes("ORIGINAL_SENTINEL_AUTOMATIC_TITLE"),
+);
+report.checks.push("mobile URL receipt without automatic original title");
+console.log(`Bookmark received; waiting for Korean translation (${id})…`);
+let bookmark;
+let previousStatus;
+for (let attempt = 0; attempt < 60; attempt++) {
+  const result = await request(`/api/v1/bookmarks/${id}?includeContent=true`);
+  bookmark = result.data;
+  const status = bookmark.content.translationStatus;
+  if (status !== previousStatus) {
+    console.log(`Translation state: ${status}`);
+    previousStatus = status;
+  }
+  if (status === "translated" || status === "skipped") break;
+  if (status === "failed" || status === "waiting")
+    throw new Error(
+      `Translation stopped: ${bookmark.content.translationError}`,
+    );
+  await delay(3000);
+}
+assert.equal(bookmark.content.translationStatus, "translated");
+assert.match(bookmark.content.htmlContent, /[가-힣]/);
+assert.match(bookmark.content.title, /[가-힣]/);
+assert.equal(bookmark.note, "모바일 저장 흐름 검증");
+assert(
+  !bookmark.assets.some((asset) =>
+    [
+      "screenshot",
+      "pdf",
+      "fullPageArchive",
+      "precrawledArchive",
+      "video",
+    ].includes(asset.assetType),
+  ),
+);
+report.checks.push(
+  "live local-model Korean article translation",
+  "original snapshots not stored",
+  "user note preserved",
+);
+const duplicated = await request("/api/v1/bookmarks", {
+  method: "POST",
+  body: JSON.stringify({ type: "link", url: source, source: "mobile" }),
+});
+assert.equal(duplicated.data.id, id);
+report.checks.push("repeated mobile share deduplicated");
+let found = false;
+for (let attempt = 0; attempt < 15; attempt++) {
+  const search = await request(
+    "/api/v1/bookmarks/search?q=" + encodeURIComponent("도메인"),
+  );
+  if (search.data.bookmarks.some((bookmark) => bookmark.id === id)) {
+    found = true;
+    break;
+  }
+  await delay(2000);
+}
+assert(found, "Korean search did not find the translated bookmark");
+report.checks.push("Korean full-text search");
+for (let attempt = 0; attempt < 30; attempt++) {
+  bookmark = (await request(`/api/v1/bookmarks/${id}?includeContent=true`))
+    .data;
+  if (
+    bookmark.taggingStatus === "success" &&
+    bookmark.summarizationStatus === "success"
+  )
+    break;
+  if (
+    bookmark.taggingStatus === "failure" ||
+    bookmark.summarizationStatus === "failure"
+  )
+    throw new Error("Automatic tags or summary failed");
+  await delay(2000);
+}
+assert.equal(bookmark.summarizationStatus, "success");
+assert.equal(bookmark.taggingStatus, "success");
+assert.match(bookmark.summary, /[가-힣]/);
+assert(
+  !/\b[A-Za-z]{2,}(?:[ \t]+[A-Za-z]{2,}){5,}\b/.test(bookmark.summary),
+  "Foreign prose remained in summary",
+);
+assert(bookmark.tags.some((tag) => /[가-힣]/.test(tag.name)));
+report.checks.push(
+  "Korean automatic summary and tags without untranslated English sentences",
+);
+const markdown = await request(
+  `/api/v1/bookmarks/${id}/content?format=markdown&maxChars=50000`,
+);
+assert.match(markdown.data.content, /[가-힣]/);
+report.checks.push("Korean Markdown content export");
+const attachment = await fetch(
+  `${origin}/api/v1/bookmarks/${id}/export/markdown`,
+  { headers: { Cookie: cookie }, signal: AbortSignal.timeout(30000) },
+);
+assert.equal(attachment.status, 200);
+assert.match(
+  attachment.headers.get("content-disposition"),
+  /attachment; filename\*/,
+);
+const exported = await attachment.text();
+assert.match(exported, /translation_status: "translated"/);
+assert(exported.includes("모바일 저장 흐름 검증"));
+assert(exported.includes(source));
+assert(exported.includes(markdown.data.content));
+report.checks.push(
+  "Obsidian Markdown attachment with complete body and personal note",
+);
+report.bookmarkId = id;
+report.completedAt = new Date().toISOString();
+report.translatedTitle = bookmark.content.title;
+report.translatedChars = bookmark.content.htmlContent.length;
+mkdirSync(resolve(".local"), { recursive: true });
+writeFileSync(
+  resolve(".local/verification.json"),
+  JSON.stringify(report, null, 2),
+);
+console.log(JSON.stringify(report, null, 2));

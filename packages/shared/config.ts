@@ -79,6 +79,22 @@ const allEnv = z.object({
   OLLAMA_BASE_URL: z.string().url().optional(),
   OLLAMA_KEEP_ALIVE: z.string().optional(),
   CHAT_ENABLED: stringBool("false"),
+  TRANSLATION_ENABLED: stringBool("true"),
+  TRANSLATION_MODEL: z.string().optional(),
+  TRANSLATION_CHUNK_CHARS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(12000)
+    .default(1500),
+  TRANSLATION_MAX_CHARS: z.coerce.number().int().positive().default(500000),
+  TRANSLATION_MAX_CHUNKS: z.coerce.number().int().positive().default(200),
+  TRANSLATION_MAX_OUTPUT_TOKENS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(8192),
+  TRANSLATION_TIMEOUT_SEC: z.coerce.number().positive().default(120),
   CHAT_MODEL: z.string().optional(),
   SEMANTIC_SEARCH_ENABLED: stringBool("true"),
   INFERENCE_JOB_TIMEOUT_SEC: z.coerce.number().default(30),
@@ -100,6 +116,7 @@ const allEnv = z.object({
   EMBEDDING_JOB_TIMEOUT_SEC: z.coerce.number().default(60),
   INFERENCE_CONTEXT_LENGTH: z.coerce.number().default(2048),
   INFERENCE_MAX_OUTPUT_TOKENS: z.coerce.number().default(2048),
+  INFERENCE_DISABLE_THINKING: stringBool("false"),
   INFERENCE_USE_MAX_COMPLETION_TOKENS: optionalStringBool(),
   INFERENCE_SUPPORTS_STRUCTURED_OUTPUT: optionalStringBool(),
   INFERENCE_OUTPUT_SCHEMA: z
@@ -364,6 +381,7 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       inferredTagLang: val.INFERENCE_LANG,
       contextLength: val.INFERENCE_CONTEXT_LENGTH,
       maxOutputTokens: val.INFERENCE_MAX_OUTPUT_TOKENS,
+      disableThinking: val.INFERENCE_DISABLE_THINKING,
       // The new default model (5.6 series) requires this being set to true.
       // So if someone explicitly sets it to false, we'll respect that. If
       // someone using the default openai based configuration, we'll default
@@ -385,6 +403,15 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
     },
     chat: {
       enabled: val.CHAT_ENABLED,
+    },
+    translation: {
+      enabled: val.TRANSLATION_ENABLED,
+      model: val.TRANSLATION_MODEL ?? val.INFERENCE_TEXT_MODEL,
+      chunkChars: val.TRANSLATION_CHUNK_CHARS,
+      maxChars: val.TRANSLATION_MAX_CHARS,
+      maxChunks: val.TRANSLATION_MAX_CHUNKS,
+      maxOutputTokens: val.TRANSLATION_MAX_OUTPUT_TOKENS,
+      timeoutSec: val.TRANSLATION_TIMEOUT_SEC,
     },
     experimentalFeatures: {
       semanticSearch: val.SEMANTIC_SEARCH_ENABLED,
@@ -419,17 +446,20 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       navigateTimeoutSec: val.CRAWLER_NAVIGATE_TIMEOUT_SEC,
       challengeWaitSec: val.CRAWLER_CHALLENGE_WAIT_SEC,
       browserTimezone: val.CRAWLER_BROWSER_TIMEZONE,
-      downloadBannerImage: val.CRAWLER_DOWNLOAD_BANNER_IMAGE,
-      storeScreenshot: val.CRAWLER_STORE_SCREENSHOT,
+      downloadBannerImage:
+        !val.TRANSLATION_ENABLED && val.CRAWLER_DOWNLOAD_BANNER_IMAGE,
+      storeScreenshot: !val.TRANSLATION_ENABLED && val.CRAWLER_STORE_SCREENSHOT,
       fullPageScreenshot: val.CRAWLER_FULL_PAGE_SCREENSHOT,
-      storePdf: val.CRAWLER_STORE_PDF,
-      fullPageArchive: val.CRAWLER_FULL_PAGE_ARCHIVE,
+      storePdf: !val.TRANSLATION_ENABLED && val.CRAWLER_STORE_PDF,
+      fullPageArchive:
+        !val.TRANSLATION_ENABLED && val.CRAWLER_FULL_PAGE_ARCHIVE,
       fullPageArchiveMaxSizeMb: val.CRAWLER_FULL_PAGE_ARCHIVE_MAX_SIZE_MB,
-      downloadVideo: val.CRAWLER_VIDEO_DOWNLOAD,
+      downloadVideo: !val.TRANSLATION_ENABLED && val.CRAWLER_VIDEO_DOWNLOAD,
       maxVideoDownloadSize: val.CRAWLER_VIDEO_DOWNLOAD_MAX_SIZE,
       downloadVideoTimeout: val.CRAWLER_VIDEO_DOWNLOAD_TIMEOUT_SEC,
       downloadVideoOnDemand:
-        val.CRAWLER_VIDEO_DOWNLOAD_ON_DEMAND ?? val.CRAWLER_VIDEO_DOWNLOAD,
+        !val.TRANSLATION_ENABLED &&
+        (val.CRAWLER_VIDEO_DOWNLOAD_ON_DEMAND ?? val.CRAWLER_VIDEO_DOWNLOAD),
       enableAdblocker: val.CRAWLER_ENABLE_ADBLOCKER,
       enableAutoconsent: val.CRAWLER_ENABLE_AUTOCONSENT,
       ytDlpArguments: val.CRAWLER_YTDLP_ARGS,

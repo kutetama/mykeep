@@ -168,6 +168,7 @@ const mapOpenAIResponseFormat = (
 };
 
 export interface OpenAIInferenceConfig {
+  disableThinking?: boolean;
   apiKey: string;
   baseURL?: string;
   proxyUrl?: string;
@@ -297,6 +298,7 @@ export class OpenAIInferenceClient implements InferenceClient {
       imageModel: serverConfig.inference.imageModel,
       contextLength: serverConfig.inference.contextLength,
       maxOutputTokens: serverConfig.inference.maxOutputTokens,
+      disableThinking: serverConfig.inference.disableThinking,
       useMaxCompletionTokens: serverConfig.inference.useMaxCompletionTokens,
       outputSchema: serverConfig.inference.outputSchema,
       reasoningEffort: serverConfig.inference.openAIReasoningEffort,
@@ -326,6 +328,9 @@ export class OpenAIInferenceClient implements InferenceClient {
           this.config.outputSchema,
         ),
         reasoning_effort: this.config.reasoningEffort,
+        ...(this.config.disableThinking && this.config.baseURL
+          ? { chat_template_kwargs: { enable_thinking: false } }
+          : {}),
       },
       {
         signal: optsWithDefaults.abortSignal,
@@ -421,7 +426,7 @@ export interface OllamaInferenceConfig {
   outputSchema: "structured" | "json" | "plain";
 }
 
-class OllamaInferenceClient implements InferenceClient {
+export class OllamaInferenceClient implements InferenceClient {
   ollama: Ollama;
   private config: OllamaInferenceConfig;
 

@@ -4,10 +4,11 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { execa } from "execa";
+import { getBookmarkDomain } from "network";
 
 import { getTracer, withSpan } from "@karakeep/shared-server";
-import { getBookmarkDomain } from "network";
 import serverConfig from "@karakeep/shared/config";
 import logger from "@karakeep/shared/logger";
 import { tryCatch } from "@karakeep/shared/tryCatch";
@@ -16,11 +17,11 @@ import type {
   ParseSubprocessError,
   ParseSubprocessOutput,
 } from "./parseHtmlSubprocessIpc";
+import { truncateUrl } from "./crawlerUtils";
 import {
   parseSubprocessErrorSchema,
   parseSubprocessOutputSchema,
 } from "./parseHtmlSubprocessIpc";
-import { truncateUrl } from "./crawlerUtils";
 
 const tracer = getTracer("@karakeep/workers");
 
@@ -28,10 +29,14 @@ function getSubprocessScriptPath(): string {
   const currentUrl = import.meta.url;
   if (currentUrl.includes("/dist/")) {
     // Production: running from built output
-    return new URL("./scripts/parseHtmlSubprocess.js", currentUrl).pathname;
+    return fileURLToPath(
+      new URL("./scripts/parseHtmlSubprocess.js", currentUrl),
+    );
   }
   // Dev mode: running via tsx
-  return new URL("../../scripts/parseHtmlSubprocess.ts", currentUrl).pathname;
+  return fileURLToPath(
+    new URL("../../scripts/parseHtmlSubprocess.ts", currentUrl),
+  );
 }
 
 function getSubprocessCommand(): { cmd: string; args: string[] } {

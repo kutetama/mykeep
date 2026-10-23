@@ -13,9 +13,9 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { ZApiKeyScope } from "@karakeep/shared/types/apiKeys";
+import type { ZReaderViewReason } from "@karakeep/shared/types/bookmarks";
 import { API_KEY_FULL_ACCESS_SCOPE } from "@karakeep/shared/types/apiKeys";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
-import type { ZReaderViewReason } from "@karakeep/shared/types/bookmarks";
 
 function createdAtField(colName = "createdAt") {
   return integer(colName, { mode: "timestamp" })
@@ -330,6 +330,22 @@ export const bookmarkLinks = sqliteTable(
     favicon: text("favicon"),
     htmlContent: text("htmlContent"),
     contentAssetId: text("contentAssetId"),
+    translationStatus: text("translationStatus", {
+      enum: [
+        "pending",
+        "translating",
+        "translated",
+        "skipped",
+        "failed",
+        "waiting",
+      ],
+    }),
+    translationError: text("translationError"),
+    translatedAt: integer("translatedAt", { mode: "timestamp" }),
+    translationSourceHash: text("translationSourceHash"),
+    translationVersion: integer("translationVersion"),
+    translationModel: text("translationModel"),
+    sourceLanguage: text("sourceLanguage"),
     readerViewStatus: text("readerViewStatus", {
       enum: ["readable", "not_readable", "uncertain", "unavailable"],
     }),

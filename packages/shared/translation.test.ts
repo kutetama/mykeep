@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { TranslationProvider } from "./translation";
+import {
+  translateDocument,
+  translatePlainText,
+  TranslationError,
+} from "./translation";
+
+const url = "https://example.com/article";
+const translated: TranslationProvider = async (segments) => ({
+  segments: segments.map((s) => ({
+    id: s.id,
+    text: `한국어로 옮긴 내용 ${s.text.match(/\d+(?:[.,]\d+)*/g)?.join(" ") ?? ""}`,
+  })),
+});
+
+describe("Korean-only document translation", () => {
+  it("translates foreign sentences inside a mostly Korean generated summary before it is saved", async () => {
+    const provider = vi.fn(translated);
+    const result = await translatePlainText(
+      "이것은 이미 한국어로 작성한 긴 요약입니다. ".repeat(8) +
+        "These domains are not designed to support production applications.",
+      provider,
+    );
+    expect(provider).toHaveBeenCalled();
+    expect(result).not.toContain("These domains");
+    expect(result).toContain("한국어");
+  });
+
+  it("keeps links, code and structure, discards original prose and unsafe attributes", async () => {
+    const result = await translateDocument(
+      {
+        url,
+        title: "Original title",
+        description: "Original description",
+        html: '<!-- original root comment --><h1 title="Original tooltip">An original heading</h1><p onclick="bad()">The original sentence costs 42 dollars.<!-- original nested comment --></p><pre><code class="language-js">const value = 42;</code></pre><a href="/docs">Read the documentation</a><img alt="original image text" src="x"><script>original script</script>',
+      },
+      translated,
+    );
+    expect(result.status).toBe("translated");
+    expect(result.title).toContain("한국어");
+    expect(result.description).toContain("한국어");
+    expect(result.html).toContain('href="https://example.com/docs"');
+    expect(result.html).toContain('class="language-js"');
+    expect(result.html).toContain("const value = 42;");
+    expect(result.html).toContain("42");
+    expect(result.html).not.toMatch(/original|onclick|tooltip|<script|<img/i);
+    expect(result.sourceHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("saves already Korean content without a configured API", async () => {
+    const result = await translateDocument(
+      {
+        url,
+        title: "한국어 제목",
+        html: "<p>이미 한국어로 작성된 본문입니다.</p>",
+      },
+      null,
+    );
+    expect(result.status).toBe("skipped");
+    expect(result.sourceLanguage).toBe("ko");
+    expect(result.html).toContain("이미 한국어로 작성된 본문입니다.");
+  });
+
+  it("blocks foreign content when API configuration is deferred", async () => {
+    await expect(
+      translateDocument(
+        { url, html: "<p>A complete original English sentence.</p>" },
+        null,
+      ),
+    ).rejects.toMatchObject({ code: "provider_not_configured" });
+  });
+
+  it("processes ALL long article chunks without truncation", async () => {
+    const provider = vi.fn(translated);
+    const result = await translateDocument(
+      {
+        url,
+        html: `<p>${"A sentence about knowledge management. ".repeat(30)}</p>`,
+      },
+      provider,
+      { chunkChars: 100 },
+    );
+    expect(provider.mock.calls.length).toBeGreaterThan(10);
+    expect(result.html).not.toContain("sentence about knowledge");
+    expect((result.html.match(/한국어/g) ?? []).length).toBe(
+      provider.mock.calls.length,
+    );
+  });
+
+  it("rejects missing/duplicate/out-of-order ids rather than saving a partial body", async () => {
+    const bad: TranslationProvider = async () => ({ segments: [] });
+    await expect(
+      translateDocument(
+        { url, html: "<p>Some original English prose.</p>" },
+        bad,
+      ),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("rejects echoed foreign prose and missing numbers", async () => {
+    const echo: TranslationProvider = async (segments) => ({ segments });
+    await expect(
+      translateDocument(
+        { url, html: "<p>The original prose must never be saved.</p>" },
+        echo,
+      ),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+    const missingNumber: TranslationProvider = async (segments) => ({
+      segments: segments.map((s) => ({
+        id: s.id,
+        text: "번역했지만 숫자를 누락한 문장",
+      })),
+    });
+    await expect(
+      translateDocument(
+        { url, html: "<p>The cost is 125 dollars.</p>" },
+        missingNumber,
+      ),
+    ).rejects.toMatchObject({ code: "incomplete_translation" });
+  });
+
+  it("does not expose provider errors or original content to persistent queue logs", async () => {
+    const failing: TranslationProvider = async () => {
+      throw new Error("SECRET original sentence and API response");
+    };
+    try {
+      await translateDocument(
+        { url, html: "<p>Some original English prose.</p>" },
+        failing,
+      );
+      expect.fail("expected failure");
+    } catch (error) {
+      expect(error).toBeInstanceOf(TranslationError);
+      expect(String(error)).not.toMatch(
+        /SECRET|original sentence|API response/,
+      );
+      expect((error as Error).cause).toBeUndefined();
+    }
+  });
+
+  it("fails before provider calls when article budget is exceeded", async () => {
+    const provider = vi.fn(translated);
+    await expect(
+      translateDocument(
+        { url, html: "<p>" + "a".repeat(250) + "</p>" },
+        provider,
+        { maxChars: 100 },
+      ),
+    ).rejects.toMatchObject({ code: "too_large" });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("rejects empty/unreadable pages and respects cancellation", async () => {
+    await expect(
+      translateDocument({ url, html: "<script>hidden</script>" }, translated),
+    ).rejects.toMatchObject({ code: "no_content" });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      translateDocument(
+        { url, html: "<p>Some original English prose.</p>" },
+        translated,
+        { signal: controller.signal },
+      ),
+    ).rejects.toBeTruthy();
+  });
+});

@@ -74,6 +74,16 @@ export async function uploadAsset(
   }
   const contentType =
     detectedType?.mime ?? fallbackType ?? "application/octet-stream";
+  if (
+    serverConfig.translation.enabled &&
+    ["text/html", "application/xhtml+xml"].includes(contentType)
+  ) {
+    return {
+      error:
+        "번역본 보관 모드에서는 원본 HTML 업로드 대신 URL을 저장해 주세요.",
+      status: 400,
+    };
+  }
 
   // Replace all non-ascii characters with underscores
   const fileName = data.name.replace(/[^\x20-\x7E]/g, "_");

@@ -15,8 +15,9 @@ import * as path from "node:path";
 import * as os from "os";
 import { Transform } from "stream";
 import { pipeline } from "stream/promises";
-import { dataUriToBuffer } from "data-uri-to-buffer";
 import type { MimeBuffer } from "data-uri-to-buffer";
+import type { RunProxyConfig } from "network";
+import { dataUriToBuffer } from "data-uri-to-buffer";
 import { and, eq, sql } from "drizzle-orm";
 import { execa } from "execa";
 import {
@@ -31,7 +32,6 @@ import {
   selectRunProxies,
   validateUrl,
 } from "network";
-import type { RunProxyConfig } from "network";
 // patchright is a drop-in Playwright fork that drives Chrome without enabling
 // the CDP Runtime domain, the most widely checked automation signal.
 import {
@@ -95,17 +95,18 @@ import {
   QueueRetryAfterError,
 } from "@karakeep/shared/queueing";
 import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
+import {
+  translateDocument,
+  TRANSLATION_VERSION,
+  TranslationError,
+  translationSourceHash,
+} from "@karakeep/shared/translation";
 import { tryCatch } from "@karakeep/shared/tryCatch";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
 
 import type { ParseSubprocessOutput } from "./utils/parseHtmlSubprocessIpc";
-import {
-  normalizeContentType,
-  redactUrlCredentials,
-  shouldRetryCrawlStatusCode,
-  truncateUrl,
-} from "./utils/crawlerUtils";
+import { createTranslationProvider } from "./translation/provider";
 import {
   installAutoconsent,
   waitForPageLoadAndAutoconsent,
@@ -124,6 +125,12 @@ import {
   trackContext,
   untrackContext,
 } from "./utils/browser";
+import {
+  normalizeContentType,
+  redactUrlCredentials,
+  shouldRetryCrawlStatusCode,
+  truncateUrl,
+} from "./utils/crawlerUtils";
 import {
   isLikelyChallengePage,
   resolveMetadata,
@@ -256,7 +263,7 @@ export class CrawlerWorker {
             await db
               .update(bookmarkLinks)
               .set({
-                crawlStatus: "success",
+                crawlStatus: sql`CASE WHEN ${bookmarkLinks.translationStatus} IN ('waiting', 'failed') THEN 'failure' ELSE 'success' END`,
               })
               .where(eq(bookmarkLinks.id, bookmarkId));
           }
@@ -276,6 +283,12 @@ export class CrawlerWorker {
               tx.update(bookmarkLinks)
                 .set({
                   crawlStatus: "failure",
+                  ...(serverConfig.translation.enabled
+                    ? {
+                        translationStatus: "failed" as const,
+                        translationError: sql`COALESCE(${bookmarkLinks.translationError}, 'source_unavailable')`,
+                      }
+                    : {}),
                 })
                 .where(eq(bookmarkLinks.id, bookmarkId))
                 .run();
@@ -342,6 +355,12 @@ async function runCrawler(
   }
 
   const { bookmarkId, archiveFullPage, storePdf } = request.data;
+  if (serverConfig.translation.enabled) {
+    await db
+      .update(bookmarkLinks)
+      .set({ translationStatus: "pending", translationError: null })
+      .where(eq(bookmarkLinks.id, bookmarkId));
+  }
   // Add the bookmark id before any database or network work so failed and
   // aborted crawler events remain discoverable by bookmark id.
   addLogFields<"crawlerWorker.run">({
@@ -426,6 +445,28 @@ async function runCrawler(
   // Link bookmarks get transformed into asset bookmarks if they point to a supported asset instead of a webpage
   const isPdf = contentType === ASSET_TYPES.APPLICATION_PDF;
 
+  if (
+    serverConfig.translation.enabled &&
+    (isPdf || (contentType && IMAGE_ASSET_TYPES.has(contentType)))
+  ) {
+    await db
+      .update(bookmarkLinks)
+      .set({
+        translationStatus: "failed",
+        translationError: "unsupported_content",
+        crawlStatus: "failure",
+      })
+      .where(eq(bookmarkLinks.id, bookmarkId));
+    await db
+      .update(bookmarks)
+      .set({
+        taggingStatus: null,
+        summarizationStatus: null,
+        embeddingStatus: null,
+      })
+      .where(eq(bookmarks.id, bookmarkId));
+    return { status: "completed" };
+  }
   if (isPdf) {
     await handleAsAssetBookmark(ctx, "pdf");
   } else if (
@@ -456,24 +497,44 @@ async function runCrawler(
           }
           return metadata;
         });
-    const page = await crawlAndParseUrl(ctx, {
-      oldAssets: {
-        screenshotAssetId: oldScreenshotAssetId,
-        pdfAssetId: oldPdfAssetId,
-        imageAssetId: oldImageAssetId,
-        contentAssetId: oldContentAssetId,
-      },
-      precrawledArchiveAssetId,
-      forceStorePdf: storePdf ?? false,
-      numRetriesLeft,
-      probeMetadataPromise,
-    });
+    let page;
+    try {
+      page = await crawlAndParseUrl(ctx, {
+        oldAssets: {
+          screenshotAssetId: oldScreenshotAssetId,
+          pdfAssetId: oldPdfAssetId,
+          imageAssetId: oldImageAssetId,
+          contentAssetId: oldContentAssetId,
+        },
+        precrawledArchiveAssetId,
+        forceStorePdf: !serverConfig.translation.enabled && (storePdf ?? false),
+        numRetriesLeft,
+        probeMetadataPromise,
+      });
+    } catch (error) {
+      if (
+        error instanceof TranslationError &&
+        error.code !== "provider_failed"
+      ) {
+        await db
+          .update(bookmarks)
+          .set({
+            taggingStatus: null,
+            summarizationStatus: null,
+            embeddingStatus: null,
+          })
+          .where(eq(bookmarks.id, bookmarkId));
+        return { status: "completed" };
+      }
+      throw error;
+    }
 
     await enqueuePostCrawlJobs(ctx, job);
 
     // Do the archival as a separate last step as it has the potential for failure
     if (
       !precrawledArchiveAssetId &&
+      !serverConfig.translation.enabled &&
       (serverConfig.crawler.fullPageArchive || archiveFullPage)
     ) {
       await storeFullPageArchive(
@@ -724,6 +785,7 @@ async function writeProbeMetadata(
   ctx: CrawlContext,
   metadata: ParseSubprocessOutput["metadata"],
 ) {
+  if (serverConfig.translation.enabled) return;
   const { bookmarkId, log } = ctx;
   // Don't store data URIs as they're not valid URLs and are usually quite large
   const image =
@@ -904,7 +966,7 @@ interface CrawlAndParseUrlArgs {
  * and assets. Returns the rendered page's html and final url, which the
  * full-page archival (run later by the caller) works from.
  */
-const crawlAndParseUrl = traced(
+export const crawlAndParseUrl = traced(
   "crawlAndParseUrl",
   async (
     ctx: CrawlContext,
@@ -1018,7 +1080,96 @@ const crawlAndParseUrl = traced(
         `The rendered page looks blocked (status ${statusCode}); preferring preflight probe metadata.`,
       );
     }
-    const meta = resolveMetadata(renderMeta, probeMetadata, renderBlocked);
+    let meta = resolveMetadata(renderMeta, probeMetadata, renderBlocked);
+    let readableContent = parsedReadableContent;
+    let translationFields: Partial<typeof bookmarkLinks.$inferInsert> = {};
+    if (serverConfig.translation.enabled) {
+      await db
+        .update(bookmarkLinks)
+        .set({ translationStatus: "translating" })
+        .where(eq(bookmarkLinks.id, bookmarkId));
+      try {
+        const input = {
+          html: parsedReadableContent?.content ?? "",
+          title: meta.title,
+          description: meta.description,
+          url: browserUrl,
+        };
+        const previous = await db.query.bookmarkLinks.findFirst({
+          where: eq(bookmarkLinks.id, bookmarkId),
+        });
+        let cachedHtml = previous?.htmlContent;
+        const canReuse =
+          previous?.translatedAt &&
+          previous.translationVersion === TRANSLATION_VERSION &&
+          previous.translationSourceHash === translationSourceHash(input) &&
+          (previous.sourceLanguage === "ko" ||
+            previous.translationModel === serverConfig.translation.model);
+        if (canReuse && !cachedHtml && previous.contentAssetId) {
+          try {
+            cachedHtml = (
+              await readAsset({ userId, assetId: previous.contentAssetId })
+            ).asset.toString("utf8");
+          } catch {
+            /* Missing saved content is translated again; never use the source as fallback. */
+          }
+        }
+        const translated =
+          canReuse && cachedHtml
+            ? {
+                html: cachedHtml,
+                title: previous.title,
+                description: previous.description,
+                status:
+                  previous.sourceLanguage === "ko"
+                    ? ("skipped" as const)
+                    : ("translated" as const),
+                sourceHash: previous.translationSourceHash!,
+                sourceLanguage: previous.sourceLanguage,
+                version: previous.translationVersion!,
+              }
+            : await translateDocument(input, createTranslationProvider(), {
+                ...serverConfig.translation,
+                signal: abortSignal,
+              });
+        meta = {
+          ...meta,
+          title: translated.title,
+          description: translated.description,
+          image: null,
+        };
+        readableContent = { content: translated.html };
+        translationFields = {
+          translationStatus: translated.status,
+          translationError: null,
+          translatedAt: new Date(),
+          translationSourceHash: translated.sourceHash,
+          translationVersion: translated.version,
+          sourceLanguage: translated.sourceLanguage,
+          translationModel:
+            translated.status === "translated"
+              ? serverConfig.translation.model
+              : null,
+        };
+      } catch (error) {
+        const safeError =
+          error instanceof TranslationError
+            ? error
+            : new TranslationError("provider_failed");
+        await db
+          .update(bookmarkLinks)
+          .set({
+            translationStatus:
+              safeError.code === "provider_not_configured"
+                ? "waiting"
+                : "failed",
+            translationError: safeError.code,
+            crawlStatus: "failure",
+          })
+          .where(eq(bookmarkLinks.id, bookmarkId));
+        throw safeError;
+      }
+    }
     const readerViewReasons: ZReaderViewReason[] | null = readerViewAssessment
       ? renderIsChallengePage &&
         !readerViewAssessment.reasons.includes("challenge_page")
@@ -1053,8 +1204,6 @@ const crawlAndParseUrl = traced(
       })
       .where(eq(bookmarkLinks.id, bookmarkId));
 
-    let readableContent = parsedReadableContent;
-
     const screenshotAssetInfo = await raceWith(
       storeCapturedAsset(ctx, "screenshot", screenshot),
       abortRace(abortSignal),
@@ -1071,6 +1220,20 @@ const crawlAndParseUrl = traced(
       ctx,
       readableContent?.content,
     );
+    if (
+      serverConfig.translation.enabled &&
+      htmlContentAssetInfo.result === "not_stored"
+    ) {
+      await db
+        .update(bookmarkLinks)
+        .set({
+          translationStatus: "failed",
+          translationError: "storage_failed",
+          crawlStatus: "failure",
+        })
+        .where(eq(bookmarkLinks.id, bookmarkId));
+      throw new TranslationError("storage_failed");
+    }
     abortSignal.throwIfAborted();
     let imageAssetInfo: DBAssetType | null = null;
     if (meta.image && serverConfig.crawler.downloadBannerImage) {
@@ -1101,6 +1264,7 @@ const crawlAndParseUrl = traced(
         .update(bookmarkLinks)
         .set({
           crawledAt: new Date(),
+          ...translationFields,
           htmlContent: inlineHtmlContent,
           contentAssetId:
             htmlContentAssetInfo.result === "stored"
@@ -1178,7 +1342,10 @@ const crawlAndParseUrl = traced(
       assetIdsToDelete.map((assetId) => silentDeleteAsset(userId, assetId)),
     );
 
-    return { htmlContent, url: browserUrl };
+    return {
+      htmlContent: serverConfig.translation.enabled ? "" : htmlContent,
+      url: browserUrl,
+    };
   },
 );
 

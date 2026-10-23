@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import HighlightCard from "@/components/dashboard/highlights/HighlightCard";
 import ReaderSettingsPopover from "@/components/dashboard/preview/ReaderSettingsPopover";
 import ReaderView from "@/components/dashboard/preview/ReaderView";
+import TranslationNotice from "@/components/dashboard/preview/TranslationNotice";
 import { Button } from "@/components/ui/button";
 import { FullPageSpinner } from "@/components/ui/full-page-spinner";
 import { Separator } from "@/components/ui/separator";
@@ -16,7 +17,10 @@ import { HighlighterIcon as Highlight, Printer, X } from "lucide-react";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { READER_FONT_FAMILIES } from "@karakeep/shared/types/readers";
-import { getBookmarkTitle } from "@karakeep/shared/utils/bookmarkUtils";
+import {
+  getBookmarkRefreshInterval,
+  getBookmarkTitle,
+} from "@karakeep/shared/utils/bookmarkUtils";
 
 export default function ReaderViewPage() {
   const api = useTRPC();
@@ -28,9 +32,17 @@ export default function ReaderViewPage() {
     }),
   );
   const { data: bookmark } = useQuery(
-    api.bookmarks.getBookmark.queryOptions({
-      bookmarkId,
-    }),
+    api.bookmarks.getBookmark.queryOptions(
+      {
+        bookmarkId,
+      },
+      {
+        refetchInterval: (query) =>
+          query.state.data
+            ? getBookmarkRefreshInterval(query.state.data)
+            : false,
+      },
+    ),
   );
 
   const { data: session } = useSession();
@@ -125,6 +137,7 @@ export default function ReaderViewPage() {
                 </header>
 
                 {/* Article Content */}
+                <TranslationNotice bookmark={bookmark} />
                 <Suspense fallback={<FullPageSpinner />}>
                   <div className="overflow-x-hidden">
                     <ReaderView
