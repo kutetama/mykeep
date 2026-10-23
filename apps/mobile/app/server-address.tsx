@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -15,7 +16,7 @@ export default function ServerAddress() {
   const iconColor = colorScheme === "dark" ? "#d1d5db" : "#374151";
   const { settings, setSettings } = useAppSettings();
   const [address, setAddress] = useState(
-    settings.address ?? "https://cloud.karakeep.app",
+    settings.address ?? BRAND.defaultServer,
   );
   const [error, setError] = useState<string | undefined>();
 
@@ -57,12 +58,12 @@ export default function ServerAddress() {
   const handleSave = () => {
     // Validate the address
     if (!address.trim()) {
-      setError("Server address is required");
+      setError("서버 주소를 입력해 주세요.");
       return;
     }
 
     if (!address.startsWith("http://") && !address.startsWith("https://")) {
-      setError("Server address must start with http:// or https://");
+      setError("http:// 또는 https://로 시작해야 합니다.");
       return;
     }
 
@@ -113,14 +114,15 @@ export default function ServerAddress() {
       {/* Server Address Section */}
       <View className="w-full">
         <Text className="mb-2 px-1 text-sm font-medium text-muted-foreground">
-          Server URL
+          서버 주소
         </Text>
         <View className="w-full gap-3 rounded-lg bg-card px-4 py-4">
           <Text className="text-sm text-muted-foreground">
-            Enter the URL of your Karakeep server
+            개인 서재의 서버 주소를 입력하세요. 외부에서는 Tailscale 연결이
+            필요합니다.
           </Text>
           <Input
-            placeholder="https://cloud.karakeep.app"
+            placeholder={BRAND.defaultServer}
             value={address}
             onChangeText={(text) => {
               setAddress(text);
@@ -132,7 +134,7 @@ export default function ServerAddress() {
             inputClasses="bg-background"
           />
           <Text className="text-xs text-muted-foreground">
-            Must start with http:// or https://
+            http:// 또는 https://로 시작해야 합니다.
           </Text>
         </View>
       </View>
@@ -214,7 +216,7 @@ export default function ServerAddress() {
         </View>
       </View>
       <Pressable onPress={handleSave} className="w-full items-center">
-        <Text className="font-semibold text-primary">Save</Text>
+        <Text className="font-semibold text-primary">저장</Text>
       </Pressable>
     </KeyboardAwareScrollView>
   );

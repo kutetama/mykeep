@@ -312,7 +312,8 @@ export const dehydrateOptions = {
   shouldDehydrateMutation: () => false,
   shouldDehydrateQuery: (query: Query) =>
     defaultShouldDehydrateQuery(query) &&
-    !fetchesArticleContent(query.queryKey),
+    !fetchesArticleContent(query.queryKey) &&
+    !(JSON.stringify(query.queryKey[0]) ?? "").includes("discovery"),
 };
 
 // React Query otherwise assumes React Native is always online.

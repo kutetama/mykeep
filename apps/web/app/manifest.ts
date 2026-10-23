@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { PERSONAL_BRAND } from "@karakeep/shared/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Karakeep",
-    short_name: "Karakeep",
+    name: PERSONAL_BRAND.name,
+    short_name: PERSONAL_BRAND.name,
     id: "/",
     lang: "ko",
     description: "찾은 자료를 한국어로 읽고 메모와 함께 쌓는 개인 보관함",
@@ -46,22 +47,6 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
-      },
-    ],
-    screenshots: [
-      {
-        src: "/screenshots/desktop.png",
-        sizes: "3840x2307",
-        type: "image/png",
-        form_factor: "wide",
-        label: "Karakeep desktop bookmark library",
-      },
-      {
-        src: "/screenshots/mobile.png",
-        sizes: "692x1498",
-        type: "image/png",
-        form_factor: "narrow",
-        label: "Karakeep mobile bookmark library",
       },
     ],
   };

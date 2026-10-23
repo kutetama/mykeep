@@ -1,199 +1,45 @@
-import { useRef, useState } from "react";
-import { Platform, PlatformColor, View } from "react-native";
-import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import * as Clipboard from "expo-clipboard";
+import { useState } from "react";
+import { View } from "react-native";
 import { router } from "expo-router";
-import BookmarkListHeader from "@/components/bookmarks/BookmarkListHeader";
 import UpdatingBookmarkList from "@/components/bookmarks/UpdatingBookmarkList";
 import InlineSearch from "@/components/search/InlineSearch";
 import { ProfileAvatarButton } from "@/components/settings/ProfileAvatarButton";
-import AndroidSearchBar from "@/components/ui/AndroidSearchBar";
-import { FAB } from "@/components/ui/FAB";
-import useAppSettings from "@/lib/settings";
-import { useUploadAsset } from "@/lib/upload";
-import { useMenuIconColors } from "@/lib/useMenuIconColors";
-import { MenuView } from "@react-native-menu/menu";
-import { Plus } from "lucide-react-native";
-import { toast as sonnerToast } from "sonner-native";
-import { useCreateBookmark } from "@karakeep/shared-react/hooks/bookmarks";
-import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
-
-function useNewBookmarkActions(openNewBookmarkModal: () => void) {
-  const { settings } = useAppSettings();
-  const { menuIconColor } = useMenuIconColors();
-  const uploadToastIdRef = useRef<string | number | null>(null);
-  const createBookmark = useCreateBookmark();
-
-  const { uploadAsset } = useUploadAsset(settings, {
-    onSuccess: () => {
-      if (uploadToastIdRef.current !== null) {
-        sonnerToast.success("Image saved!", { id: uploadToastIdRef.current });
-        uploadToastIdRef.current = null;
-      }
-    },
-    onError: (e) => {
-      if (uploadToastIdRef.current !== null) {
-        sonnerToast.error(e, { id: uploadToastIdRef.current });
-        uploadToastIdRef.current = null;
-      } else {
-        sonnerToast.error(e);
-      }
-    },
-  });
-
-  const onPressAction = async ({
-    nativeEvent,
-  }: {
-    nativeEvent: { event: string };
-  }) => {
-    Haptics.selectionAsync();
-    if (nativeEvent.event === "new") {
-      openNewBookmarkModal();
-    } else if (nativeEvent.event === "library") {
-      try {
-        uploadToastIdRef.current = sonnerToast.loading(
-          "Opening photo library...",
-        );
-        const result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          quality: settings.imageQuality,
-          allowsMultipleSelection: false,
-        });
-        if (!result.canceled) {
-          const asset = result.assets[0];
-          if (!asset) {
-            sonnerToast.dismiss(uploadToastIdRef.current);
-            uploadToastIdRef.current = null;
-            return;
-          }
-          sonnerToast.loading("Uploading image...", {
-            id: uploadToastIdRef.current,
-          });
-          uploadAsset({
-            type: asset.mimeType ?? "",
-            name: asset.fileName ?? "",
-            uri: asset.uri,
-          });
-        } else {
-          sonnerToast.dismiss(uploadToastIdRef.current);
-          uploadToastIdRef.current = null;
-        }
-      } catch {
-        if (uploadToastIdRef.current !== null) {
-          sonnerToast.error("Failed to open photo library", {
-            id: uploadToastIdRef.current,
-          });
-          uploadToastIdRef.current = null;
-        } else {
-          sonnerToast.error("Failed to open photo library");
-        }
-      }
-    } else if (nativeEvent.event === "clipboard") {
-      if (createBookmark.isPending) return;
-
-      const toastId = sonnerToast.loading("Reading clipboard...");
-      try {
-        const contents = (await Clipboard.getStringAsync()).trim();
-        if (!contents) {
-          sonnerToast.error("Clipboard is empty", { id: toastId });
-          return;
-        }
-
-        let isUrl = false;
-        try {
-          const parsed = new URL(contents);
-          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-            isUrl = true;
-            sonnerToast.loading("Saving URL...", { id: toastId });
-          }
-        } catch {
-          // not a valid URL — treat as text
-          sonnerToast.loading("Saving text...", { id: toastId });
-        }
-
-        const resp = await (isUrl
-          ? createBookmark.mutateAsync({
-              type: BookmarkTypes.LINK,
-              url: new URL(contents).toString(),
-              source: "mobile",
-            })
-          : createBookmark.mutateAsync({
-              type: BookmarkTypes.TEXT,
-              text: contents,
-              source: "mobile",
-            }));
-        sonnerToast.success(resp.alreadyExists ? "Already exists" : "Saved!", {
-          id: toastId,
-        });
-      } catch (e) {
-        sonnerToast.error(
-          e instanceof Error ? e.message : "Failed to save from clipboard",
-          { id: toastId },
-        );
-      }
-    }
-  };
-
-  const actions = [
-    {
-      id: "clipboard",
-      title: "Clipboard",
-      image: Platform.select({ ios: "clipboard" }),
-      imageColor: Platform.select({ ios: menuIconColor }),
-    },
-    {
-      id: "new",
-      title: "New Bookmark",
-      image: Platform.select({ ios: "square.and.pencil" }),
-      imageColor: Platform.select({ ios: menuIconColor }),
-    },
-    {
-      id: "library",
-      title: "Photo Library",
-      image: Platform.select({ ios: "photo" }),
-      imageColor: Platform.select({ ios: menuIconColor }),
-    },
-  ];
-
-  return { onPressAction, actions };
-}
-
+import { Button } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
+import { BRAND } from "@/lib/brand";
+import ConnectionHint from "@/components/ConnectionHint";
 export default function Home() {
-  const [searchActive, setSearchActive] = useState(false);
-  const { onPressAction, actions } = useNewBookmarkActions(() =>
-    router.push("/dashboard/bookmarks/new"),
-  );
-
-  if (Platform.OS === "android" && searchActive) {
-    return <InlineSearch onClose={() => setSearchActive(false)} />;
-  }
-
+  const [search, setSearch] = useState(false);
+  if (search) return <InlineSearch onClose={() => setSearch(false)} />;
   return (
-    <>
-      {Platform.OS === "android" && (
-        <AndroidSearchBar
-          label="Search bookmarks..."
-          onPress={() => setSearchActive(true)}
-          rightElement={<ProfileAvatarButton />}
-          trailingElement={<BookmarkListHeader />}
-        />
-      )}
+    <View className="flex-1 bg-background">
+      <View className="gap-4 px-5 pb-4 pt-5">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-3xl font-semibold">{BRAND.name}</Text>
+          <ProfileAvatarButton />
+        </View>
+        <Text className="text-base text-muted-foreground">{BRAND.tagline}</Text>
+        <ConnectionHint />
+        <View className="flex-row flex-wrap gap-3">
+          <Button
+            size="lg"
+            onPress={() => router.push("/dashboard/bookmarks/new")}
+          >
+            <Text>＋ 글 담기</Text>
+          </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            onPress={() => router.push("/dashboard/discover")}
+          >
+            <Text>웹 · X 발견</Text>
+          </Button>
+          <Button size="lg" variant="plain" onPress={() => setSearch(true)}>
+            <Text>서재 검색</Text>
+          </Button>
+        </View>
+      </View>
       <UpdatingBookmarkList query={{ archived: false }} />
-      <FAB>
-        <MenuView
-          onPressAction={onPressAction}
-          actions={actions}
-          shouldOpenOnLongPress={false}
-        >
-          <View className="h-full w-full items-center justify-center">
-            <Plus
-              size={24}
-              color={Platform.OS === "ios" ? PlatformColor("label") : "white"}
-            />
-          </View>
-        </MenuView>
-      </FAB>
-    </>
+    </View>
   );
 }

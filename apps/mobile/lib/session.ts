@@ -8,6 +8,7 @@ import { clearOfflineDownloadStorage } from "./offlineDownloadPrefs";
 import { clearOfflineLibrary } from "./offlineLibrary";
 import { resetOfflineDownloads } from "./offlineSync";
 import useAppSettings from "./settings";
+import { clearKnowledgeDrafts } from "./knowledgeDrafts";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -26,6 +27,7 @@ export function useSession() {
     queryClient.clear();
     clearPersistedCache();
     clearOfflineLibrary();
+    clearKnowledgeDrafts();
     clearOfflineDownloadStorage();
     // After clearing: it notifies the download status screen, which reloads
     // from storage.

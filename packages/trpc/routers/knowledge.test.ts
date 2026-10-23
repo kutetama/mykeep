@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { bookmarkLinks, bookmarks, knowledgeNotes } from "@karakeep/db/schema";
 import { EMPTY_KNOWLEDGE_DRAFT } from "@karakeep/shared/types/knowledge";
+import type { ZApiKeyScope } from "@karakeep/shared/types/apiKeys";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import type { APICallerType, CustomTestContext } from "../testUtils";
 import { defaultBeforeEach, getApiCaller } from "../testUtils";
@@ -154,7 +155,7 @@ describe("private knowledge notes", () => {
       (await owner.knowledge.get({ listId: topic.id })).note.conclusion,
     ).toBe("비공개 결론");
   });
-  test<CustomTestContext>("does not grant personal notebook access through API keys", async ({
+  test<CustomTestContext>("does not grant personal notebook access to unscoped API keys", async ({
     apiCallers,
     db,
   }) => {
@@ -166,6 +167,47 @@ describe("private knowledge notes", () => {
       scopes: [],
     });
     await expect(api.knowledge.get({ listId: topic.id })).rejects.toThrow();
+  });
+  test<CustomTestContext>("supports native API keys while enforcing read/write scopes and ownership", async ({
+    apiCallers,
+    db,
+  }) => {
+    const topic = await list(apiCallers[0]);
+    const otherTopic = await list(apiCallers[1]);
+    const user = await apiCallers[0].users.whoami();
+    const caller = (scopes: ZApiKeyScope[]) =>
+      getApiCaller(db, user.id, user.email!, "user", {
+        type: "apiKey",
+        keyId: "native",
+        scopes,
+      });
+    const full = caller(["fullaccess"]);
+    expect((await full.knowledge.get({ listId: topic.id })).note.version).toBe(
+      0,
+    );
+    await full.knowledge.save({
+      ...EMPTY_KNOWLEDGE_DRAFT,
+      listId: topic.id,
+      version: 0,
+      conclusion: "앱에서 기록한 생각",
+    });
+    const read = caller(["lists:read", "bookmarks:read", "highlights:read"]);
+    expect(
+      (await read.knowledge.get({ listId: topic.id })).note.conclusion,
+    ).toBe("앱에서 기록한 생각");
+    await expect(
+      read.knowledge.save({
+        ...EMPTY_KNOWLEDGE_DRAFT,
+        listId: topic.id,
+        version: 1,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      caller(["lists:read"]).knowledge.get({ listId: topic.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      full.knowledge.get({ listId: otherTopic.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
   test<CustomTestContext>("detects stale writes and simultaneous first saves without overwriting the winner", async ({
     apiCallers,

@@ -1,12 +1,12 @@
 const { FileStore } = require("metro-cache");
 const { withNativeWind } = require("nativewind/metro");
 const path = require("path");
-const { getSentryExpoConfig } = require("@sentry/react-native/metro");
+const { getDefaultConfig } = require("expo/metro-config");
 
 module.exports = withTurborepoManagedCache(
   withMonorepoPaths(
     // eslint-disable-next-line no-undef
-    withNativeWind(getSentryExpoConfig(__dirname), {
+    withNativeWind(getDefaultConfig(__dirname), {
       input: "./globals.css",
       configPath: "./tailwind.config.js",
       inlineRem: 16,
@@ -29,6 +29,16 @@ function withMonorepoPaths(config) {
 
   // #1 - Watch all files in the monorepo
   config.watchFolders = [workspaceRoot];
+  // Personal data, backups and portable SDKs must never enter Metro's file map.
+  const existingBlockList = config.resolver.blockList;
+  config.resolver.blockList = [
+    ...(Array.isArray(existingBlockList)
+      ? existingBlockList
+      : existingBlockList
+        ? [existingBlockList]
+        : []),
+    /[/\\]\.local[/\\]/,
+  ];
 
   // #2 - Resolve modules within the project's `node_modules` first, then all monorepo modules
   config.resolver.nodeModulesPaths = [

@@ -26,8 +26,12 @@ export default async function SignInForm() {
       )}
       <Card className="w-full">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
-          <CardDescription>Sign in to your Karakeep account</CardDescription>
+          <CardTitle className="text-2xl font-bold">
+            나의 서재에 로그인
+          </CardTitle>
+          <CardDescription>
+            mykeep에서 모은 글과 생각을 이어 가세요.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {serverConfig.demoMode && (

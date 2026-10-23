@@ -84,7 +84,7 @@ export function MobileInstall() {
                     const choice = await prompt.prompt();
                     setMessage(
                       choice.outcome === "accepted"
-                        ? "설치를 요청했습니다. 완료되면 홈 화면에서 Karakeep을 열어 주세요."
+                        ? "설치를 요청했습니다. 완료되면 홈 화면에서 mykeep을 열어 주세요."
                         : "설치를 취소했습니다. 원할 때 브라우저 메뉴에서 다시 설치할 수 있습니다.",
                     );
                   } catch {
@@ -105,7 +105,7 @@ export function MobileInstall() {
                 <strong>Android</strong>
                 <br />
                 Chrome으로 보관함을 열고 메뉴(⋮) → 앱 설치 또는 홈 화면에 추가를
-                선택하세요. 설치 후 홈 화면의 Karakeep 아이콘으로 열어 주세요.
+                선택하세요. 설치 후 홈 화면의 mykeep 아이콘으로 열어 주세요.
               </p>
               <p>
                 <strong>iPhone·iPad</strong>
@@ -125,9 +125,9 @@ export function MobileInstall() {
       </SettingsSection>
       <SettingsSection title="다른 앱에서 링크 보내기">
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
-          <li>Android에서는 먼저 위 방법으로 Karakeep을 설치하세요.</li>
+          <li>Android에서는 먼저 위 방법으로 mykeep을 설치하세요.</li>
           <li>
-            웹페이지나 X 게시물에서 공유를 누르고 Karakeep을 선택하세요. 목록에
+            웹페이지나 X 게시물에서 공유를 누르고 mykeep을 선택하세요. 목록에
             없으면 더 보기를 확인하세요.
           </li>
           <li>

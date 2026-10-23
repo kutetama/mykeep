@@ -26,7 +26,7 @@ const signInSchema = z.object({
   password: z.string(),
 });
 
-const SIGNIN_FAILED = "Incorrect email or password";
+const SIGNIN_FAILED = "이메일 또는 비밀번호를 확인해 주세요.";
 const OAUTH_FAILED = "OAuth login failed: ";
 
 export default function CredentialsForm() {
@@ -109,13 +109,13 @@ export default function CredentialsForm() {
             name="email"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Email</FormLabel>
+                <FormLabel>이메일</FormLabel>
                 <FormControl>
                   <Input
                     type="email"
                     autoComplete="email"
                     spellCheck={false}
-                    placeholder="Enter your email"
+                    placeholder="이메일 입력"
                     {...field}
                   />
                 </FormControl>
@@ -129,12 +129,12 @@ export default function CredentialsForm() {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Password</FormLabel>
+                <FormLabel>비밀번호</FormLabel>
                 <FormControl>
                   <Input
                     type="password"
                     autoComplete="current-password"
-                    placeholder="Enter your password"
+                    placeholder="비밀번호 입력"
                     {...field}
                   />
                 </FormControl>
@@ -149,7 +149,7 @@ export default function CredentialsForm() {
             loading={form.formState.isSubmitting}
             className="w-full"
           >
-            Sign In
+            로그인
           </ActionButton>
 
           <div className="text-center">
@@ -157,7 +157,7 @@ export default function CredentialsForm() {
               href="/forgot-password"
               className="text-sm text-muted-foreground underline hover:text-primary"
             >
-              Forgot your password?
+              비밀번호를 잊었나요?
             </Link>
           </div>
         </form>
@@ -165,7 +165,7 @@ export default function CredentialsForm() {
 
       <div className="text-center">
         <p className="text-sm text-gray-600">
-          Don&apos;t have an account?{" "}
+          계정이 없나요?{" "}
           <Link
             href="/signup"
             className="font-medium text-blue-600 hover:text-blue-500"

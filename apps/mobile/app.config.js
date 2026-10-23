@@ -4,15 +4,15 @@ export default {
   expo: {
     ...(IS_DEV
       ? {
-          name: "Karakeep (Dev)",
-          scheme: "karakeep-dev",
+          name: "mykeep (개발)",
+          scheme: "mykeep-dev",
         }
       : {
-          name: "Karakeep",
-          scheme: "karakeep",
+          name: "mykeep",
+          scheme: "mykeep",
         }),
-    slug: "hoarder",
-    version: "1.13.0",
+    slug: "mykeep",
+    version: "0.1.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
@@ -27,16 +27,16 @@ export default {
         tinted: "./assets/icon-tinted.png",
       },
       bundleIdentifier: IS_DEV
-        ? "app.hoarder.hoardermobile.dev"
-        : "app.hoarder.hoardermobile",
+        ? "app.kutetama.mykeep.dev"
+        : "app.kutetama.mykeep",
       splash: {
         image: "./assets/splash.png",
         resizeMode: "contain",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#F7F8F4",
         dark: {
           image: "./assets/splash-white.png",
           resizeMode: "contain",
-          backgroundColor: "#000000",
+          backgroundColor: "#172D2A",
         },
       },
       config: {
@@ -47,12 +47,13 @@ export default {
           NSAllowsArbitraryLoads: true,
         },
       },
-      buildNumber: "51",
+      buildNumber: "1",
     },
     android: {
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
-        backgroundColor: "#000000",
+        backgroundColor: "#172D2A",
         monochromeImage: "./assets/adaptive-icon.png",
       },
       splash: {
@@ -62,15 +63,14 @@ export default {
         dark: {
           image: "./assets/splash-white.png",
           resizeMode: "contain",
-          backgroundColor: "#000000",
+          backgroundColor: "#172D2A",
         },
       },
-      package: IS_DEV
-        ? "app.hoarder.hoardermobile.dev"
-        : "app.hoarder.hoardermobile",
-      versionCode: 51,
+      package: IS_DEV ? "app.kutetama.mykeep.dev" : "app.kutetama.mykeep",
+      versionCode: 1,
     },
     plugins: [
+      "./plugins/short-native-paths.js",
       "./plugins/trust-local-certs.js",
       "./plugins/camera-not-required.js",
       "expo-router",
@@ -87,7 +87,7 @@ export default {
             NSExtensionActivationRule:
               'SUBQUERY (extensionItems, $extensionItem, SUBQUERY ($extensionItem.attachments, $attachment, SUBQUERY ($attachment.registeredTypeIdentifiers, $uti, $uti UTI-CONFORMS-TO "com.adobe.pdf" || $uti UTI-CONFORMS-TO "public.image" || $uti UTI-CONFORMS-TO "public.url" || $uti UTI-CONFORMS-TO "public.plain-text").@count >= 1).@count >= 1).@count >= 1',
           },
-          androidIntentFilters: ["text/*", "image/*", "application/pdf"],
+          androidIntentFilters: ["text/plain"],
         },
       ],
       "expo-secure-store",
@@ -115,21 +115,10 @@ export default {
       ],
       "expo-sharing",
       "expo-web-browser",
-      [
-        "@sentry/react-native/expo",
-        {
-          url: "https://sentry.io/",
-          project: "react-native",
-          organization: "localhost-labs-ltd",
-        },
-      ],
     ],
     extra: {
       router: {
         origin: false,
-      },
-      eas: {
-        projectId: "d6d14643-ad43-4cd3-902a-92c5944d5e45",
       },
     },
   },

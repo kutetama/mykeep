@@ -66,15 +66,20 @@ export default function Dashboard() {
         headerShadowVisible: false,
       }}
     >
+      <Stack.Screen name="discover" options={{ title: "발견" }} />
+      <Stack.Screen
+        name="lists/[slug]/knowledge"
+        options={{ title: "지식 노트", headerLargeTitle: false }}
+      />
       <Stack.Screen
         name="(tabs)"
-        options={{ headerShown: false, title: "Home" }}
+        options={{ headerShown: false, title: "서재" }}
       />
       <Stack.Screen
         name="favourites"
         options={{
           headerTitle: "⭐️ Favourites",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerRight: () => <BookmarkListHeader />,
         }}
       />
@@ -82,7 +87,7 @@ export default function Dashboard() {
         name="bookmarks/[slug]/index"
         options={{
           headerTitle: "",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           // iOS 27 can leave the automatic back control empty after sign-in.
           headerBackButtonDisplayMode: "minimal",
           headerLargeTitle: false,
@@ -92,8 +97,8 @@ export default function Dashboard() {
         name="bookmarks/new"
         options={{
           ...formSheetSurfaceOptions,
-          headerTitle: "New Bookmark",
-          headerBackTitle: "Back",
+          headerTitle: "글 담기",
+          headerBackTitle: "뒤로",
           headerTransparent: false,
           headerLargeTitle: false,
           presentation: Platform.select({
@@ -167,7 +172,7 @@ export default function Dashboard() {
         options={{
           ...formSheetSurfaceOptions,
           headerTitle: "New List",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerLargeTitle: false,
           headerTransparent: false,
           presentation: Platform.select({
@@ -182,7 +187,7 @@ export default function Dashboard() {
         options={{
           ...formSheetSurfaceOptions,
           headerTitle: "Edit List",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerLargeTitle: false,
           headerTransparent: false,
           presentation: Platform.select({
@@ -210,7 +215,7 @@ export default function Dashboard() {
         name="lists/select-parent"
         options={{
           headerTitle: "Parent List",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerLargeTitle: false,
           headerTransparent: false,
         }}
@@ -220,7 +225,7 @@ export default function Dashboard() {
         options={{
           ...formSheetSurfaceOptions,
           headerTitle: "New Tag",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerLargeTitle: false,
           headerTransparent: false,
           presentation: Platform.select({
@@ -235,7 +240,7 @@ export default function Dashboard() {
         options={{
           ...formSheetSurfaceOptions,
           headerTitle: "Edit Tag",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerLargeTitle: false,
           headerTransparent: false,
           presentation: Platform.select({
@@ -249,7 +254,7 @@ export default function Dashboard() {
         name="archive"
         options={{
           headerTitle: "🗄️ Archive",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
           headerRight: () => <BookmarkListHeader />,
         }}
       />
@@ -257,7 +262,7 @@ export default function Dashboard() {
         name="settings/index"
         options={{
           ...settingsScreenOptions,
-          headerTitle: "Settings",
+          headerTitle: "설정",
           title: "Settings",
         }}
       />
@@ -266,7 +271,7 @@ export default function Dashboard() {
         options={{
           ...settingsScreenOptions,
           headerBackTitle: "Settings",
-          headerTitle: "Reader View",
+          headerTitle: "한국어로 읽기",
           title: "Reader View",
         }}
       />
@@ -285,7 +290,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Theme",
           headerTitle: "Theme",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -294,7 +299,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Open Bookmarks In",
           headerTitle: "Open Bookmarks In",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -303,7 +308,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Text and Layout",
           headerTitle: "Text and Layout",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -312,7 +317,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Downloads",
           headerTitle: "Downloads",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -321,7 +326,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Lists",
           headerTitle: "Keep Lists Offline",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -330,7 +335,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Downloaded Articles",
           headerTitle: "Downloaded Articles",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -339,7 +344,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Statistics",
           headerTitle: "Statistics",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
       <Stack.Screen
@@ -348,7 +353,7 @@ export default function Dashboard() {
           ...settingsScreenOptions,
           title: "Reader Toolbar",
           headerTitle: "Reader Toolbar",
-          headerBackTitle: "Back",
+          headerBackTitle: "뒤로",
         }}
       />
     </Stack>

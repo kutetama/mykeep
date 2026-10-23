@@ -14,6 +14,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "sonner";
 
 import { clientConfig } from "@karakeep/shared/config";
+import { PERSONAL_BRAND } from "@karakeep/shared/brand";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -21,10 +22,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Karakeep",
-  applicationName: "Karakeep",
-  description:
-    "The Bookmark Everything app. Hoard links, notes, and images and they will get automatically tagged AI.",
+  title: PERSONAL_BRAND.name,
+  applicationName: PERSONAL_BRAND.name,
+  description: PERSONAL_BRAND.description,
   icons: {
     icon: [
       {
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Karakeep",
+    title: PERSONAL_BRAND.name,
   },
   formatDetection: {
     telephone: false,

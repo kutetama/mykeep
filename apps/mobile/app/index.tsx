@@ -1,16 +1,21 @@
+import { useEffect, useState } from "react";
 import { Redirect } from "expo-router";
 import FullPageSpinner from "@/components/ui/FullPageSpinner";
 import { useIsLoggedIn } from "@/lib/session";
-
+import { getPendingCapture } from "@/lib/pendingCapture";
 export default function App() {
-  const isLoggedIn = useIsLoggedIn();
-
-  if (isLoggedIn === undefined) {
-    // Wait until it's loaded
+  const loggedIn = useIsLoggedIn();
+  const [pending, setPending] = useState<boolean>();
+  useEffect(() => {
+    void getPendingCapture()
+      .then((url) => setPending(!!url))
+      .catch(() => setPending(false));
+  }, []);
+  if (loggedIn === undefined || pending === undefined)
     return <FullPageSpinner />;
-  } else if (isLoggedIn) {
-    return <Redirect href="dashboard" />;
-  } else {
-    return <Redirect href="signin" />;
-  }
+  return (
+    <Redirect
+      href={loggedIn ? (pending ? "/sharing" : "/dashboard") : "/signin"}
+    />
+  );
 }

@@ -1,0 +1,171 @@
+// Real private HTTPS API checks using one disposable account. Never targets user data.
+import assert from "node:assert/strict";
+import { randomBytes, createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+process.loadEnvFile(resolve(root, ".env.local"));
+const origin = new URL(process.env.NEXTAUTH_URL).origin;
+assert(
+  origin.startsWith("https://") && new URL(origin).hostname.endsWith(".ts.net"),
+);
+const email = `qa-mykeep-${Date.now()}@example.test`;
+const password = randomBytes(24).toString("hex");
+let cookie = "";
+const report = { checks: [], cleaned: false, completedAt: null };
+function request(path, { method = "GET", body, key, session = false } = {}) {
+  return fetch(origin + path, {
+    method,
+    redirect: "manual",
+    signal: AbortSignal.timeout(30000),
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(session ? { Cookie: cookie } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+async function rpc(
+  name,
+  input,
+  { method = "GET", key, session = false, status = 200 } = {},
+) {
+  const path = `/api/trpc/${name}${method === "GET" ? `?input=${encodeURIComponent(JSON.stringify({ json: input }))}` : ""}`;
+  const response = await request(path, {
+    method,
+    key,
+    session,
+    ...(method === "POST" ? { body: { json: input } } : {}),
+  });
+  assert.equal(response.status, status, `${name} HTTP status`);
+  const data = await response.json();
+  return status === 200 ? data.result.data.json : data;
+}
+const signup = await request("/api/auth/sign-up/email", {
+  method: "POST",
+  body: { name: "mykeep 앱 가상 검증", email, password },
+});
+assert.equal(signup.status, 200);
+cookie = signup.headers
+  .getSetCookie()
+  .map((value) => value.split(";")[0])
+  .join("; ");
+assert(cookie);
+try {
+  const manifest = await (await request("/manifest.webmanifest")).json();
+  assert.equal(manifest.name, "mykeep");
+  assert.equal(manifest.short_name, "mykeep");
+  report.checks.push(
+    "mykeep install identity delivered by the real HTTPS service",
+  );
+  assert.equal((await request("/api/mobile/android")).status, 401);
+  report.checks.push("APK download requires an authenticated web session");
+  const full = await rpc(
+    "apiKeys.exchange",
+    { email, password, keyName: "mykeep native QA" },
+    { method: "POST" },
+  );
+  assert(full.key);
+  const list = await rpc(
+    "lists.create",
+    { name: "앱 지식 노트 검증", icon: "📚" },
+    { method: "POST", key: full.key },
+  );
+  const initial = await rpc(
+    "knowledge.get",
+    { listId: list.id },
+    { key: full.key },
+  );
+  assert.equal(initial.note.version, 0);
+  report.checks.push(
+    "native password exchange and API-key-only notebook access work without cookies",
+  );
+  const input = {
+    listId: list.id,
+    version: 0,
+    question: "발견을 어떻게 활용할까?",
+    insights: "근거와 생각을 연결한다.",
+    conclusion: "직접 작성한 한국어 검증 노트",
+    openQuestions: "다음 확인은?",
+    sourceIds: [],
+  };
+  const saved = await rpc("knowledge.save", input, {
+    method: "POST",
+    key: full.key,
+  });
+  assert.equal(saved.version, 1);
+  const read = await rpc(
+    "knowledge.get",
+    { listId: list.id },
+    { key: full.key },
+  );
+  assert.equal(read.note.conclusion, input.conclusion);
+  report.checks.push("native knowledge notes persist and read back in Korean");
+  await rpc("knowledge.save", input, {
+    method: "POST",
+    key: full.key,
+    status: 409,
+  });
+  const readonly = await rpc(
+    "apiKeys.exchange",
+    {
+      email,
+      password,
+      keyName: "mykeep read-only QA",
+      scopes: ["lists:read", "bookmarks:read", "highlights:read"],
+    },
+    { method: "POST" },
+  );
+  await rpc("knowledge.get", { listId: list.id }, { key: readonly.key });
+  await rpc(
+    "knowledge.save",
+    { ...input, version: 1 },
+    { method: "POST", key: readonly.key, status: 403 },
+  );
+  report.checks.push(
+    "stale writes and read-only native keys cannot overwrite notes",
+  );
+  const discovery = await rpc("discovery.status", undefined, { key: full.key });
+  assert.equal(discovery.configured, true);
+  report.checks.push(
+    "the native API key can use the existing in-app discovery connection",
+  );
+  if (process.env.MYKEEP_EXPECT_APK === "1") {
+    const response = await request("/api/mobile/android", { session: true });
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get("content-type"),
+      /android.package-archive/,
+    );
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const release = JSON.parse(
+      readFileSync(
+        resolve(root, ".local/releases/mykeep-android.json"),
+        "utf8",
+      ),
+    );
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      release.sha256,
+    );
+    report.checks.push(
+      "the authenticated HTTPS APK download matches the verified signed release byte for byte",
+    );
+  }
+} finally {
+  await rpc(
+    "users.deleteAccount",
+    { password },
+    { method: "POST", session: true },
+  );
+  report.cleaned = true;
+  report.completedAt = new Date().toISOString();
+  writeFileSync(
+    resolve(root, ".local/mykeep-app-verification.json"),
+    JSON.stringify(report, null, 2),
+  );
+}
+console.log(JSON.stringify(report, null, 2));

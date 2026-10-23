@@ -74,6 +74,12 @@ describe("validateRedirectUrl", () => {
 });
 
 describe("isMobileAppRedirect", () => {
+  it("recognizes mykeep app returns while rejecting lookalike schemes", () => {
+    expect(validateRedirectUrl("mykeep://signin")).toBe("mykeep://signin");
+    expect(isMobileAppRedirect("mykeep://signin")).toBe(true);
+    expect(validateRedirectUrl("mykeep-evil://signin")).toBeUndefined();
+    expect(isMobileAppRedirect("https://mykeep://signin")).toBe(false);
+  });
   it("should return true for karakeep:// URLs", () => {
     expect(isMobileAppRedirect("karakeep://")).toBe(true);
     expect(isMobileAppRedirect("karakeep://callback")).toBe(true);

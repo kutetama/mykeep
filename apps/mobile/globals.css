@@ -4,13 +4,13 @@
 
 @layer base {
   :root {
-    --background: 242 242 247;
-    --foreground: 0 0 0;
+    --background: 247 248 244;
+    --foreground: 23 45 42;
     --card: 255 255 255;
-    --card-foreground: 0 0 0;
+    --card-foreground: 23 45 42;
     --popover: 230 230 235;
-    --popover-foreground: 0 0 0;
-    --primary: 0 123 255;
+    --popover-foreground: 23 45 42;
+    --primary: 22 115 107;
     --primary-foreground: 255 255 255;
     --secondary: 45 185 227;
     --secondary-foreground: 255 255 255;
@@ -27,14 +27,14 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --background: 0 0 0;
+      --background: 23 45 42;
       --foreground: 255 255 255;
       --card: 21 21 24;
       --card-foreground: 255 255 255;
       --popover: 40 40 40;
       --popover-foreground: 255 255 255;
-      --primary: 3 133 255;
-      --primary-foreground: 255 255 255;
+      --primary: 87 197 181;
+      --primary-foreground: 23 45 42;
       --secondary: 100 211 254;
       --secondary-foreground: 255 255 255;
       --muted: 112 112 115;

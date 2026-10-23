@@ -26,7 +26,7 @@ export default function TabLayout() {
             />
           }
         />
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>서재</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="(lists)">
@@ -39,7 +39,7 @@ export default function TabLayout() {
             />
           }
         />
-        <NativeTabs.Trigger.Label>Lists</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>주제</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="(tags)">
@@ -52,7 +52,7 @@ export default function TabLayout() {
             />
           }
         />
-        <NativeTabs.Trigger.Label>Tags</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>태그</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="(highlights)">
@@ -65,7 +65,7 @@ export default function TabLayout() {
             />
           }
         />
-        <NativeTabs.Trigger.Label>Highlights</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>밑줄</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger
@@ -82,7 +82,7 @@ export default function TabLayout() {
             />
           }
         />
-        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>검색</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

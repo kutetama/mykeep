@@ -19,7 +19,7 @@ export function validateRedirectUrl(
   }
 
   // Allow karakeep:// scheme for mobile app deep links
-  if (url.startsWith("karakeep://")) {
+  if (url.startsWith("karakeep://") || url.startsWith("mykeep://")) {
     return url;
   }
 
@@ -31,5 +31,5 @@ export function validateRedirectUrl(
  * Checks if the redirect URL is a mobile app deep link.
  */
 export function isMobileAppRedirect(url: string): boolean {
-  return url.startsWith("karakeep://");
+  return url.startsWith("karakeep://") || url.startsWith("mykeep://");
 }

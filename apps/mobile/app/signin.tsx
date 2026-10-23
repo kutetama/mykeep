@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Redirect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { BRAND } from "@/lib/brand";
 import Logo from "@/components/Logo";
 import { TailwindResolver } from "@/components/TailwindResolver";
 import { Button } from "@/components/ui/Button";
@@ -20,9 +21,9 @@ enum LoginType {
   ApiKey,
 }
 
-const DEFAULT_SERVER_ADDRESS = "https://cloud.karakeep.app";
+const DEFAULT_SERVER_ADDRESS = BRAND.defaultServer;
 const CONNECTION_ERROR_MESSAGE =
-  "Couldn’t connect to this Karakeep server. Check the server address and your internet connection, then try again.";
+  "서버에 연결하지 못했습니다. Tailscale 연결과 노트북의 서비스 상태를 확인해 주세요.";
 
 function getLoginErrorMessage(
   error: { data?: { code?: string } | null; message: string },
@@ -39,9 +40,9 @@ function getLoginErrorMessage(
   return error.message;
 }
 
-// The logo artboard is 598x166; derive the width so it never letterboxes.
+// Keep the personal mark square at small sizes.
 const LOGO_HEIGHT = 52;
-const LOGO_WIDTH = Math.round((LOGO_HEIGHT * 598) / 166);
+const LOGO_WIDTH = LOGO_HEIGHT;
 
 /**
  * A grouped-list row pairing a leading label with an inline text field.
@@ -83,7 +84,9 @@ export default function Signin() {
           setSettings({ ...settings, apiKey: resp.key, apiKeyId: resp.id });
         },
         onError: (e) => {
-          setError(getLoginErrorMessage(e, "Wrong username or password"));
+          setError(
+            getLoginErrorMessage(e, "이메일 또는 비밀번호를 확인해 주세요."),
+          );
         },
       }),
     );
@@ -96,13 +99,13 @@ export default function Signin() {
           setSettings({ ...settings, apiKey: apiKey });
         },
         onError: (e) => {
-          setError(getLoginErrorMessage(e, "Invalid API key"));
+          setError(getLoginErrorMessage(e, "유효하지 않은 API 키입니다."));
         },
       }),
     );
 
   if (settings.apiKey) {
-    return <Redirect href="dashboard" />;
+    return <Redirect href="/" />;
   }
 
   const isPending =
@@ -110,9 +113,9 @@ export default function Signin() {
   const serverAddress = settings.address ?? DEFAULT_SERVER_ADDRESS;
 
   const onSignUp = async () => {
-    const signupUrl = `${serverAddress}/signup?redirectUrl=${encodeURIComponent("karakeep://signin")}&skipSessionRedirect=1`;
+    const signupUrl = `${serverAddress}/signup?redirectUrl=${encodeURIComponent("mykeep://signin")}&skipSessionRedirect=1`;
 
-    await WebBrowser.openAuthSessionAsync(signupUrl, "karakeep://signin");
+    await WebBrowser.openAuthSessionAsync(signupUrl, "mykeep://signin");
   };
 
   const onSignin = () => {
@@ -178,6 +181,10 @@ export default function Signin() {
               />
             )}
           />
+          <Text className="mt-4 text-3xl font-semibold">{BRAND.name}</Text>
+          <Text className="mt-2 text-base text-muted-foreground">
+            {BRAND.tagline}
+          </Text>
         </View>
 
         <View className="gap-3">
@@ -186,7 +193,7 @@ export default function Signin() {
               <>
                 <RowSeparator />
                 <FieldRow
-                  label="Email"
+                  label="이메일"
                   placeholder="you@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -202,8 +209,8 @@ export default function Signin() {
                 <RowSeparator />
                 <FieldRow
                   ref={passwordInputRef}
-                  label="Password"
-                  placeholder="Enter your password"
+                  label="비밀번호"
+                  placeholder="비밀번호 입력"
                   secureTextEntry
                   autoCapitalize="none"
                   autoComplete="current-password"
@@ -219,7 +226,7 @@ export default function Signin() {
                 <RowSeparator />
                 <FieldRow
                   label="API Key"
-                  placeholder="Paste your key"
+                  placeholder="키 붙여넣기"
                   secureTextEntry
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -252,7 +259,7 @@ export default function Signin() {
             disabled={isPending}
           >
             {isPending && <ActivityIndicator size="small" color="white" />}
-            <Text>{isPending ? "Signing in…" : "Sign In"}</Text>
+            <Text>{isPending ? "로그인 중…" : "로그인"}</Text>
           </Button>
         </View>
 
@@ -277,9 +284,7 @@ export default function Signin() {
                 !settings.address && "opacity-40",
               )}
             >
-              <Text className="text-sm text-muted-foreground">
-                Test connection
-              </Text>
+              <Text className="text-sm text-muted-foreground">연결 확인</Text>
             </Pressable>
           </View>
           <Pressable
@@ -297,8 +302,8 @@ export default function Signin() {
           >
             <Text className="text-sm text-muted-foreground">
               {loginType === LoginType.Password
-                ? "Use an API key instead"
-                : "Use your password instead"}
+                ? "API 키로 로그인"
+                : "비밀번호로 로그인"}
             </Text>
           </Pressable>
           <Pressable
@@ -308,9 +313,9 @@ export default function Signin() {
             className="active:opacity-60"
           >
             <Text className="text-sm text-muted-foreground">
-              New to Karakeep?{" "}
+              처음 사용하나요?{" "}
               <Text className="text-sm font-medium text-primary">
-                Create account
+                계정 만들기
               </Text>
             </Text>
           </Pressable>

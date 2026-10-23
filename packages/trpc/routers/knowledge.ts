@@ -10,6 +10,7 @@ import {
   knowledgeNotes,
 } from "@karakeep/db/schema";
 import { knowledgeToMarkdown } from "@karakeep/shared/import-export/knowledge";
+import { apiKeyScopesGrantScope } from "@karakeep/shared/types/apiKeys";
 import {
   EMPTY_KNOWLEDGE_DRAFT,
   zKnowledgeNote,
@@ -17,7 +18,31 @@ import {
   zSaveKnowledge,
 } from "@karakeep/shared/types/knowledge";
 import type { AuthedContext } from "../index";
-import { createRateLimitMiddleware, router, sessionProcedure } from "../index";
+import {
+  createRateLimitMiddleware,
+  createScopedAuthedProcedure,
+  router,
+} from "../index";
+
+// Native clients authenticate with revocable API keys. Notes belong to lists;
+// their source cards also disclose bookmark content and highlights.
+const knowledgeProcedure = createScopedAuthedProcedure("lists").use(
+  ({ ctx, next }) => {
+    const auth = ctx.auth;
+    if (
+      auth?.type === "apiKey" &&
+      !(["bookmarks:read", "highlights:read"] as const).every((scope) =>
+        apiKeyScopesGrantScope(auth.scopes, scope),
+      )
+    ) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "지식 노트에는 목록·자료·밑줄 읽기 권한이 필요합니다.",
+      });
+    }
+    return next();
+  },
+);
 
 const listInput = z.object({ listId: z.string().min(1) });
 
@@ -164,7 +189,7 @@ export async function knowledgeBackupEntries(ctx: AuthedContext) {
 }
 
 export const knowledgeAppRouter = router({
-  search: sessionProcedure
+  search: knowledgeProcedure
     .input(
       z.object({
         query: z.string().trim().min(1).max(300),
@@ -238,7 +263,7 @@ export const knowledgeAppRouter = router({
           rows.length > input.limit ? rows[input.limit - 1].listId : null,
       };
     }),
-  get: sessionProcedure
+  get: knowledgeProcedure
     .input(listInput)
     .output(
       z.object({
@@ -249,7 +274,7 @@ export const knowledgeAppRouter = router({
       }),
     )
     .query(({ ctx, input }) => readNote(ctx, input.listId)),
-  sources: sessionProcedure
+  sources: knowledgeProcedure
     .input(
       listInput.extend({
         cursor: z.string().optional(),
@@ -273,7 +298,7 @@ export const knowledgeAppRouter = router({
         nextCursor: rows.length > input.limit ? rows[input.limit - 1].id : null,
       };
     }),
-  save: sessionProcedure
+  save: knowledgeProcedure
     .input(zSaveKnowledge)
     .output(zKnowledgeNote)
     .use(
@@ -330,7 +355,7 @@ export const knowledgeAppRouter = router({
         });
       return saved;
     }),
-  exportMarkdown: sessionProcedure
+  exportMarkdown: knowledgeProcedure
     .input(listInput)
     .output(z.object({ filename: z.string(), content: z.string() }))
     .query(async ({ ctx, input }) => {

@@ -19,6 +19,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Ellipsis } from "lucide-react-native";
 
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import { Button } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
 import { ZBookmarkList } from "@karakeep/shared/types/lists";
 
 export default function ListView() {
@@ -49,6 +51,17 @@ export default function ListView() {
           ),
         }}
       />
+      {list?.type === "manual" && list.userRole === "owner" && (
+        <View className="px-5 py-3">
+          <Button
+            size="lg"
+            variant="secondary"
+            onPress={() => router.push(`/dashboard/lists/${list.id}/knowledge`)}
+          >
+            <Text>이 주제의 지식 노트</Text>
+          </Button>
+        </View>
+      )}
       {!list ? (
         <QueryPageState error={error} onRetry={() => refetch()} />
       ) : !isSettingsLoading ? (
