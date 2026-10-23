@@ -33,6 +33,8 @@ async function status(userId: string) {
     lastSyncedAt: state?.lastSyncedAt ?? null,
     lastError: state?.lastError ?? null,
     exportedCount: state?.exportedCount ?? 0,
+    exportedNotebookCount: state?.exportedNotebookCount ?? 0,
+    exportedHighlightCount: state?.exportedHighlightCount ?? 0,
     pending: !!(await cloudStore.requested(userId)),
   };
 }

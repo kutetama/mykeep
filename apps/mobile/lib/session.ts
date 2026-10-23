@@ -12,6 +12,7 @@ import { clearKnowledgeDrafts } from "./knowledgeDrafts";
 import { clearCloudLibrary } from "./cloudLibrary";
 import { forgetDriveIdentity } from "./googleDrive";
 import { clearCaptureQueue } from "./captureQueue";
+import { clearEditQueue } from "./editQueue";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -26,6 +27,7 @@ export function useSession() {
     void forgetDriveIdentity();
     clearCloudLibrary();
     clearCaptureQueue();
+    clearEditQueue();
     if (settings.apiKeyId) {
       deleteKey({ id: settings.apiKeyId });
     }

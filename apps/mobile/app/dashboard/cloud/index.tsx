@@ -207,6 +207,10 @@ export default function CloudLibraryScreen() {
               <Text className="text-sm">
                 받은 글은 홈의 내 서재에서 바로 읽고 검색할 수 있습니다.
               </Text>
+              <Text className="text-sm">
+                기기에 지식 노트 {local.knowledge?.notebooks.length ?? 0}개 ·
+                밑줄 {local.knowledge?.highlights.length ?? 0}개
+              </Text>
               <View className="flex-row flex-wrap gap-2">
                 <Button disabled={busy} onPress={() => void syncNow()}>
                   <Text>{busy ? "동기화 중…" : "지금 동기화"}</Text>
@@ -216,6 +220,12 @@ export default function CloudLibraryScreen() {
                   onPress={() => router.replace("/dashboard")}
                 >
                   <Text>내 서재 열기</Text>
+                </Button>
+                <Button
+                  variant="plain"
+                  onPress={() => router.push("/dashboard/cloud/notes")}
+                >
+                  <Text>기기의 지식 노트</Text>
                 </Button>
                 <Button
                   variant="plain"

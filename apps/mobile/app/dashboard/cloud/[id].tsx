@@ -14,9 +14,20 @@ import {
 } from "@/lib/cloudLibrary";
 import { useReaderSettings, MOBILE_FONT_FAMILIES } from "@/lib/readerSettings";
 import { normalizeCaptureUrl } from "@karakeep/shared/discovery";
-import type { CloudArticle } from "@karakeep/shared/cloud/types";
+import type {
+  CloudArticle,
+  CloudKnowledge,
+} from "@karakeep/shared/cloud/types";
 
-function Reader({ article, scope }: { article: CloudArticle; scope: string }) {
+function Reader({
+  article,
+  scope,
+  marks,
+}: {
+  article: CloudArticle;
+  scope: string;
+  marks: CloudKnowledge["highlights"];
+}) {
   const { colors } = useColorScheme();
   const { settings: reading } = useReaderSettings();
   const scroll = useRef<ScrollView>(null);
@@ -107,6 +118,7 @@ function Reader({ article, scope }: { article: CloudArticle; scope: string }) {
           ...(article.summary ? [["summary", "요약"]] : []),
           ["body", "본문"],
           ...(article.note ? [["note", "내 메모"]] : []),
+          ...(marks.length ? [["highlights", "밑줄"]] : []),
         ].map(([name, title]) => (
           <Button
             key={name}
@@ -136,11 +148,49 @@ function Reader({ article, scope }: { article: CloudArticle; scope: string }) {
       {!!article.summary && section("summary", "핵심 요약", article.summary)}
       {section("body", "본문", article.bodyMarkdown)}
       {!!article.note && section("note", "내 메모", article.note)}
+      {!!marks.length &&
+        section(
+          "highlights",
+          "내 밑줄",
+          marks
+            .map((h) => `> ${h.text.replace(/\n/g, "\n> ")}\n\n${h.note}`)
+            .join("\n\n---\n\n"),
+        )}
       <Text className="mb-3 text-sm text-muted-foreground">
-        내용 수정은 서버 연결이 필요합니다. 이 화면에서는 기기에 받은 보관본을
-        읽습니다.
+        메모와 밑줄 수정은 오프라인에서도 기기에 저장할 수 있습니다. 전송 결과는
+        수정 보관함에서 확인하세요.
       </Text>
       <View className="flex-row flex-wrap gap-2">
+        <Button
+          onPress={() =>
+            router.push({
+              pathname: "/dashboard/cloud/edit",
+              params: { kind: "note", id: article.id },
+            })
+          }
+        >
+          <Text>내 메모 수정</Text>
+        </Button>
+        {marks.map((h, i) => (
+          <Button
+            key={h.id}
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: "/dashboard/cloud/edit",
+                params: { kind: "highlight", id: h.id },
+              })
+            }
+          >
+            <Text>밑줄 {i + 1} 수정</Text>
+          </Button>
+        ))}
+        <Button
+          variant="secondary"
+          onPress={() => router.push("/dashboard/edits")}
+        >
+          <Text>수정 보관함</Text>
+        </Button>
         <Button
           variant="secondary"
           onPress={() => router.push(`/dashboard/bookmarks/${article.id}`)}
@@ -181,6 +231,11 @@ export default function CloudReader() {
       key={`${scope}:${article.id}:${article.revision}`}
       article={article}
       scope={scope}
+      marks={
+        library.knowledge?.highlights.filter(
+          (h) => h.bookmarkId === article.id,
+        ) ?? []
+      }
     />
   );
 }

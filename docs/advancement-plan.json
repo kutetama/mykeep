@@ -12,12 +12,12 @@
     {
       "id": "personal-backup",
       "scope": "Drive export and verified restore of knowledge notes and highlights in addition to articles",
-      "status": "pending"
+      "status": "implemented_drive_verified_android_source_checked"
     },
     {
       "id": "offline-edit",
       "scope": "Durable offline notes and highlights with conflict preservation, restart recovery and reconnect synchronization",
-      "status": "pending"
+      "status": "implemented_server_verified_android_source_checked"
     },
     {
       "id": "groups",

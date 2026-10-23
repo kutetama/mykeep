@@ -25,6 +25,7 @@ import {
   useOfflineLibrary,
 } from "@/lib/offlineLibrary";
 import { useCaptureQueue } from "@/lib/captureQueue";
+import { useEditQueue } from "@/lib/editQueue";
 import { useSession } from "@/lib/session";
 import {
   BOOKMARK_VIEW_LABELS,
@@ -45,6 +46,9 @@ export default function Settings() {
     getOfflineLibraryScope(settings),
   ).filter((e) => e.state !== "done");
   const offlineLibrary = useOfflineLibrary(getOfflineLibraryScope(settings));
+  const pendingEdits = useEditQueue(getOfflineLibraryScope(settings)).filter(
+    (e) => e.state !== "done",
+  );
   const { data, error } = useQuery(api.users.whoami.queryOptions());
   const {
     data: serverVersion,
@@ -166,10 +170,10 @@ export default function Settings() {
         <SettingsActionRow
           label="로그아웃"
           onPress={() => {
-            if (pendingCaptures.length)
+            if (pendingCaptures.length || pendingEdits.length)
               Alert.alert(
                 "전송하지 않은 글이 있습니다",
-                `대기 중인 ${pendingCaptures.length}개의 링크와 메모가 이 기기에서 지워집니다. 먼저 전송하거나 필요한 내용을 복사해 주세요.`,
+                `대기 중인 링크 ${pendingCaptures.length}개와 수정 ${pendingEdits.length}개가 이 기기에서 지워집니다. 먼저 전송하거나 수정 보관함에서 필요한 내용을 내보내 주세요.`,
                 [
                   { text: "돌아가기", style: "cancel" },
                   {

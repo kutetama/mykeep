@@ -4,8 +4,10 @@ import {
   zCloudArticle,
   zCloudManifest,
   serializeCloudArticleContent,
+  serializeCloudKnowledgeContent,
+  zCloudKnowledge,
 } from "./types";
-import type { CloudArticle } from "./types";
+import type { CloudArticle, CloudKnowledge, CloudManifest } from "./types";
 
 // Read into a staging collection, verify every reference, then commit once.
 // An interrupted sync never replaces a complete offline library with a prefix.
@@ -16,7 +18,11 @@ export async function readCloudLibrary(input: {
   cached: (id: string, revision: string) => CloudArticle | undefined;
   sha256: (text: string) => Promise<string>;
   onProgress?: (done: number, total: number) => void;
-}) {
+}): Promise<{
+  manifest: CloudManifest;
+  articles: CloudArticle[];
+  knowledge?: CloudKnowledge;
+}> {
   const files = await input.drive.listFiles(input.folderId);
   const manifests = files.filter(
     (f) =>
@@ -64,5 +70,32 @@ export async function readCloudLibrary(input: {
     articles.push(article);
     input.onProgress?.(index + 1, manifest.articles.length);
   }
-  return { manifest, articles };
+  let knowledge: CloudKnowledge | undefined;
+  if (manifest.knowledge) {
+    const entry = manifest.knowledge;
+    const file = byId.get(entry.fileId);
+    if (
+      !file ||
+      file.appProperties?.mykeepLibrary !== input.libraryId ||
+      file.appProperties?.kind !== "knowledge" ||
+      file.appProperties?.revision !== entry.revision ||
+      Number(file.size) > 8_000_000
+    )
+      throw new DriveError("invalid_data");
+    knowledge = zCloudKnowledge.parse(
+      JSON.parse(await input.drive.getText(entry.fileId)),
+    );
+    const serialized = serializeCloudKnowledgeContent(knowledge);
+    if (
+      knowledge.libraryId !== input.libraryId ||
+      knowledge.revision !== entry.revision ||
+      (await input.sha256(serialized)) !== entry.revision
+    )
+      throw new DriveError("invalid_data");
+    if (chars + serialized.length > 50_000_000)
+      throw new DriveError("too_large");
+    // An annotation may outlive a temporarily unavailable article copy.
+    // Keep it restorable; the reader identifies unavailable sources explicitly.
+  }
+  return { manifest, articles, knowledge };
 }

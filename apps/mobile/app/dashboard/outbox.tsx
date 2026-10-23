@@ -32,10 +32,18 @@ export default function Outbox() {
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}
         ListHeaderComponent={
-          <Text className="mb-3 text-muted-foreground">
-            대기 중인 링크와 메모는 기기에 남습니다. 앱을 열고 서버에 연결하면
-            자동으로 전달합니다. 로그아웃하면 기기의 대기 자료도 지워집니다.
-          </Text>
+          <View className="gap-3">
+            <Button
+              variant="secondary"
+              onPress={() => router.push("/dashboard/edits")}
+            >
+              <Text>메모·밑줄 수정 보관함</Text>
+            </Button>
+            <Text className="mb-3 text-muted-foreground">
+              대기 중인 링크와 메모는 기기에 남습니다. 앱을 열고 서버에 연결하면
+              자동으로 전달합니다. 로그아웃하면 기기의 대기 자료도 지워집니다.
+            </Text>
+          </View>
         }
         ListEmptyComponent={
           <Text>

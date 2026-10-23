@@ -6,8 +6,13 @@ import {
   getCloudArticle,
   saveCloudReadingPosition,
   getCloudReadingPosition,
+  getCloudKnowledge,
 } from "./cloudLibrary";
-import type { CloudArticle, CloudManifest } from "@karakeep/shared/cloud/types";
+import type {
+  CloudArticle,
+  CloudManifest,
+  CloudKnowledge,
+} from "@karakeep/shared/cloud/types";
 const { instances } = vi.hoisted(() => ({
   instances: new Map<string, ReturnType<typeof createFakeMMKV>>(),
 }));
@@ -72,6 +77,81 @@ function manifest(articles: CloudArticle[]): CloudManifest {
 }
 beforeEach(() => clearCloudLibrary());
 describe("durable Drive copies", () => {
+  it("restores complete knowledge atomically, isolates accounts and clears on logout", () => {
+    const knowledge: CloudKnowledge = {
+      schemaVersion: 1,
+      libraryId,
+      revision: "c".repeat(64),
+      notebooks: [
+        {
+          id: "book",
+          name: "내 지식",
+          icon: "📚",
+          version: 1,
+          modifiedAt: null,
+          note: {
+            question: "질문",
+            insights: "근거",
+            conclusion: "내 결론",
+            openQuestions: "남은 질문",
+            sourceIds: [a.id],
+          },
+        },
+      ],
+      highlights: [
+        {
+          id: "mark",
+          bookmarkId: a.id,
+          text: "모든 본문",
+          note: "내 생각",
+          startOffset: 0,
+          endOffset: 5,
+          color: "yellow",
+          createdAt: a.capturedAt,
+        },
+      ],
+    };
+    const index = {
+      ...manifest([a]),
+      knowledge: {
+        fileId: "knowledge",
+        markdownFileId: "knowledge-md",
+        revision: knowledge.revision,
+      },
+    };
+    commitCloudLibrary("owner", index, [a], knowledge);
+    expect(getCloudKnowledge("owner")).toEqual(knowledge);
+    expect(getCloudKnowledge("other")).toBeUndefined();
+    const changed = { ...knowledge, revision: "d".repeat(64), notebooks: [] };
+    const nextIndex = {
+      ...index,
+      knowledge: { ...index.knowledge, revision: changed.revision },
+    };
+    expect(() => commitCloudLibrary("owner", nextIndex, [a])).toThrow();
+    expect(() =>
+      commitCloudLibrary("owner", nextIndex, [a], {
+        ...changed,
+        libraryId: "33333333-3333-4333-8333-333333333333",
+      }),
+    ).toThrow();
+    expect(getCloudKnowledge("owner")).toEqual(knowledge);
+    const storage = instances.get("mykeep-cloud-library")!;
+    const original = storage.set;
+    storage.set = ((...args: Parameters<typeof original>) => {
+      if (args[0].startsWith("index:")) throw Error("disk full");
+      return original(...args);
+    }) as typeof original;
+    try {
+      expect(() =>
+        commitCloudLibrary("owner", nextIndex, [a], changed),
+      ).toThrow("disk full");
+    } finally {
+      storage.set = original;
+    }
+    expect(getCloudKnowledge("owner")).toEqual(knowledge);
+    clearCloudLibrary();
+    expect(getCloudKnowledge("owner")).toBeUndefined();
+  });
   it("keeps reading position private and only resumes the same article revision", () => {
     saveCloudReadingPosition("a", "article", "revision-1", 730);
     expect(getCloudReadingPosition("a", "article", "revision-1")).toBe(730);

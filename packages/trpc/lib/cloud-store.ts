@@ -26,6 +26,8 @@ const stateSchema = z.object({
   lastSyncedAt: z.string().nullable(),
   lastError: z.string().nullable(),
   exportedCount: z.number().int().nonnegative(),
+  exportedNotebookCount: z.number().int().nonnegative().optional(),
+  exportedHighlightCount: z.number().int().nonnegative().optional(),
 });
 export type CloudState = z.infer<typeof stateSchema>;
 const missing = (e: unknown) =>

@@ -63,9 +63,21 @@ export default function Home() {
             <View className="flex-row flex-wrap gap-2">
               <Button
                 variant="plain"
+                onPress={() => router.push("/dashboard/cloud/notes")}
+              >
+                <Text>내 지식 노트</Text>
+              </Button>
+              <Button
+                variant="plain"
                 onPress={() => router.push("/dashboard/groups")}
               >
                 <Text>그룹 서재</Text>
+              </Button>
+              <Button
+                variant="plain"
+                onPress={() => router.push("/dashboard/edits")}
+              >
+                <Text>수정 보관함</Text>
               </Button>
               <Button
                 variant="plain"

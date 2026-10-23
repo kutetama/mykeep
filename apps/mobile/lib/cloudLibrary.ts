@@ -1,12 +1,40 @@
 import { useMemo } from "react";
 import { createMMKV, useMMKVString } from "react-native-mmkv";
-import { zCloudArticle, zCloudManifest } from "@karakeep/shared/cloud/types";
-import type { CloudArticle, CloudManifest } from "@karakeep/shared/cloud/types";
+import {
+  zCloudArticle,
+  zCloudManifest,
+  zCloudKnowledge,
+} from "@karakeep/shared/cloud/types";
+import type {
+  CloudArticle,
+  CloudManifest,
+  CloudKnowledge,
+} from "@karakeep/shared/cloud/types";
 
 const storage = createMMKV({ id: "mykeep-cloud-library" });
 const indexKey = (scope: string) => `index:${encodeURIComponent(scope)}`;
 const recordKey = (scope: string, revision: string) =>
   `article:${encodeURIComponent(scope)}:${revision}`;
+const knowledgeKey = (scope: string, revision: string) =>
+  `knowledge:${encodeURIComponent(scope)}:${revision}`;
+export function getCloudKnowledge(scope: string) {
+  const index = manifest(storage.getString(indexKey(scope)));
+  if (!index?.knowledge) return undefined;
+  try {
+    const value = zCloudKnowledge.parse(
+      JSON.parse(
+        storage.getString(knowledgeKey(scope, index.knowledge.revision)) ??
+          "null",
+      ),
+    );
+    return value.libraryId === index.libraryId &&
+      value.revision === index.knowledge.revision
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function manifest(raw?: string): CloudManifest | undefined {
   try {
     return raw ? zCloudManifest.parse(JSON.parse(raw)) : undefined;
@@ -36,10 +64,20 @@ export function commitCloudLibrary(
   scope: string,
   index: CloudManifest,
   articles: CloudArticle[],
+  knowledge?: CloudKnowledge,
 ) {
   const parsed = zCloudManifest.parse(index);
   if (articles.length !== parsed.articles.length)
     throw new Error("전체 동기화 결과가 필요합니다.");
+  if (parsed.knowledge) {
+    const payload = zCloudKnowledge.parse(knowledge);
+    if (
+      payload.libraryId !== parsed.libraryId ||
+      payload.revision !== parsed.knowledge.revision
+    )
+      throw new Error("지식 노트 동기화 자료가 일치하지 않습니다.");
+    storage.set(knowledgeKey(scope, payload.revision), JSON.stringify(payload));
+  }
   for (const entry of parsed.articles) {
     const value = zCloudArticle.parse(articles.find((a) => a.id === entry.id));
     if (
@@ -57,6 +95,14 @@ export function commitCloudLibrary(
   const prefix = `article:${encodeURIComponent(scope)}:`;
   for (const key of storage.getAllKeys())
     if (key.startsWith(prefix) && !keep.has(key)) storage.remove(key);
+  const knowledgePrefix = `knowledge:${encodeURIComponent(scope)}:`;
+  for (const key of storage.getAllKeys())
+    if (
+      key.startsWith(knowledgePrefix) &&
+      key !==
+        (parsed.knowledge ? knowledgeKey(scope, parsed.knowledge.revision) : "")
+    )
+      storage.remove(key);
 }
 export function clearCloudLibrary() {
   storage.clearAll();
@@ -102,6 +148,7 @@ export function useCloudLibrary(scope: string) {
     return {
       manifest: index,
       checkedAt,
+      knowledge: getCloudKnowledge(scope),
       articles:
         index?.articles
           .map((a) => getCloudArticle(scope, a.id, a.revision))

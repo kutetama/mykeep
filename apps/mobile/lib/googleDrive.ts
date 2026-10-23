@@ -113,7 +113,12 @@ export function syncDriveLibrary(
       current.libraryId !== identity.libraryId
     )
       throw new DriveError("unauthorized");
-    commitCloudLibrary(identity.scope, result.manifest, result.articles);
+    commitCloudLibrary(
+      identity.scope,
+      result.manifest,
+      result.articles,
+      result.knowledge,
+    );
     markCloudChecked(identity.scope);
   })().finally(() => {
     running = undefined;
