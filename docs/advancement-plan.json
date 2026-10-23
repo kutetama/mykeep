@@ -1,0 +1,64 @@
+{
+  "objective": "Complete the agreed mykeep functional advancement and private group sharing",
+  "status": "in_progress",
+  "constraints": [
+    "Mobile Android first",
+    "Virtual verification only; no physical phone or network/power changes",
+    "Do not retain original collected content",
+    "Preserve private Google Drive storage",
+    "Always-on server migration remains deferred"
+  ],
+  "requirements": [
+    {
+      "id": "personal-backup",
+      "scope": "Drive export and verified restore of knowledge notes and highlights in addition to articles",
+      "status": "pending"
+    },
+    {
+      "id": "offline-edit",
+      "scope": "Durable offline notes and highlights with conflict preservation, restart recovery and reconnect synchronization",
+      "status": "pending"
+    },
+    {
+      "id": "groups",
+      "scope": "Private groups, expiring/revocable invitations, administrator/editor/viewer roles, member removal and isolation",
+      "status": "implemented_web_verified_android_source_checked"
+    },
+    {
+      "id": "group-library",
+      "scope": "Explicit snapshot sharing of translated article/summary/source; opt-in personal notes/highlights; topics, search, manual snapshot refresh; original deletion does not delete shared copy",
+      "status": "implemented_web_verified_android_source_checked"
+    },
+    {
+      "id": "group-collaboration",
+      "scope": "Comments, replies, mentions, per-group activity preferences, versioned joint knowledge notes",
+      "status": "implemented_web_verified_android_source_checked"
+    },
+    {
+      "id": "grounded-ai",
+      "scope": "Paragraph retrieval and cited questions over private or group content with strict scope isolation and insufficient-evidence handling",
+      "status": "pending"
+    },
+    {
+      "id": "knowledge-drafts",
+      "scope": "Selected-source AI comparison and knowledge note drafts; distinguish generated content from personal writing and never silently overwrite",
+      "status": "pending"
+    },
+    {
+      "id": "capture-quality",
+      "scope": "Translation coverage and number checks, actionable retry, explicitly selected X thread collection with visible completeness",
+      "status": "pending"
+    },
+    {
+      "id": "rediscovery",
+      "scope": "Unread/revisit and related-material suggestions within the authorized library",
+      "status": "pending"
+    },
+    {
+      "id": "delivery",
+      "scope": "Web and signed Android release, meaningful isolation/conflict tests, virtual UI and real private HTTPS verification, GitHub synchronization and local backups",
+      "status": "pending"
+    }
+  ],
+  "completionRule": "Every requirement must have implementation and appropriate current verification evidence; partial delivery is not goal completion"
+}

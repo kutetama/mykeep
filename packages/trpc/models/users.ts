@@ -13,6 +13,8 @@ import {
   bookmarks,
   bookmarkTags,
   highlights,
+  groupMembers,
+  sharingGroups,
   subscriptions,
   tagsOnBookmarks,
   users,
@@ -169,7 +171,43 @@ export class User {
   private static async deleteInternal(db: Context["db"], userId: string) {
     await User.assertNoActiveStripeSubscriptionForUser(db, userId);
 
-    const res = await db.delete(users).where(eq(users.id, userId));
+    const res = db.transaction(
+      (tx) => {
+        const memberships = tx
+          .select()
+          .from(groupMembers)
+          .where(
+            and(
+              eq(groupMembers.userId, userId),
+              eq(groupMembers.role, "admin"),
+            ),
+          )
+          .all();
+        for (const membership of memberships) {
+          const members = tx
+            .select()
+            .from(groupMembers)
+            .where(eq(groupMembers.groupId, membership.groupId))
+            .all();
+          if (
+            members.length > 1 &&
+            !members.some((m) => m.userId !== userId && m.role === "admin")
+          ) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "참여자가 있는 그룹의 마지막 관리자입니다. 다른 관리자를 지정한 후 계정을 삭제해 주세요.",
+            });
+          }
+          if (members.length === 1)
+            tx.delete(sharingGroups)
+              .where(eq(sharingGroups.id, membership.groupId))
+              .run();
+        }
+        return tx.delete(users).where(eq(users.id, userId)).run();
+      },
+      { behavior: "immediate" },
+    );
 
     if (res.changes === 0) {
       throw new TRPCError({ code: "NOT_FOUND" });

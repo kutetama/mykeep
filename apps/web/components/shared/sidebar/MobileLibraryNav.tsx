@@ -41,6 +41,7 @@ export default function MobileLibraryNav() {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end">
             {[
+              ["/dashboard/groups", "그룹 서재"],
               ["/dashboard/lists", "목록"],
               ["/dashboard/tags", "태그"],
               ["/dashboard/highlights", "하이라이트"],

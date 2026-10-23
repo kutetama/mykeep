@@ -63,6 +63,12 @@ export default function Home() {
             <View className="flex-row flex-wrap gap-2">
               <Button
                 variant="plain"
+                onPress={() => router.push("/dashboard/groups")}
+              >
+                <Text>그룹 서재</Text>
+              </Button>
+              <Button
+                variant="plain"
                 onPress={() => router.push("/dashboard/cloud")}
               >
                 <Text>

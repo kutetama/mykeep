@@ -41,6 +41,157 @@ function modifiedAtMsField() {
     .$onUpdate(() => new Date());
 }
 
+// Shared snapshots deliberately live outside personal bookmarks and Drive.
+export const sharingGroups = sqliteTable("sharingGroups", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => createId()),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: createdAtMsField(),
+});
+export const groupMembers = sqliteTable(
+  "groupMembers",
+  {
+    groupId: text("groupId")
+      .notNull()
+      .references(() => sharingGroups.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["admin", "editor", "viewer"] }).notNull(),
+    notifications: text("notifications", { enum: ["all", "mentions", "off"] })
+      .notNull()
+      .default("all"),
+    lastReadAt: integer("lastReadAt", { mode: "timestamp_ms" }),
+    joinedAt: createdAtMsField(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId] }),
+    index("groupMembers_user_idx").on(t.userId),
+  ],
+);
+export const groupInvites = sqliteTable("groupInvites", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => createId()),
+  groupId: text("groupId")
+    .notNull()
+    .references(() => sharingGroups.id, { onDelete: "cascade" }),
+  tokenHash: text("tokenHash").notNull().unique(),
+  role: text("role", { enum: ["editor", "viewer"] }).notNull(),
+  expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
+  remainingUses: integer("remainingUses").notNull(),
+  revokedAt: integer("revokedAt", { mode: "timestamp_ms" }),
+  createdAt: createdAtMsField(),
+});
+export const groupArticles = sqliteTable(
+  "groupArticles",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    groupId: text("groupId")
+      .notNull()
+      .references(() => sharingGroups.id, { onDelete: "cascade" }),
+    sourceBookmarkId: text("sourceBookmarkId").references(() => bookmarks.id, {
+      onDelete: "set null",
+    }),
+    sharedBy: text("sharedBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    url: text("url"),
+    bodyMarkdown: text("bodyMarkdown").notNull(),
+    summary: text("summary").notNull().default(""),
+    sharedNote: text("sharedNote").notNull().default(""),
+    sharedHighlights: text("sharedHighlights", { mode: "json" })
+      .$type<{ text: string; note: string }[]>()
+      .notNull()
+      .default([]),
+    topic: text("topic").notNull().default(""),
+    version: integer("version").notNull().default(1),
+    createdAt: createdAtMsField(),
+    modifiedAt: modifiedAtMsField(),
+  },
+  (t) => [
+    index("groupArticles_group_idx").on(t.groupId),
+    unique("groupArticles_source_unique").on(t.groupId, t.sourceBookmarkId),
+  ],
+);
+export const groupComments = sqliteTable(
+  "groupComments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    groupId: text("groupId")
+      .notNull()
+      .references(() => sharingGroups.id, { onDelete: "cascade" }),
+    articleId: text("articleId")
+      .notNull()
+      .references(() => groupArticles.id, { onDelete: "cascade" }),
+    parentId: text("parentId").references(
+      (): AnySQLiteColumn => groupComments.id,
+      { onDelete: "set null" },
+    ),
+    userId: text("userId").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    mentions: text("mentions", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    createdAt: createdAtMsField(),
+  },
+  (t) => [index("groupComments_article_idx").on(t.articleId)],
+);
+export const groupNotes = sqliteTable(
+  "groupNotes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    groupId: text("groupId")
+      .notNull()
+      .references(() => sharingGroups.id, { onDelete: "cascade" }),
+    topic: text("topic").notNull(),
+    content: text("content").notNull(),
+    sourceIds: text("sourceIds", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    version: integer("version").notNull().default(1),
+    modifiedAt: modifiedAtMsField(),
+  },
+  (t) => [unique("groupNotes_topic_unique").on(t.groupId, t.topic)],
+);
+export const groupActivities = sqliteTable(
+  "groupActivities",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    groupId: text("groupId")
+      .notNull()
+      .references(() => sharingGroups.id, { onDelete: "cascade" }),
+    actorId: text("actorId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    kind: text("kind", {
+      enum: ["shared", "updated", "comment", "note", "member"],
+    }).notNull(),
+    articleId: text("articleId").references(() => groupArticles.id, {
+      onDelete: "cascade",
+    }),
+    mentions: text("mentions", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    createdAt: createdAtMsField(),
+  },
+  (t) => [index("groupActivities_group_date_idx").on(t.groupId, t.createdAt)],
+);
+
 export const users = sqliteTable("user", {
   id: text("id")
     .notNull()

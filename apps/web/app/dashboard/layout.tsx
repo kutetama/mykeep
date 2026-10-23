@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AllLists from "@/components/dashboard/sidebar/AllLists";
+import { PendingGroupInvite } from "@/components/dashboard/groups/GroupInviteLanding";
 import MobileLibraryNav from "@/components/shared/sidebar/MobileLibraryNav";
 import Sidebar from "@/components/shared/sidebar/Sidebar";
 import SidebarLayout from "@/components/shared/sidebar/SidebarLayout";
@@ -10,7 +11,15 @@ import { api } from "@/server/api/client";
 import { getServerAuthSession } from "@/server/auth";
 import { TRPCError } from "@trpc/server";
 import { TFunction } from "i18next";
-import { Archive, Compass, Highlighter, Home, Search, Tag } from "lucide-react";
+import {
+  Archive,
+  Compass,
+  Highlighter,
+  Home,
+  Search,
+  Tag,
+  Users,
+} from "lucide-react";
 
 import { PluginManager, PluginType } from "@karakeep/shared/plugins";
 import { tryCatch } from "@karakeep/shared/tryCatch";
@@ -60,6 +69,11 @@ export default async function Dashboard({
         icon: <Compass size={18} />,
         path: "/dashboard/discover",
       },
+      {
+        name: "그룹 서재",
+        icon: <Users size={18} />,
+        path: "/dashboard/groups",
+      },
       PluginManager.isRegistered(PluginType.Search)
         ? [
             {
@@ -105,6 +119,7 @@ export default async function Dashboard({
           bottomNavigation
           modal={modal}
         >
+          <PendingGroupInvite />
           {children}
         </SidebarLayout>
       </ReaderSettingsProvider>
