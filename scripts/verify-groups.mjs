@@ -256,7 +256,100 @@ if (process.argv.includes("--cleanup")) {
     checks.push(
       "Explicit snapshot refresh increments revisions and rejects stale refreshes",
     );
+    const secondGroup = await rpc(
+      owner,
+      "groups.create",
+      { name: "별도 그룹 경계 검증" },
+      "POST",
+    );
+    state.groups.push(secondGroup);
+    const secondArticle = await rpc(
+      owner,
+      "groups.share",
+      { groupId: secondGroup.id, bookmarkId: source.id },
+      "POST",
+    );
+    for (const procedure of ["groups.article", "groups.comments"])
+      await rpc(
+        owner,
+        procedure,
+        { groupId: secondGroup.id, articleId: shared.id },
+        "GET",
+        404,
+      );
+    await rpc(
+      owner,
+      "groups.comment",
+      {
+        groupId: secondGroup.id,
+        articleId: secondArticle.id,
+        parentId: comment.id,
+        body: "다른 그룹의 댓글에 답글을 연결할 수 없어야 합니다.",
+      },
+      "POST",
+      404,
+    );
+    await rpc(
+      owner,
+      "groups.saveNote",
+      {
+        groupId: secondGroup.id,
+        topic: "잘못된 근거 연결",
+        content: "다른 그룹의 자료",
+        sourceIds: [shared.id],
+        version: 0,
+      },
+      "POST",
+      404,
+    );
+    assert.deepEqual(
+      await rpc(owner, "groups.notes", { groupId: secondGroup.id }),
+      [],
+    );
+    await rpc(
+      editor,
+      "groups.previewShare",
+      { groupId, bookmarkId: source.id },
+      "GET",
+      404,
+    );
+    checks.push(
+      "Group IDs cannot be mixed with articles, reply parents or note sources from another group; editors cannot share another user's private source",
+    );
     const membership = await rpc(owner, "groups.get", { groupId });
+    const editorId = membership.members.find(
+      (m) => m.name === editor.name,
+    ).userId;
+    await rpc(
+      owner,
+      "groups.setRole",
+      { groupId, userId: editorId, role: "viewer" },
+      "POST",
+    );
+    await rpc(
+      editor,
+      "groups.comment",
+      { groupId, articleId: shared.id, body: "이전 편집 권한 재사용 차단" },
+      "POST",
+      403,
+    );
+    await rpc(
+      editor,
+      "groups.saveNote",
+      { groupId, topic: "권한 변경 후 쓰기", content: "차단", version: 0 },
+      "POST",
+      403,
+    );
+    await rpc(editor, "groups.article", { groupId, articleId: shared.id });
+    await rpc(
+      owner,
+      "groups.setRole",
+      { groupId, userId: editorId, role: "editor" },
+      "POST",
+    );
+    checks.push(
+      "Role changes take effect on the next request with the same session: downgraded editors may read but cannot comment or save notes",
+    );
     const viewerId = membership.members.find(
       (m) => m.name === viewer.name,
     ).userId;
@@ -274,8 +367,17 @@ if (process.argv.includes("--cleanup")) {
       404,
     );
     await rpc(viewer, "groups.notes", { groupId }, "GET", 404);
+    await rpc(
+      viewer,
+      "groups.comments",
+      { groupId, articleId: shared.id },
+      "GET",
+      404,
+    );
+    await rpc(viewer, "groups.activities", { groupId }, "GET", 404);
+    assert.deepEqual(await rpc(viewer, "groups.list"), []);
     checks.push(
-      "Member removal immediately revokes server access to articles and notes",
+      "Member removal immediately revokes server access to articles, notes, comments, activity and the group listing",
     );
     const rejoin = await rpc(
       owner,
