@@ -43,6 +43,7 @@ import HighlightsBox from "./HighlightsBox";
 import LinkContentSection from "./LinkContentSection";
 import { NoteEditor } from "./NoteEditor";
 import { TextContentSection } from "./TextContentSection";
+import TranslationNotice from "./TranslationNotice";
 
 function ContentLoading() {
   const { t } = useTranslation();
@@ -184,7 +185,12 @@ export default function BookmarkPreview({
 
   // Common content for both layouts
   const contentSection = isBookmarkStillCrawling(bookmark) ? (
-    <ContentLoading />
+    <div className="flex h-full min-h-0 flex-col">
+      <TranslationNotice bookmark={bookmark} />
+      <div className="min-h-0 flex-1">
+        <ContentLoading />
+      </div>
+    </div>
   ) : (
     content
   );

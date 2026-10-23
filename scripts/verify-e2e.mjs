@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { load } from "cheerio";
 
 const origin = process.env.VERIFY_ORIGIN ?? "http://localhost:3000";
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -144,6 +145,68 @@ const markdown = await request(
 );
 assert.match(markdown.data.content, /[가-힣]/);
 report.checks.push("Korean Markdown content export");
+const editedNote = "모바일 저장 흐름 검증 · 가상점검메모 수정 후에도 유지";
+await request(`/api/v1/bookmarks/${id}`, {
+  method: "PATCH",
+  body: JSON.stringify({ note: editedNote, favourited: true, archived: true }),
+});
+const edited = (await request(`/api/v1/bookmarks/${id}`)).data;
+assert.equal(edited.note, editedNote);
+assert.equal(edited.favourited, true);
+assert.equal(edited.archived, true);
+await request(`/api/v1/bookmarks/${id}`, {
+  method: "PATCH",
+  body: JSON.stringify({ favourited: false, archived: false }),
+});
+report.checks.push(
+  "personal note edit, favourite/archive toggles and restoration",
+);
+await request(`/api/v1/bookmarks/${id}/tags`, {
+  method: "POST",
+  body: JSON.stringify({ tags: [{ tagName: "가상점검" }] }),
+});
+assert(
+  (await request(`/api/v1/bookmarks/${id}`)).data.tags.some(
+    (tag) => tag.name === "가상점검",
+  ),
+);
+report.checks.push("manual Korean tag attachment");
+const articleText = load(bookmark.content.htmlContent, {}, false).root().text();
+const quote = articleText
+  .split(/\r?\n/)
+  .find((line) => line.trim().length >= 12)
+  .trim()
+  .slice(0, 24);
+const quoteStart = articleText.indexOf(quote);
+const highlight = (
+  await request("/api/v1/highlights", {
+    method: "POST",
+    body: JSON.stringify({
+      bookmarkId: id,
+      startOffset: quoteStart,
+      endOffset: quoteStart + quote.length,
+      text: quote,
+      note: "강조한 문장에 남긴 생각",
+      color: "yellow",
+    }),
+  })
+).data;
+await request(`/api/v1/highlights/${highlight.id}`, {
+  method: "PATCH",
+  body: JSON.stringify({ note: "가상 점검에서 수정한 하이라이트 메모" }),
+});
+assert.equal(
+  (await request(`/api/v1/highlights/${highlight.id}`)).data.note,
+  "가상 점검에서 수정한 하이라이트 메모",
+);
+assert(
+  (await request(`/api/v1/bookmarks/${id}/highlights`)).data.highlights.some(
+    (item) => item.id === highlight.id,
+  ),
+);
+report.checks.push(
+  "highlight creation, retrieval and note editing through the real API",
+);
 const attachment = await fetch(
   `${origin}/api/v1/bookmarks/${id}/export/markdown`,
   { headers: { Cookie: cookie }, signal: AbortSignal.timeout(30000) },
@@ -158,8 +221,56 @@ assert.match(exported, /translation_status: "translated"/);
 assert(exported.includes("모바일 저장 흐름 검증"));
 assert(exported.includes(source));
 assert(exported.includes(markdown.data.content));
+assert(exported.includes(editedNote));
+assert(exported.includes("가상점검"));
+assert(exported.includes(quote));
+assert(exported.includes("가상 점검에서 수정한 하이라이트 메모"));
 report.checks.push(
   "Obsidian Markdown attachment with complete body and personal note",
+);
+report.checks.push(
+  "Obsidian export preserves edited notes, tags and highlight annotations",
+);
+const anonymous = await fetch(
+  `${origin}/api/v1/bookmarks/${id}/export/markdown`,
+);
+assert.equal(anonymous.status, 401);
+report.checks.push("unauthenticated Markdown download denied");
+const secondSignup = await request("/api/auth/sign-up/email", {
+  method: "POST",
+  headers: { Cookie: "" },
+  body: JSON.stringify({
+    name: "개발 검증",
+    email: `qa-${Date.now()}@example.test`,
+    password: randomBytes(24).toString("hex"),
+  }),
+});
+const otherCookie = secondSignup.response.headers
+  .getSetCookie()
+  .map((value) => value.split(";")[0])
+  .join("; ");
+assert(otherCookie);
+for (const path of [
+  `/api/v1/bookmarks/${id}`,
+  `/api/v1/bookmarks/${id}/export/markdown`,
+  `/api/v1/highlights/${highlight.id}`,
+]) {
+  const forbidden = await fetch(origin + path, {
+    headers: { Cookie: otherCookie },
+  });
+  assert(
+    [403, 404].includes(forbidden.status),
+    `Other account accessed private data: ${path}`,
+  );
+}
+const otherSearch = await fetch(
+  `${origin}/api/v1/bookmarks/search?q=${encodeURIComponent("도메인")}`,
+  { headers: { Cookie: otherCookie } },
+);
+assert.equal(otherSearch.status, 200);
+assert(!(await otherSearch.json()).bookmarks.some((item) => item.id === id));
+report.checks.push(
+  "another account cannot read/export the bookmark or highlight or find it in search",
 );
 report.bookmarkId = id;
 report.completedAt = new Date().toISOString();

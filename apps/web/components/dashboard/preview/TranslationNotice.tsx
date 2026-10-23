@@ -60,7 +60,7 @@ export default function TranslationNotice({
         <Button
           variant="outline"
           size="sm"
-          className="shrink-0"
+          className="min-h-11 shrink-0 sm:min-h-0"
           disabled={retry.isPending}
           onClick={() => retry.mutate({ bookmarkId: bookmark.id })}
         >
@@ -69,7 +69,12 @@ export default function TranslationNotice({
         </Button>
       )}
       {!busy && !unsuccessful && (
-        <Button asChild variant="outline" size="sm" className="shrink-0">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="min-h-11 shrink-0 sm:min-h-0"
+        >
           <a href={`/api/v1/bookmarks/${bookmark.id}/export/markdown`} download>
             <Download className="size-3.5" />
             Markdown

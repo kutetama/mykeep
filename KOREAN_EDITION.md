@@ -73,6 +73,8 @@ pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.tes
 
 번역 단위 검사, 실제 SQLite 저장 경계 검사, 북마크·내보내기 접근 권한·메모 보존 검사를 제공한다. 웹·모바일·워커·tRPC 타입 검사와 웹·워커 빌드를 확인했다. `scripts/verify-e2e.mjs`는 실행 중인 서버에 별도 검증 계정을 생성해 실제 번역·중복 저장·한국어 검색·자동 요약·Markdown 다운로드를 검사한다. 기본 대상은 로컬 서버이며 다른 주소는 `VERIFY_ORIGIN`으로 지정한다. 검증 계정과 자료가 생성되므로 개인 운영 계정과 구분해 사용한다. 결과는 Git에서 제외한 `.local/verification.json`에 기록한다.
 
+가상 모바일 점검 결과와 수정 사항은 [2026-10-22 점검 기록](docs/QA_2026-10-22.md)에 정리했다.
+
 백업할 때는 서비스를 종료한 뒤 `.local/data`와 `.env.local`을 별도로 안전하게 복사한다. 검색 인덱스는 재구성할 수 있다. `.local`의 데이터·실행 파일·검증 계정·로그를 Git에 넣지 않는다.
 
 ## 남은 범위

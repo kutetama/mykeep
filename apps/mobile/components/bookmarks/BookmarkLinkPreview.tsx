@@ -259,7 +259,7 @@ export function BookmarkLinkReaderPreview({
                 onPress={() =>
                   retryTranslation.mutate({ bookmarkId: bookmark.id })
                 }
-                className="self-start rounded-md border border-border px-4 py-2"
+                className="min-h-11 justify-center self-start rounded-md border border-border px-4 py-2"
               >
                 <Text className="text-sm">
                   {retryTranslation.isPending ? "요청 중…" : "다시 시도"}
@@ -273,7 +273,7 @@ export function BookmarkLinkReaderPreview({
             <Pressable
               accessibilityRole="button"
               disabled={isExporting}
-              className="self-start rounded-md border border-border px-4 py-2"
+              className="min-h-11 justify-center self-start rounded-md border border-border px-4 py-2"
               onPress={async () => {
                 setIsExporting(true);
                 try {
