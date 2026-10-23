@@ -43,6 +43,7 @@ export default function MobileLibraryNav() {
             {[
               ["/dashboard/groups", "그룹 서재"],
               ["/dashboard/research", "내 자료에 질문"],
+              ["/dashboard/rediscover", "다시 발견"],
               ["/dashboard/lists", "목록"],
               ["/dashboard/tags", "태그"],
               ["/dashboard/highlights", "하이라이트"],

@@ -79,6 +79,11 @@ export default async function Dashboard({
         icon: <Search size={18} />,
         path: "/dashboard/research",
       },
+      {
+        name: "다시 발견",
+        icon: <Compass size={18} />,
+        path: "/dashboard/rediscover",
+      },
       PluginManager.isRegistered(PluginType.Search)
         ? [
             {

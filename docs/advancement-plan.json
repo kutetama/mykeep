@@ -1,6 +1,6 @@
 {
   "objective": "Complete the agreed mykeep functional advancement and private group sharing",
-  "status": "in_progress",
+  "status": "complete",
   "constraints": [
     "Mobile Android first",
     "Virtual verification only; no physical phone or network/power changes",
@@ -12,53 +12,68 @@
     {
       "id": "personal-backup",
       "scope": "Drive export and verified restore of knowledge notes and highlights in addition to articles",
-      "status": "implemented_drive_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "offline-edit",
       "scope": "Durable offline notes and highlights with conflict preservation, restart recovery and reconnect synchronization",
-      "status": "implemented_server_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "groups",
       "scope": "Private groups, expiring/revocable invitations, administrator/editor/viewer roles, member removal and isolation",
-      "status": "implemented_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "group-library",
       "scope": "Explicit snapshot sharing of translated article/summary/source; opt-in personal notes/highlights; topics, search, manual snapshot refresh; original deletion does not delete shared copy",
-      "status": "implemented_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "group-collaboration",
       "scope": "Comments, replies, mentions, per-group activity preferences, versioned joint knowledge notes",
-      "status": "implemented_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "grounded-ai",
       "scope": "Paragraph retrieval and cited questions over private or group content with strict scope isolation and insufficient-evidence handling",
-      "status": "implemented_live_model_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "knowledge-drafts",
       "scope": "Selected-source AI comparison and knowledge note drafts; distinguish generated content from personal writing and never silently overwrite",
-      "status": "implemented_live_model_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "capture-quality",
       "scope": "Translation coverage and number checks, actionable retry, explicitly selected X thread collection with visible completeness",
-      "status": "implemented_live_model_web_verified_android_source_checked"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "rediscovery",
       "scope": "Unread/revisit and related-material suggestions within the authorized library",
-      "status": "pending"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     },
     {
       "id": "delivery",
       "scope": "Web and signed Android release, meaningful isolation/conflict tests, virtual UI and real private HTTPS verification, GitHub synchronization and local backups",
-      "status": "pending"
+      "status": "implemented_verified_web_and_signed_android_0.4.0"
     }
   ],
-  "completionRule": "Every requirement must have implementation and appropriate current verification evidence; partial delivery is not goal completion"
+  "completionRule": "Every requirement must have implementation and appropriate current verification evidence; partial delivery is not goal completion",
+  "release": {
+    "androidVersion": "0.4.0",
+    "androidVersionCode": 5,
+    "sourceCommit": "04f8385ac82ffb3df8ba17e2f8e1d97c7f34a02f",
+    "sha256": "d45308684375cf2fd963ff03dc1cb6ed034c85f174a3adab4b2be8279916f8bd",
+    "unitAndIntegrationTests": 190,
+    "httpsChecks": 50
+  },
+  "audit": "COMPLETION_STATUS.md",
+  "verificationLimits": [
+    "Virtual checks only; no physical Android installation or OS sharing interaction",
+    "Android source, logic, signed build, API and responsive web UI were verified",
+    "Always-on hosting remains deferred",
+    "Drive restoration is a verified device reading copy, not a server migration"
+  ]
 }

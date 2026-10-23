@@ -605,6 +605,16 @@ export const highlights = sqliteTable(
   ],
 );
 
+// Explicit reading/revisit choices, independent of automatic reader position.
+export const bookmarkReviews = sqliteTable("bookmarkReviews", {
+  bookmarkId: text("bookmarkId")
+    .primaryKey()
+    .references(() => bookmarks.id, { onDelete: "cascade" }),
+  readAt: integer("readAt", { mode: "timestamp_ms" }),
+  revisitAt: integer("revisitAt", { mode: "timestamp_ms" }),
+  modifiedAt: modifiedAtMsField(),
+});
+
 export const userReadingProgress = sqliteTable(
   "userReadingProgress",
   {

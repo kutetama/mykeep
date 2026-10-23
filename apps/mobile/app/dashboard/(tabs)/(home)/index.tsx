@@ -81,6 +81,12 @@ export default function Home() {
               </Button>
               <Button
                 variant="plain"
+                onPress={() => router.push("/dashboard/rediscover")}
+              >
+                <Text>다시 발견</Text>
+              </Button>
+              <Button
+                variant="plain"
                 onPress={() => router.push("/dashboard/edits")}
               >
                 <Text>수정 보관함</Text>

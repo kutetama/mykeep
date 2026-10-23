@@ -192,6 +192,43 @@ try {
   report.checks.push(
     "the native API key can use the existing in-app discovery connection",
   );
+  await rpc("groups.list", undefined, { key: full.key });
+  await rpc("research.sources", {}, { key: full.key });
+  await rpc("rediscovery.feed", {}, { key: full.key });
+  const reconciled = await rpc(
+    "offlineEdits.reconcile",
+    {
+      kind: "note",
+      targetId: firstCapture.id,
+      base: capture.note,
+      value: "모바일 키 오프라인 수정 확인",
+    },
+    { method: "POST", key: full.key },
+  );
+  assert.equal(reconciled.status, "applied");
+  report.checks.push(
+    "Native full-access keys reach groups, research, rediscovery and offline reconciliation without session cookies",
+  );
+  for (const [name, input] of [
+    ["groups.list", undefined],
+    ["research.sources", {}],
+    ["rediscovery.feed", {}],
+  ]) {
+    await rpc(name, input, { key: readonly.key, status: 403 });
+  }
+  await rpc(
+    "offlineEdits.reconcile",
+    {
+      kind: "note",
+      targetId: firstCapture.id,
+      base: capture.note,
+      value: "거부되어야 하는 수정",
+    },
+    { method: "POST", key: readonly.key, status: 403 },
+  );
+  report.checks.push(
+    "Restricted native keys cannot enter privileged advancement routes",
+  );
   if (process.env.MYKEEP_EXPECT_APK === "1") {
     const response = await request("/api/mobile/android", { session: true });
     assert.equal(response.status, 200);
