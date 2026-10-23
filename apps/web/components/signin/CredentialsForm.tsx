@@ -170,7 +170,7 @@ export default function CredentialsForm() {
             href="/signup"
             className="font-medium text-blue-600 hover:text-blue-500"
           >
-            Sign up
+                계정 만들기
           </Link>
         </p>
       </div>
