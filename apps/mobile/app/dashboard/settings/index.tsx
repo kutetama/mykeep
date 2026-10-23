@@ -142,6 +142,11 @@ export default function Settings() {
 
       <SettingsGroup header="Data">
         <SettingsNavigationRow
+          label="Google Drive · 클라우드 서재"
+          onPress={() => router.push("/dashboard/cloud")}
+        />
+        <SettingsSeparator />
+        <SettingsNavigationRow
           label="Downloads"
           onPress={() => router.push("/dashboard/settings/offline")}
           value={String(offlineLibrary.length)}

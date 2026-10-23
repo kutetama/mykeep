@@ -337,6 +337,12 @@ importers:
 
   apps/mobile:
     dependencies:
+      expo-crypto:
+        specifier: ~57.0.4
+        version: 57.0.4(expo@57.0.25)
+      "@react-native-google-signin/google-signin":
+        specifier: 16.1.5
+        version: 16.1.5(expo@57.0.25)(react-native@0.86.3(patch_hash=7d74c7fbd33e9f3f3f8a8ba47a013acfc098948e39c7faab1232e6edca358ac1)(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)
       '@emoji-mart/data':
         specifier: ^1.1.2
         version: 1.1.2
@@ -1730,6 +1736,23 @@ importers:
         version: 4.23.13
 
 packages:
+
+  expo-crypto@57.0.4:
+    resolution:
+      integrity: sha512-LqMMs/N6wvwZyw4deVmcl3AgXgqMwCVQ9WyWf2eaWyrk99TXSKk5da3QspiLOOjnn5Qv9f8C50cDNuoyLThpdw==
+    peerDependencies:
+      expo: "*"
+
+  "@react-native-google-signin/google-signin@16.1.5":
+    resolution:
+      integrity: sha512-9rmMwACzHK9Cbd0Yp7efg5uWgiYoLwmNAJh4gRCuMcSQH+qplpK7E4d1Q4tbsD8M9jvvVtRX2Z0AP9wwBKmPrQ==
+    peerDependencies:
+      expo: ">=52.0.40"
+      react: 19.2.3
+      react-native: "*"
+    peerDependenciesMeta:
+      expo:
+        optional: true
 
   '@11ty/gray-matter@1.0.0':
     resolution: {integrity: sha512-7mJJl+wf1AByoT0PknQiQfOPnVNT4fevGrUBVWO4HXsnYn1aQPyRyrELYrNUFleUBM++KzMKN6QaxHPk0t/6/g==}
@@ -17008,6 +17031,17 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  expo-crypto@57.0.4(expo@57.0.25):
+    dependencies:
+      expo: 57.0.25(6b33b2113934110f2459ad3be3e8fb0f)
+
+  "@react-native-google-signin/google-signin@16.1.5(expo@57.0.25)(react-native@0.86.3(patch_hash=7d74c7fbd33e9f3f3f8a8ba47a013acfc098948e39c7faab1232e6edca358ac1)(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)":
+    dependencies:
+      react: 19.2.3
+      react-native: 0.86.3(patch_hash=7d74c7fbd33e9f3f3f8a8ba47a013acfc098948e39c7faab1232e6edca358ac1)(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.15)(react@19.2.3)
+    optionalDependencies:
+      expo: 57.0.25(6b33b2113934110f2459ad3be3e8fb0f)
 
   '@11ty/gray-matter@1.0.0':
     dependencies:

@@ -61,6 +61,8 @@ const allEnv = z.object({
   OAUTH_WELLKNOWN_URL: z.string().url().optional(),
   OAUTH_CLIENT_SECRET: z.string().optional(),
   OAUTH_CLIENT_ID: z.string().optional(),
+  GOOGLE_DRIVE_CLIENT_ID: z.string().optional(),
+  GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional(),
   OAUTH_SCOPE: z.string().default("openid email profile"),
   OAUTH_TOKEN_ENDPOINT_AUTH_METHOD: z
     .enum(["client_secret_basic", "client_secret_post"])
@@ -331,6 +333,10 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
     apiUrl: val.API_URL,
     publicUrl: val.NEXTAUTH_URL,
     publicApiUrl: `${val.NEXTAUTH_URL}/api`,
+    googleDrive: {
+      clientId: val.GOOGLE_DRIVE_CLIENT_ID,
+      clientSecret: val.GOOGLE_DRIVE_CLIENT_SECRET,
+    },
     signingSecret: () => {
       if (!val.NEXTAUTH_SECRET) {
         throw new Error("NEXTAUTH_SECRET is not set");

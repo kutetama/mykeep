@@ -42,6 +42,13 @@ export default function Home() {
           <Button size="lg" variant="plain" onPress={() => setSearch(true)}>
             <Text>서재 검색</Text>
           </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            onPress={() => router.push("/dashboard/cloud")}
+          >
+            <Text>클라우드 서재</Text>
+          </Button>
         </View>
       </View>
       <UpdatingBookmarkList query={{ archived: false }} />

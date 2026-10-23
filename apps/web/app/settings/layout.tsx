@@ -52,6 +52,11 @@ const settingsSidebarItems = (
       path: "/settings/mobile",
     },
     {
+      name: "Google Drive 연결",
+      icon: <CloudDownload size={18} />,
+      path: "/settings/cloud",
+    },
+    {
       name: t("settings.stats.usage_statistics"),
       icon: <BarChart3 size={18} />,
       path: "/settings/stats",

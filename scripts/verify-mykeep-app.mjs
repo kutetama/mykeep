@@ -69,6 +69,20 @@ try {
     { method: "POST" },
   );
   assert(full.key);
+  await rpc("cloud.status", undefined, { status: 401 });
+  const cloud = await rpc("cloud.status", undefined, { key: full.key });
+  assert.equal(cloud.connected, false);
+  assert.equal(cloud.folderId, null);
+  assert(!("refreshToken" in cloud) && !("clientSecret" in cloud));
+  report.checks.push("Drive status is private and excludes server credentials");
+  const cloudPage = await request("/settings/cloud", { session: true });
+  assert.equal(cloudPage.status, 200);
+  const cloudHtml = await cloudPage.text();
+  assert(cloudHtml.includes("app.kutetama.mykeep"));
+  assert(cloudHtml.includes("drive.file"));
+  report.checks.push(
+    "the authenticated Drive setup page includes this APK's registration settings",
+  );
   const list = await rpc(
     "lists.create",
     { name: "앱 지식 노트 검증", icon: "📚" },
@@ -120,6 +134,10 @@ try {
     { method: "POST" },
   );
   await rpc("knowledge.get", { listId: list.id }, { key: readonly.key });
+  await rpc("cloud.status", undefined, { key: readonly.key, status: 403 });
+  report.checks.push(
+    "restricted bookmark keys cannot inspect or alter Drive connections",
+  );
   await rpc(
     "knowledge.save",
     { ...input, version: 1 },

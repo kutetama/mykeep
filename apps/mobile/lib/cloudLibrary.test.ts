@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { createFakeMMKV } from "./testing/fakeMmkv";
+import {
+  clearCloudLibrary,
+  commitCloudLibrary,
+  getCloudArticle,
+} from "./cloudLibrary";
+import type { CloudArticle, CloudManifest } from "@karakeep/shared/cloud/types";
+const { instances } = vi.hoisted(() => ({
+  instances: new Map<string, ReturnType<typeof createFakeMMKV>>(),
+}));
+vi.mock("react-native-mmkv", async () => {
+  const { createFakeMMKV } = await import("./testing/fakeMmkv");
+  return {
+    createMMKV: ({ id }: { id: string }) => {
+      const value = createFakeMMKV();
+      instances.set(id, value);
+      return value;
+    },
+    useMMKVString: vi.fn(),
+  };
+});
+const libraryId = "11111111-1111-4111-8111-111111111111";
+const a: CloudArticle = {
+  schemaVersion: 1,
+  libraryId,
+  id: "a",
+  revision: "a".repeat(64),
+  title: "전문",
+  url: null,
+  bodyMarkdown: "모든 본문 ".repeat(5000) + "마지막 문장",
+  note: "내 메모",
+  summary: "",
+  tags: ["지식"],
+  archived: false,
+  favourited: false,
+  capturedAt: "2026-10-23T00:00:00.000Z",
+  translatedAt: null,
+};
+function manifest(articles: CloudArticle[]): CloudManifest {
+  return {
+    schemaVersion: 1,
+    libraryId,
+    generation: "22222222-2222-4222-8222-222222222222",
+    updatedAt: "2026-10-23T00:00:00.000Z",
+    articles: articles.map(
+      ({
+        id,
+        revision,
+        title,
+        url,
+        tags,
+        archived,
+        favourited,
+        capturedAt,
+      }) => ({
+        id,
+        revision,
+        title,
+        url,
+        tags,
+        archived,
+        favourited,
+        capturedAt,
+        jsonFileId: `json-${id}`,
+        markdownFileId: `md-${id}`,
+      }),
+    ),
+  };
+}
+beforeEach(() => clearCloudLibrary());
+describe("durable Drive copies", () => {
+  it("stores the full body independently of server query-cache expiry and isolates accounts", () => {
+    commitCloudLibrary("account-one", manifest([a]), [a]);
+    expect(getCloudArticle("account-one", "a")?.bodyMarkdown).toBe(
+      a.bodyMarkdown,
+    );
+    expect(getCloudArticle("account-two", "a")).toBeUndefined();
+  });
+  it("keeps the previous library visible if writing a later revision fails", () => {
+    commitCloudLibrary("owner", manifest([a]), [a]);
+    const next = { ...a, id: "b", revision: "b".repeat(64) };
+    const storage = instances.get("mykeep-cloud-library")!;
+    const original = storage.set;
+    let count = 0;
+    storage.set = ((...args: Parameters<typeof original>) => {
+      if (++count === 2) throw Error("disk full");
+      return original(...args);
+    }) as typeof original;
+    try {
+      expect(() =>
+        commitCloudLibrary("owner", manifest([a, next]), [a, next]),
+      ).toThrow("disk full");
+    } finally {
+      storage.set = original;
+    }
+    expect(getCloudArticle("owner", "a")).toEqual(a);
+    expect(getCloudArticle("owner", "b")).toBeUndefined();
+  });
+  it("rejects an incomplete batch and clears private copies on logout", () => {
+    commitCloudLibrary("owner", manifest([a]), [a]);
+    expect(() => commitCloudLibrary("owner", manifest([a]), [])).toThrow();
+    clearCloudLibrary();
+    expect(getCloudArticle("owner", "a")).toBeUndefined();
+  });
+});

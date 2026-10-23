@@ -9,6 +9,8 @@ import { clearOfflineLibrary } from "./offlineLibrary";
 import { resetOfflineDownloads } from "./offlineSync";
 import useAppSettings from "./settings";
 import { clearKnowledgeDrafts } from "./knowledgeDrafts";
+import { clearCloudLibrary } from "./cloudLibrary";
+import { forgetDriveIdentity } from "./googleDrive";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -20,6 +22,8 @@ export function useSession() {
   );
 
   const logout = useCallback(() => {
+    void forgetDriveIdentity();
+    clearCloudLibrary();
     if (settings.apiKeyId) {
       deleteKey({ id: settings.apiKeyId });
     }

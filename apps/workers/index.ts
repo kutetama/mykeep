@@ -36,6 +36,10 @@ let feedRefreshingWorker:
   | undefined;
 
 const workerBuilders = {
+  cloud: async () => {
+    const { CloudWorker } = await import("./workers/cloudWorker");
+    return new CloudWorker();
+  },
   crawler: async () => {
     const { CrawlerWorker } = await import("./workers/crawlerWorker");
     await LinkCrawlerQueue.ensureInit();

@@ -19,6 +19,7 @@ import {
   router,
 } from "../index";
 import { User } from "../models/users";
+import { cloudStore } from "../lib/cloud-store";
 
 const usersProcedure = createScopedAuthedProcedure("users");
 const adminUsersProcedure = createAdminScopedProcedure("users");
@@ -55,6 +56,7 @@ export const usersAppRouter = router({
         "user.deleted_by": "admin",
       });
       await User.deleteAsAdmin(ctx, input.userId);
+      await cloudStore.removeConnection(input.userId);
     }),
   deleteAccount: usersProcedure
     .use(createEventLogMiddleware("user.delete"))
@@ -70,6 +72,7 @@ export const usersAppRouter = router({
       });
       const user = await User.fromCtx(ctx);
       await user.deleteAccount(input.password);
+      await cloudStore.removeConnection(ctx.user.id);
     }),
   whoami: usersProcedure
     .output(zWhoAmIResponseSchema)
