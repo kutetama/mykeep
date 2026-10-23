@@ -84,6 +84,12 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
           {data.members.length}명 · {roleNames[data.membership.role]}
         </p>
       </header>
+      <Link
+        className="inline-flex min-h-11 items-center underline"
+        href={`/dashboard/research?groupId=${groupId}`}
+      >
+        그룹 자료에 질문·비교하기
+      </Link>
       <nav
         aria-label="그룹 메뉴"
         className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"

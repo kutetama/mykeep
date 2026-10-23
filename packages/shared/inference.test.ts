@@ -52,6 +52,17 @@ describe("OpenAIInferenceClient response_format", () => {
   beforeEach(() => {
     capturedBodies.length = 0;
   });
+  it("keeps research instructions separate from untrusted source text", async () => {
+    const client = new OpenAIInferenceClient(makeConfig("json"));
+    await client.inferFromText("untrusted article", {
+      systemPrompt: "Only cite supplied evidence",
+      schema: null,
+    });
+    expect(capturedBodies[0].messages).toEqual([
+      { role: "system", content: "Only cite supplied evidence" },
+      { role: "user", content: "untrusted article" },
+    ]);
+  });
 
   it("omits response_format for schema-less text inference in json mode", async () => {
     const client = new OpenAIInferenceClient(makeConfig("json"));

@@ -113,6 +113,7 @@ function parseEmbeddingUsage(response: unknown): {
 }
 
 export interface InferenceOptions {
+  systemPrompt?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   schema: z.ZodSchema<any> | null;
   abortSignal?: AbortSignal;
@@ -315,7 +316,17 @@ export class OpenAIInferenceClient implements InferenceClient {
     };
     const chatCompletion = await this.openAI.chat.completions.create(
       {
-        messages: [{ role: "user", content: prompt }],
+        messages: [
+          ...(optsWithDefaults.systemPrompt
+            ? [
+                {
+                  role: "system" as const,
+                  content: optsWithDefaults.systemPrompt,
+                },
+              ]
+            : []),
+          { role: "user", content: prompt },
+        ],
         model: this.config.textModel,
         ...(this.config.serviceTier
           ? { service_tier: this.config.serviceTier }
@@ -488,6 +499,9 @@ export class OllamaInferenceClient implements InferenceClient {
         num_predict: this.config.maxOutputTokens,
       },
       prompt: prompt,
+      ...(optsWithDefaults.systemPrompt
+        ? { system: optsWithDefaults.systemPrompt }
+        : {}),
       images: image ? [image] : undefined,
     });
 

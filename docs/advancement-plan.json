@@ -37,12 +37,12 @@
     {
       "id": "grounded-ai",
       "scope": "Paragraph retrieval and cited questions over private or group content with strict scope isolation and insufficient-evidence handling",
-      "status": "pending"
+      "status": "implemented_live_model_web_verified_android_source_checked"
     },
     {
       "id": "knowledge-drafts",
       "scope": "Selected-source AI comparison and knowledge note drafts; distinguish generated content from personal writing and never silently overwrite",
-      "status": "pending"
+      "status": "implemented_live_model_web_verified_android_source_checked"
     },
     {
       "id": "capture-quality",

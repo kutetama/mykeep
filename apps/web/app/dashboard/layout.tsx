@@ -74,6 +74,11 @@ export default async function Dashboard({
         icon: <Users size={18} />,
         path: "/dashboard/groups",
       },
+      {
+        name: "내 자료에 질문",
+        icon: <Search size={18} />,
+        path: "/dashboard/research",
+      },
       PluginManager.isRegistered(PluginType.Search)
         ? [
             {

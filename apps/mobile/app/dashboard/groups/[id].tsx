@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { Text } from "@/components/ui/Text";
@@ -49,6 +49,16 @@ export default function GroupPage() {
           <Text className="text-muted-foreground">
             {group.data.description || "함께 읽고 정리하는 비공개 서재"}
           </Text>
+          <Action
+            title="그룹 자료에 질문·비교하기"
+            secondary
+            onPress={() =>
+              router.push({
+                pathname: "/dashboard/research",
+                params: { groupId: id },
+              })
+            }
+          />
           <View className="flex-row flex-wrap gap-2">
             {[
               ["library", "공유 자료"],

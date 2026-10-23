@@ -231,7 +231,7 @@ export const queryPersister: Persister = {
       } catch {
         query = undefined;
       }
-      if (!query) {
+      if (!query || isOnlineOnlyQuery(query.queryKey)) {
         continue;
       }
 
@@ -313,8 +313,15 @@ export const dehydrateOptions = {
   shouldDehydrateQuery: (query: Query) =>
     defaultShouldDehydrateQuery(query) &&
     !fetchesArticleContent(query.queryKey) &&
-    !(JSON.stringify(query.queryKey[0]) ?? "").includes("discovery"),
+    !isOnlineOnlyQuery(query.queryKey),
 };
+
+function isOnlineOnlyQuery(queryKey: readonly unknown[]) {
+  const path = JSON.stringify(queryKey[0]) ?? "";
+  return ["discovery", "groups", "research"].some((name) =>
+    path.includes(name),
+  );
+}
 
 // React Query otherwise assumes React Native is always online.
 export function setupOnlineManager() {

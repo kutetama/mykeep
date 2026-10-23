@@ -15,6 +15,7 @@ import { listsAppRouter } from "./lists";
 import { knowledgeAppRouter } from "./knowledge";
 import { groupsAppRouter } from "./groups";
 import { offlineEditsRouter } from "./offlineEdits";
+import { researchRouter } from "./research";
 import { promptsAppRouter } from "./prompts";
 import { publicBookmarks } from "./publicBookmarks";
 import { rulesAppRouter } from "./rules";
@@ -47,6 +48,7 @@ export const appRouter = router({
   knowledge: knowledgeAppRouter,
   groups: groupsAppRouter,
   offlineEdits: offlineEditsRouter,
+  research: researchRouter,
 });
 // export type definition of API
 export type AppRouter = typeof appRouter;
