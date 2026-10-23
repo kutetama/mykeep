@@ -97,8 +97,10 @@
     "@babel/core": "^7.29.7",
     "@karakeep/tailwind-config": "workspace:^0.1.0",
     "@karakeep/tsconfig": "workspace:^0.1.0",
+    "@testing-library/react": "16.3.2",
     "@types/react": "19.2.15",
     "ajv": "latest",
+    "jsdom": "30.0.1",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.9",
     "vitest": "^4.1.11"

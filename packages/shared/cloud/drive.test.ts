@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GoogleDriveClient, driveErrorDescription } from "./drive";
+afterEach(() => vi.useRealTimers());
 
 function timing() {
   return {
@@ -21,6 +22,77 @@ const errorResponse = (
   );
 
 describe("Drive recovery", () => {
+  it("recovers a stalled body even when the native transport ignores abort", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const fetcher = vi
+      .fn()
+      .mockImplementationOnce(async (_url, init) => {
+        signal = init.signal;
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          text: () =>
+            new Promise(() => {
+              /* simulate a stalled body */
+            }),
+        };
+      })
+      .mockResolvedValueOnce(new Response("recovered body"));
+    const result = new GoogleDriveClient(
+      async () => "token",
+      fetcher,
+      timing(),
+    ).getText("article");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(await result).toBe("recovered body");
+    expect(signal?.aborted).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("settles a stalled creation without replaying it", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn(
+      () =>
+        new Promise<Response>(() => {
+          /* transport ignores abort */
+        }),
+    );
+    const result = new GoogleDriveClient(
+      async () => "token",
+      fetcher,
+      timing(),
+    ).createFolder("library");
+    const rejected = expect(result).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await vi.advanceTimersByTimeAsync(30000);
+    await rejected;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("never starts a late write when token acquisition outlives the deadline", async () => {
+    vi.useFakeTimers();
+    let resolveToken!: (value: string) => void;
+    const token = () =>
+      new Promise<string>((resolve) => {
+        resolveToken = resolve;
+      });
+    const fetcher = vi.fn();
+    const result = new GoogleDriveClient(token, fetcher, timing()).createFolder(
+      "library",
+    );
+    const rejected = expect(result).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await vi.advanceTimersByTimeAsync(30000);
+    await rejected;
+    resolveToken("late-token");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("recovers from a 403 quota throttle without refreshing credentials", async () => {
     const time = timing(),
       token = vi.fn(async () => "token");

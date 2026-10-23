@@ -560,6 +560,12 @@ importers:
       '@types/react':
         specifier: 19.2.15
         version: 19.2.15
+      '@testing-library/react':
+        specifier: 16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      jsdom:
+        specifier: 30.0.1
+        version: 30.0.1(@noble/hashes@2.4.0)
       ajv:
         specifier: latest
         version: 8.20.0

@@ -16,6 +16,7 @@
 | [W3C Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) | 입력란·버튼·링크의 이름과 역할을 보조기술이 판별할 수 있어야 한다. | 실제 접근성 트리에서 이름이 없는 검색·정렬·보기·글 열기·더보기·새 항목 입력을 확인했다. 화면에 있는 문구와 연결하거나 아이콘 목적을 이름으로 제공한다. 전체 WCAG 준수 판정은 아니다. |
 | [tRPC 11 splitLink](https://trpc.io/docs/client/links/splitLink) | 작업 조건에 따라 별도 terminating link로 요청을 분리할 수 있다. | 서버 AI 제한 90초와 앱 전체 제한 30초가 맞지 않았다. research.ask만 독립 httpLink/120초, 일반 요청은 batch/30초로 분리했다. 응답 헤더 이후 본문이 멈춰도 제한이 적용된다. |
 | [Google Sign-In 원본 모듈](https://react-native-google-signin.github.io/docs/original) | silent sign-in도 네트워크 실패할 수 있고, 현재 사용자 확인과 access token 캐시 갱신은 별도 동작이다. 동시 인증 작업에는 IN_PROGRESS 오류도 있다. | 기존 Drive 전역 실행 잠금은 새 계정도 이전 작업을 기다리게 했다. 세션·서재별 중복 방지, SDK 비대화형 호출의 20초 대기 제한, token 전후 계정 재확인, 이전 세션 진행·결과 폐기를 추가했다. 대화형 로그인에는 시간 제한을 넣지 않는다. |
+| [Mozilla Readability README](https://github.com/mozilla/readability/blob/main/README.md) | content는 추출된 HTML, textContent는 태그 없는 본문이다. charThreshold 500은 최소 기준이며 최대 본문 제한이 아니다. isProbablyReaderable은 거짓 양성·음성이 가능한 휴리스틱이고 별도 HTML 정화가 권장된다. | 현재 파서는 DOM 복사본·DOMPurify·상대 URL 기준 주소를 사용하고 스크립트를 실행하지 않는다. 본문 절단 문제를 고치겠다며 500자 값을 늘리는 변경은 근거가 없다. 이번 검토에서는 추출기를 유지하고 번역 전후 및 전체 사본 검증을 구분한다. |
 
 ## 현재 실행 화면 감사
 
@@ -37,3 +38,23 @@
 - 설치된 TanStack Query 5.90.2의 subscribed 옵션과 Expo Router 57의 useIsFocused export를 실제 소스에서 확인했다. 홈·수집·그룹 본문/활동·질문 화면의 반복 조회를 화면 초점에 연결했다. 실제 QueryClient를 사용하는 가상 DOM 검사에서 화면 이탈 시 31초 동안 조회가 없고 복귀 시 갱신됨을 확인했다.
 - Drive HTTP 오류/재시도 및 기존 cloud 검사 14개, 요청 deadline 검사 5개 통과. Drive 계정별 동기화·지연 응답 폐기·SDK 정지 복구와 기존 인증 회귀 검사 8개도 통과했다. 실제 Google Drive 읽기 재검증에서 글 6개·Markdown 6개·모든 글 해시·지식 묶음 검증이 통과했고 lastError는 비어 있었다 (`.local/improvement-drive-live.json`).
 - 웹 빌드·재시작 완료. APK는 아직 0.4.1이며 이 세션의 네이티브 변경은 최종 빌드·배포 전이다. 기능 단위 검사 결과를 Android 화면 실행 완료로 해석하지 않는다.
+
+## 21:45 추가 확인
+
+- 실제 tRPC 클라이언트를 사용한 가상 전송 검사 2개: 일반 조회는 0.5초에 끝나고 동시에 보낸 AI 요청은 45초 후 정상 완료한다. AI에는 batch가 붙지 않고 인증 헤더는 양쪽 모두 유지된다. 일반 응답의 본문 정지도 30초 제한으로 종료된다. 이 검사는 시간을 가상으로 진행했으며 실제 모델 성능 측정이 아니다.
+- 첫 구현 묶음은 로컬 `aed68f1`, 비공개 GitHub `0aa801e`에 보관했다. 양쪽 Git tree가 `82d0788769f3d977b9818dbed4d6edf83e89aebb`로 같고 원격 personal HEAD도 다시 읽어 확인했다. 뒤이은 전송 모듈 분리와 추가 검사는 다음 커밋 대상이다.
+- 남은 검증: Android 최종 버전 빌드·인증서 및 내려받기 확인, 검색란 접근성 이름의 배포 화면 확인, 전체 변경에 맞는 최종 회귀 검사, QA 계정 정리와 데이터 백업·보고서 마감. 사용자 원격 세션과 OS 설정은 그대로 유지한다.
+
+## 21:55 통신 복구 보완
+
+- [MDN AbortSignal.timeout](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)을 확인했다. timeout은 실행 환경의 활성 시간 기준이며 작업 완료 시 타이머를 명시적으로 취소해야 한다면 AbortController와 setTimeout/clearTimeout을 사용할 수 있다. 정지된 앱에서도 30초 뒤 작업이 실행된다는 보장은 하지 않는다.
+- Drive는 기존에 취소 신호만 전달했다. 토큰·전송·본문을 하나의 제한된 작업으로 묶고, 신호를 무시하는 전송도 호출자에게는 종료되게 했다. 시간이 지난 토큰으로 파일 생성을 시작하지 않는다. 읽기는 제한적으로 재시도하고 응답을 잃은 생성 요청은 반복하지 않는다.
+- 추가된 Drive 가상 검사 3개를 포함하여 공유 모듈 검사 22개가 통과했다. 모바일 전체는 92개 검사 통과. 실제 Android 런타임의 절전·타이머 동작을 실행해 확인한 결과는 아니다.
+- 모바일 테스트의 React Testing Library와 jsdom 의존성을 명시했다. 기존 lockfile 패키지 해석은 유지하고 모바일 importer 2개만 추가했다.
+
+## 22:00 화면·전력·초대 흐름 검토
+
+- 배포한 검색란의 접근성 이름을 확인했다. 390×844 화면에서 ‘태양전지’ 검색은 QA 자료 2개를 반환했고, 없는 검색어에는 검색어 단축·필터 해제 안내가 표시됐다. 저장한 `06-search-after.png`를 열어 배치를 확인했다. 검색 결과 없음 안내는 이미 적절해 유지했다.
+- 반복 조회 전체 호출 지점을 다시 찾아 통합 목록·카드·글 상세·본문·Drive 상태 화면의 초점 제어를 추가했다. 앞서 수정한 수집·그룹·연구 화면과 함께 적용하며 저장/수정 전송 coordinator는 화면 이동으로 멈추지 않는다.
+- [Expo KeepAwake 문서](https://docs.expo.dev/versions/latest/sdk/keep-awake/)는 hook 소유 컴포넌트가 mount된 동안 화면 켜짐을 유지한다고 설명한다. 읽기 화면이 stack에 남아 있는 동안 설정 화면에서도 화면 켜짐이 유지될 수 있어, 읽기 화면에 초점이 있을 때만 해당 컴포넌트를 mount한다. 노트북의 전원 설정은 변경하지 않았다.
+- [Tailscale 장치 공유 문서](https://tailscale.com/kb/1084/sharing)에서 네트워크 접속은 별도의 공유·접근 정책에 따른다는 점을 확인했다. 현재 그룹 만들기/초대 화면에는 이 전제 안내가 없어 웹·Android에 추가했다. mykeep 그룹 초대만으로 Tailscale 접속 권한이 생기지 않는다고 명시한다. 실제 서버 공유나 접근 권한은 변경하지 않았다.

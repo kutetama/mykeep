@@ -39,6 +39,10 @@ export default function Groups() {
         초대한 사람들과 자료를 모으고 함께 정리하세요. 개인 서재는 자동 공유되지
         않습니다.
       </Text>
+      <Text className="text-sm text-muted-foreground">
+        참여자도 같은 mykeep 서버에 접속할 수 있어야 합니다. Tailscale 전용
+        주소를 사용한다면 그룹 초대와 별도로 서버 접속 권한이 필요합니다.
+      </Text>
       <GroupError error={list.error} />
       {list.isPending && <Text>그룹을 확인하는 중…</Text>}
       {list.data?.map((g) => (

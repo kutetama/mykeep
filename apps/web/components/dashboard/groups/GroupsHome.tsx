@@ -65,6 +65,10 @@ export default function GroupsHome() {
           초대한 사람들과 자료를 모으고 함께 정리하세요. 개인 서재는 그대로
           유지됩니다.
         </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          참여자도 같은 mykeep 서버에 접속할 수 있어야 합니다. Tailscale 전용
+          주소를 사용한다면 그룹 초대와 별도로 서버 접속 권한이 필요합니다.
+        </p>
       </header>
       <GroupError error={groups.error} />
       {groups.isPending && <p role="status">그룹을 불러오는 중…</p>}

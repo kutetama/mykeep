@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zDriveId } from "./types";
+import { withAbortDeadline } from "../utils/deadline-fetch";
 
 export class DriveError extends Error {
   constructor(
@@ -97,38 +98,52 @@ export class GoogleDriveClient {
       let response: Response | undefined;
       let failure: DriveError;
       try {
-        const accessToken = await this.token(refreshNext);
+        const refresh = refreshNext;
         refreshNext = false;
-        response = await this.fetcher(`https://www.googleapis.com/${path}`, {
-          ...init,
-          redirect: "error",
-          signal: AbortSignal.timeout(30000),
-          headers: {
-            ...init.headers,
-            Authorization: `Bearer ${accessToken}`,
-          },
+        const outcome = await withAbortDeadline(30000, async (signal) => {
+          const accessToken = await this.token(refresh);
+          // A late token must not start a request after the deadline expired.
+          if (signal.aborted) throw signal.reason;
+          response = await this.fetcher(`https://www.googleapis.com/${path}`, {
+            ...init,
+            redirect: "error",
+            signal,
+            headers: {
+              ...init.headers,
+              Authorization: `Bearer ${accessToken}`,
+            },
+          });
+          if (signal.aborted) throw signal.reason;
+          if (response.status === 401 && !refreshed) {
+            void response.body?.cancel().catch(() => undefined);
+            return { kind: "refresh" } as const;
+          }
+          if (!response.ok) {
+            // A 403 can mean temporary quota throttling, not missing permission.
+            const body = await response.text();
+            return {
+              kind: "failure" as const,
+              failure: new DriveError(
+                errorCode(response.status, body.slice(0, 65536)),
+              ),
+            };
+          } else {
+            if (Number(response.headers.get("content-length")) > limit) {
+              void response.body?.cancel().catch(() => undefined);
+              throw new DriveError("too_large");
+            }
+            const text = await response.text();
+            if (text.length > limit) throw new DriveError("too_large");
+            return { kind: "text" as const, text };
+          }
         });
-        if (response.status === 401 && !refreshed) {
+        if (outcome.kind === "refresh") {
           refreshed = true;
           refreshNext = true;
-          await response.body?.cancel().catch(() => undefined);
           continue;
         }
-        if (!response.ok) {
-          // A 403 can mean temporary quota throttling, not missing permission.
-          const body = await response.text();
-          failure = new DriveError(
-            errorCode(response.status, body.slice(0, 65536)),
-          );
-        } else {
-          if (Number(response.headers.get("content-length")) > limit) {
-            await response.body?.cancel().catch(() => undefined);
-            throw new DriveError("too_large");
-          }
-          const text = await response.text();
-          if (text.length > limit) throw new DriveError("too_large");
-          return text;
-        }
+        if (outcome.kind === "text") return outcome.text;
+        failure = outcome.failure;
       } catch (error) {
         failure =
           error instanceof DriveError ? error : new DriveError("unavailable");

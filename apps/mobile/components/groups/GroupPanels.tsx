@@ -935,6 +935,10 @@ export function GroupMembers({ group }: { group: Group }) {
           <Text className="text-sm text-muted-foreground">
             1회용 링크이며 7일 뒤 만료됩니다.
           </Text>
+          <Text className="text-sm text-muted-foreground">
+            받는 사람도 이 서버에 접속할 수 있어야 합니다. Tailscale 전용
+            주소라면 그룹 초대만으로 서버 접속 권한이 생기지는 않습니다.
+          </Text>
           <Toggle
             title="편집자로 초대 (끄면 읽기 전용)"
             value={inviteRole === "editor"}

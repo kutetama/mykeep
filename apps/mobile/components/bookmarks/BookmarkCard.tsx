@@ -1,6 +1,6 @@
 import { Linking, View } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useRouter, useIsFocused } from "expo-router";
 import { Text } from "@/components/ui/Text";
 import useAppSettings from "@/lib/settings";
 import { buildApiHeaders } from "@/lib/utils";
@@ -284,6 +284,7 @@ export default function BookmarkCard({
 }: {
   bookmark: ZBookmark;
 }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const { data: bookmark } = useQuery(
     api.bookmarks.getBookmark.queryOptions(
@@ -292,6 +293,8 @@ export default function BookmarkCard({
       },
       {
         initialData,
+        subscribed: focused,
+        enabled: focused,
         refetchInterval: (query) => {
           const data = query.state.data;
           if (!data) {

@@ -6,7 +6,7 @@ import {
   Linking,
   View,
 } from "react-native";
-import { Stack, router } from "expo-router";
+import { Stack, router, useIsFocused } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { driveErrorDescription } from "@karakeep/shared/cloud/drive";
@@ -26,6 +26,7 @@ import {
 import type { DriveIdentity } from "@/lib/googleDrive";
 
 export default function CloudLibraryScreen() {
+  const focused = useIsFocused();
   const api = useTRPC();
   const { settings } = useAppSettings();
   const scope = getOfflineLibraryScope(settings);
@@ -36,6 +37,8 @@ export default function CloudLibraryScreen() {
   const [manageAccount, setManageAccount] = useState(false);
   const status = useQuery(
     api.cloud.status.queryOptions(undefined, {
+      subscribed: focused,
+      enabled: focused,
       retry: false,
       refetchInterval: 10000,
     }),

@@ -14,6 +14,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
+import { useIsFocused } from "expo-router";
 import QueryPageState from "@/components/QueryPageState";
 import { Text } from "@/components/ui/Text";
 import { useAssetUrl } from "@/lib/hooks";
@@ -145,6 +146,7 @@ function BookmarkLinkReaderSession({
   bookmark: ZBookmark;
   onPositionChosen: () => void;
 }) {
+  const focused = useIsFocused();
   const { isDarkColorScheme: isDark } = useColorScheme();
   const { settings: readerSettings } = useReaderSettings();
   const { settings } = useAppSettings();
@@ -169,6 +171,8 @@ function BookmarkLinkReaderSession({
         includeContent: true,
       },
       {
+        subscribed: focused,
+        enabled: focused,
         refetchInterval: (query) =>
           query.state.data
             ? getBookmarkRefreshInterval(query.state.data)

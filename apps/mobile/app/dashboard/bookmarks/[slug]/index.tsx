@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Pressable, View } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  Stack,
+  useLocalSearchParams,
+  useRouter,
+  useIsFocused,
+} from "expo-router";
 import BookmarkAssetView from "@/components/bookmarks/BookmarkAssetView";
 import BookmarkLinkTypeSelector, {
   BookmarkLinkType,
@@ -31,6 +36,7 @@ function KeepScreenOn() {
 }
 
 export default function BookmarkView() {
+  const focused = useIsFocused();
   const router = useRouter();
   const { slug } = useLocalSearchParams();
   const { colorScheme } = useColorScheme();
@@ -62,6 +68,8 @@ export default function BookmarkView() {
         includeContent: false,
       },
       {
+        subscribed: focused,
+        enabled: focused,
         refetchInterval: (query) => {
           const data = query.state.data;
           if (!data) return false;
@@ -117,7 +125,7 @@ export default function BookmarkView() {
       style={{ flex: 1 }}
       behavior="height"
     >
-      {settings.keepScreenOnWhileReading && <KeepScreenOn />}
+      {focused && settings.keepScreenOnWhileReading && <KeepScreenOn />}
       <Stack.Screen
         options={{
           headerTitle: title ?? "",

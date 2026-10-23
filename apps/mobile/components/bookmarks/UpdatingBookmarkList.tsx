@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
 import useAppSettings from "@/lib/settings";
 import QueryPageState from "@/components/QueryPageState";
 
@@ -18,6 +19,7 @@ export default function UpdatingBookmarkList({
   header?: React.ReactElement;
   unified?: boolean;
 }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const { settings } = useAppSettings();
@@ -41,6 +43,8 @@ export default function UpdatingBookmarkList({
       },
       {
         initialCursor: null,
+        subscribed: focused,
+        enabled: focused,
         retry: false,
         refetchInterval: unified ? 15000 : false,
         getNextPageParam: (lastPage) => lastPage.nextCursor,

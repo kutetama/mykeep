@@ -1,23 +1,9 @@
 import { useMemo } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createTRPCClient,
-  httpBatchLink,
-  httpLink,
-  splitLink,
-} from "@trpc/client";
-import superjson from "superjson";
-
-import type { AppRouter } from "@karakeep/trpc/routers/_app";
-import { deadlineFetch } from "@karakeep/shared/utils/deadline-fetch";
-
-import { TRPC_MAX_URL_LENGTH_EXTERNAL, TRPCProvider } from "../trpc";
-
-interface Settings {
-  apiKey?: string;
-  address: string;
-  customHeaders?: Record<string, string>;
-}
+import { TRPCProvider } from "../trpc";
+import { getTRPCClient } from "../trpc-client";
+import type { TRPCClientSettings as Settings } from "../trpc-client";
+export { getTRPCClient } from "../trpc-client";
 
 let browserQueryClient: QueryClient | undefined = undefined;
 
@@ -43,34 +29,6 @@ function getQueryClient() {
     if (!browserQueryClient) browserQueryClient = makeQueryClient();
     return browserQueryClient;
   }
-}
-
-export function getTRPCClient(settings: Settings) {
-  const common = {
-    url: `${settings.address}/api/trpc`,
-    transformer: superjson,
-    headers: () => ({
-      ...(settings.apiKey
-        ? { Authorization: `Bearer ${settings.apiKey}` }
-        : {}),
-      ...settings.customHeaders,
-    }),
-  };
-  return createTRPCClient<AppRouter>({
-    links: [
-      splitLink({
-        // The server allows 90 seconds for grounded generation. Keep it out of
-        // ordinary batches so slow inference cannot hold up saves or navigation.
-        condition: (op) => op.path === "research.ask",
-        true: httpLink({ ...common, fetch: deadlineFetch(120000) }),
-        false: httpBatchLink({
-          ...common,
-          maxURLLength: TRPC_MAX_URL_LENGTH_EXTERNAL,
-          fetch: deadlineFetch(30000),
-        }),
-      }),
-    ],
-  });
 }
 
 export function TRPCSettingsProvider({

@@ -1129,6 +1129,10 @@ function Members({ group }: { group: Group }) {
           <p className="text-sm text-muted-foreground">
             로그인한 사람이 사용할 수 있는 1회용 링크입니다. 7일 뒤 만료됩니다.
           </p>
+          <p className="text-sm text-muted-foreground">
+            받는 사람도 이 서버에 접속할 수 있어야 합니다. Tailscale 전용
+            주소라면 그룹 초대만으로 서버 접속 권한이 생기지는 않습니다.
+          </p>
           <label className="block">
             초대할 권한
             <select
