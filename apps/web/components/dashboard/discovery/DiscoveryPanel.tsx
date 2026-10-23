@@ -83,6 +83,12 @@ export default function DiscoveryPanel({
         <p className="text-sm leading-relaxed text-muted-foreground">
           관심 있는 주제를 찾아보고, 남겨 둘 링크를 한국어 보관함에 모으세요.
         </p>
+        <Link
+          href="/settings/mobile"
+          className="inline-flex min-h-11 items-center text-sm text-primary underline"
+        >
+          홈 화면에 설치하고 공유 메뉴로 저장하기
+        </Link>
       </header>
       <section
         className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
@@ -179,6 +185,12 @@ export default function DiscoveryPanel({
           <p className="text-sm leading-relaxed text-muted-foreground">
             현재는 검색 사이트가 새 창으로 열립니다. 찾은 링크를 아래에 붙여
             넣으면 한국어로 보관할 수 있습니다.
+          </p>
+        )}
+        {status.data?.configured && channel === "x" && (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            검색엔진에 색인된 공개 게시물을 찾습니다. 최신 게시물이나 전체
+            스레드가 모두 나오지는 않습니다.
           </p>
         )}
         {results.isFetching && (

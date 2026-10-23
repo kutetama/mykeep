@@ -16,7 +16,11 @@ const discoveryProcedure = createScopedAuthedProcedure("bookmarks");
 export const discoveryAppRouter = router({
   status: discoveryProcedure
     .output(z.object({ configured: z.boolean() }))
-    .query(() => ({ configured: !!serverConfig.discovery.url })),
+    .query(() => ({
+      configured:
+        !!serverConfig.discovery.url ||
+        serverConfig.discovery.provider === "duckduckgo",
+    })),
   search: discoveryProcedure
     .input(zDiscoveryInput)
     .output(zDiscoveryResponse)
@@ -24,7 +28,7 @@ export const discoveryAppRouter = router({
       createRateLimitMiddleware({
         name: "discovery.search",
         windowMs: 60000,
-        maxRequests: 30,
+        maxRequests: 10,
       }),
     )
     .query(async ({ input }) => {

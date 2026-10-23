@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { load } from "cheerio";
 import type { DiscoveryInput, DiscoveryResult } from "./discovery";
 import { isXPost, normalizeCaptureUrl } from "./discovery";
 
@@ -21,23 +22,78 @@ const gatewayResponse = z.object({
     .max(100),
 });
 
-// Provider-neutral contract; no search service or credentials are selected by default.
+interface DiscoveryConfig {
+  url?: string;
+  token?: string;
+  provider?: "none" | "gateway" | "duckduckgo";
+}
+
+export function discoveryConfigured(config: DiscoveryConfig) {
+  return !!config.url || config.provider === "duckduckgo";
+}
+
+export function parseDuckDuckGo(html: string) {
+  const $ = load(html);
+  // A challenge is a provider failure, never a successful empty search.
+  if (
+    $("#challenge-form, #anomaly-form, .anomaly-modal").length ||
+    /anomaly\.js|challenge-form/.test(html)
+  )
+    throw new DiscoveryError("unavailable");
+  const results: { url: string; title: string; description: string }[] = [];
+  $(".result").each((_index, element) => {
+    const node = $(element);
+    if (node.hasClass("result--ad")) return;
+    const link = node.find(".result__a").first();
+    const href = link.attr("href");
+    if (!href) return;
+    const target = new URL(href, "https://html.duckduckgo.com");
+    const wrapped = ["duckduckgo.com", "html.duckduckgo.com"].includes(
+      target.hostname,
+    );
+    const url = wrapped ? target.searchParams.get("uddg") : target.href;
+    if (url)
+      results.push({
+        url,
+        title: link.text(),
+        description: node.find(".result__snippet").text(),
+      });
+  });
+  if (!results.length && !$(".no-results, .no-results__message").length)
+    throw new DiscoveryError("invalid_response");
+  return { results };
+}
+
+// Provider-neutral gateway remains available for a later authenticated search API.
 export async function searchDiscovery(
   input: DiscoveryInput,
-  config: { url?: string; token?: string },
+  config: DiscoveryConfig,
   fetcher: typeof fetch = fetch,
 ) {
-  if (!config.url)
+  if (!discoveryConfigured(config))
     return { configured: false, results: [] as DiscoveryResult[] };
   try {
-    const response = await fetcher(config.url, {
-      method: "POST",
+    const builtin = !config.url && config.provider === "duckduckgo";
+    const target = new URL(config.url ?? "https://html.duckduckgo.com/html/");
+    if (builtin)
+      target.searchParams.set(
+        "q",
+        input.channel === "x"
+          ? `${input.query} (site:x.com OR site:twitter.com)`
+          : input.query,
+      );
+    const response = await fetcher(target.href, {
+      method: builtin ? "GET" : "POST",
       redirect: "error",
       headers: {
-        "Content-Type": "application/json",
-        ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
+        ...(builtin
+          ? { Accept: "text/html" }
+          : { "Content-Type": "application/json" }),
+        ...(!builtin && config.token
+          ? { Authorization: `Bearer ${config.token}` }
+          : {}),
       },
-      body: JSON.stringify(input),
+      ...(!builtin ? { body: JSON.stringify(input) } : {}),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok || !response.body) throw new DiscoveryError("unavailable");
@@ -54,8 +110,9 @@ export async function searchDiscovery(
       }
       chunks.push(chunk.value);
     }
+    const body = Buffer.concat(chunks).toString("utf8");
     const parsed = gatewayResponse.safeParse(
-      JSON.parse(Buffer.concat(chunks).toString("utf8")),
+      builtin ? parseDuckDuckGo(body) : JSON.parse(body),
     );
     if (!parsed.success) throw new DiscoveryError("invalid_response");
     const seen = new Set<string>();

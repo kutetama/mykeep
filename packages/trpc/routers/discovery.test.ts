@@ -13,7 +13,9 @@ describe("discovery access and deferred setup", () => {
     apiCallers,
   }) => {
     expect(await apiCallers[0].discovery.status()).toEqual({
-      configured: !!serverConfig.discovery.url,
+      configured:
+        !!serverConfig.discovery.url ||
+        serverConfig.discovery.provider === "duckduckgo",
     });
   });
   test<CustomTestContext>("rejects anonymous discovery requests", async ({

@@ -80,6 +80,9 @@ const allEnv = z.object({
   OLLAMA_KEEP_ALIVE: z.string().optional(),
   CHAT_ENABLED: stringBool("false"),
   TRANSLATION_ENABLED: stringBool("true"),
+  DISCOVERY_SEARCH_PROVIDER: z
+    .enum(["none", "gateway", "duckduckgo"])
+    .default("none"),
   DISCOVERY_SEARCH_URL: z
     .string()
     .url()
@@ -420,6 +423,7 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       timeoutSec: val.TRANSLATION_TIMEOUT_SEC,
     },
     discovery: {
+      provider: val.DISCOVERY_SEARCH_PROVIDER,
       url: val.DISCOVERY_SEARCH_URL,
       token: val.DISCOVERY_SEARCH_TOKEN,
     },

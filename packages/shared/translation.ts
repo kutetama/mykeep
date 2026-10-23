@@ -86,6 +86,7 @@ function requiresTranslation(text: string): boolean {
   const trimmed = text.trim();
   if (
     /^https?:\/\/[^\s]+$/i.test(trimmed) ||
+    /^(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}[/?][^\s<>"']*$/.test(trimmed) ||
     /^@[A-Za-z0-9_]{1,50}$/.test(trimmed) ||
     /^[A-Za-z_$][\w$]*(?:(?::|\.)[A-Za-z_$][\w$]*)+$/.test(trimmed)
   )

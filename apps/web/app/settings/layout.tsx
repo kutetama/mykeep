@@ -20,6 +20,7 @@ import {
   Link,
   Rss,
   Sparkles,
+  Smartphone,
   User,
   Webhook,
 } from "lucide-react";
@@ -44,6 +45,11 @@ const settingsSidebarItems = (
       name: t("settings.info.user_info"),
       icon: <User size={18} />,
       path: "/settings/info",
+    },
+    {
+      name: "모바일 설치·공유",
+      icon: <Smartphone size={18} />,
+      path: "/settings/mobile",
     },
     {
       name: t("settings.stats.usage_statistics"),

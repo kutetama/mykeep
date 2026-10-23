@@ -17,7 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const script = resolve(root, "scripts/run-local.mjs");
 const statePath = resolve(root, ".local/service.json");
 const disabledPath = resolve(root, ".local/service-disabled");
-const action = process.argv[2] ?? "start";
+let action = process.argv[2] ?? "start";
 if (process.platform !== "win32")
   throw new Error(
     "On this OS, run node scripts/run-local.mjs --production directly.",
@@ -172,7 +172,51 @@ async function serviceStatus(current) {
 
 async function control() {
   const current = ownedRuntime();
-  if (action === "status") {
+  if (action === "backup") {
+    if (process.env.ASSET_STORE_S3_BUCKET || process.env.ASSETS_DIR)
+      throw new Error("Local backup requires assets inside DATA_DIR.");
+    if (process.env.MEILI_ADDR !== "http://127.0.0.1:7700")
+      throw new Error(
+        "Local backup requires the workspace's local search server.",
+      );
+    const disabled = existsSync(disabledPath);
+    action = "stop";
+    await control();
+    try {
+      const { snapshot } = await import("./backup-store.mjs");
+      const result = await snapshot({
+        dataDir: resolve(process.env.DATA_DIR),
+        meiliDir: resolve(root, ".local/meili"),
+        destination: resolve(
+          process.argv[3] ?? resolve(root, ".local/backups/full"),
+        ),
+        revision: execFileSync("git", ["rev-parse", "HEAD"], {
+          cwd: root,
+          encoding: "utf8",
+          windowsHide: true,
+        }).trim(),
+      });
+      writeFileSync(
+        resolve(root, ".local/last-backup.json"),
+        JSON.stringify(
+          {
+            ...result,
+            verifiedAt: new Date().toISOString(),
+            configurationIncluded: false,
+          },
+          null,
+          2,
+        ),
+      );
+      console.log(JSON.stringify(result, null, 2));
+    } finally {
+      if (current || !disabled) {
+        action = "start";
+        await control();
+      }
+      action = "backup";
+    }
+  } else if (action === "status") {
     console.log(JSON.stringify(await serviceStatus(current), null, 2));
   } else if (action === "stop") {
     mkdirSync(dirname(disabledPath), { recursive: true });

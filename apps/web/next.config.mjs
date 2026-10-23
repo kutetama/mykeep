@@ -25,6 +25,15 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: "/mobile-worker.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
+      },
+      {
         // Routes this applies to
         source: "/api/(.*)",
         // Headers

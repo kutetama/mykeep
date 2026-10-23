@@ -7,6 +7,7 @@ import "@karakeep/tailwind-config/globals.css";
 import type { Viewport } from "next";
 import React from "react";
 import Providers from "@/lib/providers";
+import { MobileAppProvider } from "@/components/shared/MobileApp";
 import { getUserLocalSettings } from "@/lib/userLocalSettings/userLocalSettings";
 import { getServerAuthSession } from "@/server/auth";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -80,17 +81,19 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className={inter.className}>
-        <NuqsAdapter>
-          <Providers
-            session={session}
-            clientConfig={clientConfig}
-            userLocalSettings={await getUserLocalSettings()}
-          >
-            {children}
-            <ReactQueryDevtools initialIsOpen={false} />
-          </Providers>
-          <Toaster />
-        </NuqsAdapter>
+        <MobileAppProvider>
+          <NuqsAdapter>
+            <Providers
+              session={session}
+              clientConfig={clientConfig}
+              userLocalSettings={await getUserLocalSettings()}
+            >
+              {children}
+              <ReactQueryDevtools initialIsOpen={false} />
+            </Providers>
+            <Toaster />
+          </NuqsAdapter>
+        </MobileAppProvider>
       </body>
     </html>
   );

@@ -170,6 +170,19 @@ describe("Korean-only document translation", () => {
     expect(result.html).toContain("이미 한국어로 작성된 본문입니다.");
   });
 
+  it("preserves bare media URLs as identifiers without sending them for translation", async () => {
+    const provider = vi.fn(translated);
+    const result = await translateDocument(
+      {
+        url,
+        html: '<p>한국어 본문입니다. <a href="https://t.co/abc123">pic.twitter.com/l3LuC7QK6y</a></p>',
+      },
+      provider,
+    );
+    expect(result.html).toContain("pic.twitter.com/l3LuC7QK6y");
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("blocks foreign content when API configuration is deferred", async () => {
     await expect(
       translateDocument(

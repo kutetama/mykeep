@@ -152,3 +152,55 @@ describe("deferred discovery gateway", () => {
     ).rejects.toMatchObject({ code: "invalid_response" });
   });
 });
+
+describe("keyless search", () => {
+  const html = `<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fx.com%2Fname%2Fstatus%2F42%3Fs%3D20">공개 게시물</a><div class="result__snippet">검색 설명</div></div><div class="result result--ad"><a class="result__a" href="https://ad.example">광고</a></div>`;
+  it("encodes a site-restricted X query, unwraps links and excludes ads without forwarding credentials", async () => {
+    const fetcher = vi.fn(async () => new Response(html));
+    const result = await searchDiscovery(
+      { query: "AI & 한글", channel: "x", limit: 10 },
+      { provider: "duckduckgo", token: "DO_NOT_FORWARD" },
+      fetcher,
+    );
+    const [url, options] = fetcher.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(new URL(url).hostname).toBe("html.duckduckgo.com");
+    expect(new URL(url).searchParams.get("q")).toBe(
+      "AI & 한글 (site:x.com OR site:twitter.com)",
+    );
+    expect(options.method).toBe("GET");
+    expect(new Headers(options.headers).has("Authorization")).toBe(false);
+    expect(result.results).toEqual([
+      {
+        url: "https://x.com/name/status/42",
+        title: "공개 게시물",
+        description: "검색 설명",
+      },
+    ]);
+  });
+  it("treats a challenge or unknown HTML as a provider failure, while respecting real zero results", async () => {
+    const input = { query: "test", channel: "web" as const, limit: 10 };
+    for (const body of [
+      "<form id='challenge-form'>blocked</form>",
+      "<p>unknown error</p>",
+    ])
+      await expect(
+        searchDiscovery(
+          input,
+          { provider: "duckduckgo" },
+          async () => new Response(body),
+        ),
+      ).rejects.toBeInstanceOf(Error);
+    expect(
+      (
+        await searchDiscovery(
+          input,
+          { provider: "duckduckgo" },
+          async () => new Response('<div class="no-results">No results</div>'),
+        )
+      ).results,
+    ).toEqual([]);
+  });
+});
