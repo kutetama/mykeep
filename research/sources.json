@@ -242,5 +242,24 @@
       "limitations": "문서 확인과 가상 브라우저·HTTP 점검이다. 실제 휴대폰의 PWA 설치나 OS 공유 메뉴를 조작하지 않았다."
     }
   ],
-  "current_direction": "Karakeep 기반 모바일 서비스 확장. 한국어 번역본을 저장하고 자동 수집 원문 사본은 보관하지 않으며 출처 URL은 유지한다."
+  "remote_access_sources": [
+    {
+      "id": "tailscale-quickstart",
+      "url": "https://tailscale.com/docs/how-to/quickstart",
+      "source_type": "primary",
+      "checked_on": "2026-10-23",
+      "confirmed_summary": "개인 네트워크 생성과 기기 추가에는 사용자의 SSO 로그인과 기기 인증이 필요하다. 두 기기를 같은 네트워크에 등록해 사설 주소로 연결한다.",
+      "design_implication": "사용자가 VPN과 도메인이 없다고 확인해 개인 네트워크 연결을 준비한다. 기기 로그인 전 외부 접속 완료로 표시하지 않는다."
+    },
+    {
+      "id": "tailscale-serve-cli",
+      "url": "https://tailscale.com/docs/reference/tailscale-cli/serve",
+      "source_type": "primary",
+      "checked_on": "2026-10-23",
+      "confirmed_summary": "Serve는 개인 네트워크의 기기에 로컬 서비스를 프록시한다. HTTPS 인증서 설정이 필요하며 --bg는 재시작 후 재개되는 백그라운드 구성을 제공한다. status --json으로 상태를 읽는다.",
+      "design_implication": "로컬 3000 포트의 개인 HTTPS 접속 준비 명령을 생성한다. 앱 주소 갱신 도구는 API 설정을 보존한다.",
+      "limitations": "현재 설치·사용자 계정 로그인 전이며 실제 VPN·모바일 외부 접속을 실행한 근거는 아니다. 앱 기기의 전원이 꺼지면 서비스는 실행되지 않는다."
+    }
+  ],
+  "current_direction": "Karakeep 기반 모바일 서비스 확장. 한국어 번역본과 출처 URL을 보관하고 개인 지식 노트로 질문과 결론을 쌓는다. 외부 상시 접속은 기기 로그인과 운영 환경 확정이 남아 있다."
 }

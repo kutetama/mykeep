@@ -673,6 +673,13 @@
       "when": 1792652113662,
       "tag": "0095_korean_translation",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1792715846884,
+      "tag": "0096_list_knowledge",
+      "breakpoints": true
     }
   ]
 }

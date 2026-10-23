@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n/client";
@@ -98,6 +99,13 @@ export default function ListHeader({
             )}
             <ListCollaboratorsIcons list={list} />
           </div>
+          {list.type === "manual" && list.userRole === "owner" && (
+            <Button asChild variant="outline" className="mt-3 min-h-11">
+              <Link href={`/dashboard/lists/${list.id}/knowledge`}>
+                지식 정리 노트
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
       <div className="flex shrink-0 items-center">

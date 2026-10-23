@@ -34,6 +34,7 @@ const signup = await request("/api/auth/sign-up/email", {
   method: "POST",
   body: JSON.stringify({ name: "개발 검증", email, password }),
 });
+report.qaUsers = [{ id: signup.data.user.id, email: signup.data.user.email }];
 cookie = signup.response.headers
   .getSetCookie()
   .map((value) => value.split(";")[0])
@@ -244,6 +245,10 @@ const secondSignup = await request("/api/auth/sign-up/email", {
     email: `qa-${Date.now()}@example.test`,
     password: randomBytes(24).toString("hex"),
   }),
+});
+report.qaUsers.push({
+  id: secondSignup.data.user.id,
+  email: secondSignup.data.user.email,
 });
 const otherCookie = secondSignup.response.headers
   .getSetCookie()

@@ -587,6 +587,26 @@ export const bookmarkLists = sqliteTable(
   ],
 );
 
+export const knowledgeNotes = sqliteTable("knowledgeNotes", {
+  listId: text("listId")
+    .notNull()
+    .primaryKey()
+    .references(() => bookmarkLists.id, { onDelete: "cascade" }),
+  userId: text("userId")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  question: text("question").notNull().default(""),
+  insights: text("insights").notNull().default(""),
+  conclusion: text("conclusion").notNull().default(""),
+  openQuestions: text("openQuestions").notNull().default(""),
+  sourceIds: text("sourceIds", { mode: "json" })
+    .$type<string[]>()
+    .notNull()
+    .default([]),
+  version: integer("version").notNull().default(1),
+  modifiedAt: modifiedAtField(),
+});
+
 export const bookmarksInLists = sqliteTable(
   "bookmarksInLists",
   {

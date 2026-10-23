@@ -33,6 +33,7 @@ import { DequeuedJob, getQueueClient } from "@karakeep/shared/queueing";
 import { AuthedContext } from "@karakeep/trpc";
 import { Backup } from "@karakeep/trpc/models/backups";
 import { List } from "@karakeep/trpc/models/lists";
+import { knowledgeBackupEntries } from "@karakeep/trpc/routers/knowledge";
 
 import { buildImpersonatingAuthedContext } from "../trpc";
 import { fetchBookmarksInBatches } from "./utils/fetchBookmarks";
@@ -230,7 +231,13 @@ async function run(req: DequeuedJob<ZBackupRequest>) {
 
     // Step 2: Compress the JSON file as zip
     logger.info(`[backup][${jobId}] Compressing JSON file as zip ...`);
-    await createZipArchiveFromFile(tempJsonPath, timestamp, tempZipPath);
+    const knowledge = await knowledgeBackupEntries(ctx);
+    await createZipArchiveFromFile(
+      tempJsonPath,
+      timestamp,
+      tempZipPath,
+      knowledge,
+    );
 
     const fileStats = await stat(tempZipPath);
     const compressedSize = fileStats.size;
@@ -421,6 +428,7 @@ async function createZipArchiveFromFile(
   jsonFilePath: string,
   timestamp: string,
   outputPath: string,
+  knowledge: Awaited<ReturnType<typeof knowledgeBackupEntries>>,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const archive = archiver("zip", {
@@ -442,6 +450,28 @@ async function createZipArchiveFromFile(
     // Add the JSON file to the zip (streaming from disk)
     const jsonFileName = `karakeep-backup-${timestamp}.json`;
     archive.file(jsonFilePath, { name: jsonFileName });
+
+    if (knowledge.length) {
+      archive.append(
+        JSON.stringify(
+          {
+            formatVersion: 1,
+            notes: knowledge.map(({ markdown: _markdown, ...note }) => note),
+          },
+          null,
+          2,
+        ),
+        { name: "knowledge-notes.json" },
+      );
+      for (const note of knowledge)
+        archive.append(note.markdown.content, {
+          name: `knowledge/${note.markdown.filename}`,
+        });
+      archive.append(
+        "지식 정리 노트는 knowledge/ 폴더의 Markdown 파일로 옵시디언에서 열 수 있습니다. knowledge-notes.json에는 작성 내용과 출처 ID가 들어 있습니다. 기존 북마크 JSON 가져오기는 지식 노트를 자동 복원하지 않습니다. 전체 앱 복구에는 SQLite 데이터 디렉터리 백업을 사용하세요.\n",
+        { name: "README-KNOWLEDGE.txt" },
+      );
+    }
 
     archive.finalize();
   });

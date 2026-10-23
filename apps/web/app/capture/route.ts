@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuthSession } from "@/server/auth";
+import serverConfig from "@karakeep/shared/config";
 import {
   extractSharedUrl,
   PENDING_CAPTURE_COOKIE,
@@ -37,7 +38,9 @@ async function receive(request: NextRequest, url: string | null) {
     response.cookies.set(PENDING_CAPTURE_COOKIE, url, {
       httpOnly: true,
       sameSite: "lax",
-      secure: new URL(request.url).protocol === "https:",
+      secure:
+        serverConfig.publicUrl.startsWith("https://") ||
+        new URL(request.url).protocol === "https:",
       path: "/",
       maxAge: 900,
     });

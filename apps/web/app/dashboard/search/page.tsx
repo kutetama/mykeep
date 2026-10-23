@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from "react";
 import BookmarksGrid from "@/components/dashboard/bookmarks/BookmarksGrid";
 import BookmarksGridSkeleton from "@/components/dashboard/bookmarks/BookmarksGridSkeleton";
+import KnowledgeSearchResults from "@/components/dashboard/knowledge/KnowledgeSearchResults";
 import { useBookmarkSearch } from "@/lib/hooks/bookmark-search";
 import { useInSearchPageStore } from "@/lib/store/useInSearchPageStore";
 import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
@@ -31,7 +32,12 @@ function SearchComp() {
 
   return (
     <div className="flex flex-col gap-3">
-      {data ? (
+      <KnowledgeSearchResults />
+      {data && data.pages.every((page) => page.bookmarks.length === 0) ? (
+        <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+          일치하는 북마크가 없습니다.
+        </p>
+      ) : data ? (
         <BookmarksGrid
           hasNextPage={hasNextPage}
           fetchNextPage={fetchNextPage}

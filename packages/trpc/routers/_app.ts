@@ -11,6 +11,7 @@ import { highlightsAppRouter } from "./highlights";
 import { importSessionsRouter } from "./importSessions";
 import { invitesAppRouter } from "./invites";
 import { listsAppRouter } from "./lists";
+import { knowledgeAppRouter } from "./knowledge";
 import { promptsAppRouter } from "./prompts";
 import { publicBookmarks } from "./publicBookmarks";
 import { rulesAppRouter } from "./rules";
@@ -39,6 +40,7 @@ export const appRouter = router({
   subscriptions: subscriptionsRouter,
   config: configAppRouter,
   discovery: discoveryAppRouter,
+  knowledge: knowledgeAppRouter,
 });
 // export type definition of API
 export type AppRouter = typeof appRouter;

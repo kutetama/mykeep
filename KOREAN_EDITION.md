@@ -63,6 +63,26 @@ OS 공유 메뉴의 웹 앱 지원은 브라우저마다 다르며, 설치된 PW
 
 연결 서버 계약은 `POST {"query":"관심 주제","channel":"web 또는 x","limit":10}` → `{"results":[{"url":"https://...","title":"제목","description":"설명"}]}`이다. 15초 제한, 응답 256KiB 한도, URL 검증·중복 제거·개수 제한을 적용한다. X 검색에는 게시물 주소만 노출한다. 공급자별 인증·변환은 해당 연결 서버에 구현한다. 키가 없는데 가짜 결과를 보여 주거나 모델에 검색을 대신 시키지 않는다.
 
+## 목록별 지식 정리
+
+직접 만든 일반 목록의 **지식 정리 노트**에서 질문·핵심 내용·내 결론·남은 질문을 작성한다. 같은 목록의 내 자료 중 출처를 최대 50개 선택하고 요약·메모·하이라이트를 참고한다. 노트는 목록 소유자에게만 보이며 공개 목록이나 협업자의 읽기 권한으로 노출되지 않는다.
+
+입력을 멈추면 자동 저장하며 저장 버튼도 제공한다. 다른 화면의 저장 버전과 충돌하면 덮어쓰지 않고 두 내용을 확인하게 한다. 저장하지 못한 초안은 현재 탭의 임시 저장소에 남기며 같은 탭에서 다시 열면 복원한다. 탭을 닫거나 브라우저가 저장소를 지우면 임시 초안을 잃을 수 있으므로 **저장됨** 상태를 확인한다. 출처를 삭제하거나 목록에서 제거해도 노트의 작성 내용은 유지된다.
+
+기존 검색 화면의 일반 단어 검색에서 질문·핵심 내용·결론·남은 질문과 목록 이름을 찾을 수 있다. **지식 노트** 영역에서 결과를 연다. 북마크 전용 필터와 의미 검색은 지식 노트에 적용하지 않는다.
+
+**Markdown**은 저장된 작성 내용과 선택한 출처 URL·요약·메모·하이라이트를 담는다. 번역이 준비되지 않은 링크의 원문 제목·요약·하이라이트는 제외하며, 삭제되거나 접근할 수 없는 출처는 누락 개수를 표시한다. 개별 자료의 본문 전체는 기존 상세 화면의 Markdown을 사용한다.
+
+기존 백업 ZIP에도 `knowledge-notes.json`과 `knowledge/`의 Markdown을 추가했다. Markdown은 옵시디언에서 바로 읽을 수 있다. 기존 북마크 JSON 가져오기는 지식 노트를 자동 복원하지 않으므로 전체 앱 복구에는 `.local/data`의 SQLite 백업을 사용한다.
+
+## 외부 접속 준비
+
+기존 VPN과 도메인이 없어 Tailscale 개인 네트워크의 HTTPS Serve 방식을 준비했다. [공식 안내](https://tailscale.com/docs/features/tailscale-serve)에 따라 기기의 `*.ts.net` 주소로 같은 개인 네트워크의 휴대폰에서 접근하는 구성이다. 실제 연결에는 기기 설치·동일 계정 로그인과 HTTPS 설정이 필요하다. 현재 설치·로그인은 수행되지 않았으며 전원·절전·방화벽·라우팅 설정을 변경하지 않았다.
+
+`node scripts/remote-access.mjs`는 설치·로그인 상태를 읽어 `.local/remote-access-plan.json`에 기록한다. 로그인된 기기의 DNS 이름을 확인한 뒤에만 실제 주소와 설정 명령을 제안하며 직접 네트워크를 변경하지 않는다. `scripts/set-public-origin.mjs`는 HTTPS 접속이 준비된 후 앱 주소만 바꾸는 도구다. 기존 설정은 `.local/backups`에 보관하고 번역 API·모델 설정을 유지한다.
+
+VPN은 접속 경로를 제공한다. 앱을 실행하는 노트북이 꺼지면 앱도 멈춘다. 노트북을 꺼도 계속 쓰려면 상시 켜 둔 기기로 운영 위치를 옮겨야 한다. 휴대폰 이동통신에서 실제 접속하는 검증은 아직 남아 있다.
+
 ## 저장 정책
 
 - 원문 HTML·외국어 제목·설명은 처리 과정에서만 사용한다. 모든 번역 구간의 형식·누락 검사를 통과한 뒤 한국어 본문을 저장한다.
@@ -90,6 +110,9 @@ pnpm --config.verify-deps-before-run=false exec vitest run workers/translation/c
 # packages/trpc
 pnpm --config.verify-deps-before-run=false exec vitest run routers/bookmarks.test.ts
 pnpm --config.verify-deps-before-run=false exec vitest run routers/discovery.test.ts
+pnpm --config.verify-deps-before-run=false exec vitest run routers/knowledge.test.ts
+# 저장소 루트
+node --test scripts/remote-access.test.mjs
 ```
 
 번역 단위 검사, 실제 SQLite 저장 경계 검사, 북마크·내보내기 접근 권한·메모 보존 검사를 제공한다. 웹·모바일·워커·tRPC 타입 검사와 웹·워커 빌드를 확인했다. `scripts/verify-e2e.mjs`는 실행 중인 서버에 별도 검증 계정을 생성해 실제 번역·중복 저장·한국어 검색·자동 요약·Markdown 다운로드를 검사한다. 기본 대상은 로컬 서버이며 다른 주소는 `VERIFY_ORIGIN`으로 지정한다. 검증 계정과 자료가 생성되므로 개인 운영 계정과 구분해 사용한다. 결과는 Git에서 제외한 `.local/verification.json`에 기록한다.
@@ -98,10 +121,12 @@ pnpm --config.verify-deps-before-run=false exec vitest run routers/discovery.tes
 
 `node scripts/verify-capture.mjs`는 별도 검증 계정을 만들고 공유 수신·로그인 후 복원·본문 비보관·잘못된 입력 차단·자동 저장 방지를 실제 HTTP 요청으로 검사한다. 결과는 `.local/capture-verification.json`에 저장한다. OS의 공유 메뉴를 직접 조작하는 검사는 아니다.
 
+`node scripts/verify-knowledge.mjs`는 검증 계정과 목록·자료를 만들고 노트 저장·버전 충돌·출처 제거·접근 권한·Markdown을 실제 서버에서 검사한다. 결과는 `.local/knowledge-verification.json`에 저장한다. 지식 노트와 접속 준비의 추가 점검은 [2026-10-23 점검 기록](docs/QA_2026-10-23.md)을 따른다.
+
 백업할 때는 서비스를 종료한 뒤 `.local/data`와 `.env.local`을 별도로 안전하게 복사한다. 검색 인덱스는 재구성할 수 있다. `.local`의 데이터·실행 파일·검증 계정·로그를 Git에 넣지 않는다.
 
 ## 남은 범위
 
 현재 목표는 모바일 브라우저에서 URL 저장 → 한국어 읽기 → 메모 → 검색 → 옵시디언 내보내기다. 반응형 화면 검수와 모바일 소스 타입 검사를 수행했으며 실제 휴대폰의 공유 메뉴·설치형 앱 검증은 별도로 필요하다.
 
-검색 공급자 API의 실제 연결, X 스레드 전체 수집, 기존 자료의 일괄 전환, 여러 자료를 묶은 지식 정리, 외부망 상시 접속은 후속 범위다. 로그인·봇 차단·동적 렌더링 때문에 확보하지 못한 본문은 번역할 수 없다. PDF·이미지 링크는 현재 번역 미지원 상태를 표시한다. 원문을 다시 수집해 본문이 바뀌면 기존 하이라이트 위치를 확인해야 한다.
+검색 공급자 API의 실제 연결, X 스레드 전체 수집, 기존 자료의 일괄 전환, 외부망 상시 접속은 후속 범위다. 로그인·봇 차단·동적 렌더링 때문에 확보하지 못한 본문은 번역할 수 없다. PDF·이미지 링크는 현재 번역 미지원 상태를 표시한다. 원문을 다시 수집해 본문이 바뀌면 기존 하이라이트 위치를 확인해야 한다.
