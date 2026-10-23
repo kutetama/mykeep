@@ -16,6 +16,49 @@ const translated: TranslationProvider = async (segments) => ({
 });
 
 describe("Korean-only document translation", () => {
+  it("reports all long-document segments including the last paragraph without retaining source text in metrics", async () => {
+    const html = Array.from(
+      { length: 80 },
+      (_, i) =>
+        `<p>Paragraph ${i + 1} contains important details that must be preserved until the very end of this article.</p>`,
+    ).join("");
+    const result = await translateDocument({ url, html }, translated, {
+      chunkChars: 250,
+    });
+    expect(result.html).toContain("80");
+    expect(result.metrics).toMatchObject({
+      segments: 80,
+      validated: 80,
+      failed: 0,
+    });
+    expect(result.metrics.requests).toBeGreaterThan(1);
+    expect(JSON.stringify(result.metrics)).not.toContain("Paragraph");
+  });
+  it("distinguishes a provider interruption from failed validation after successful earlier batches", async () => {
+    let calls = 0;
+    const provider: TranslationProvider = async (segments) => {
+      if (++calls === 2) throw new Error("PRIVATE_PROVIDER_RESPONSE");
+      return translated(segments);
+    };
+    await expect(
+      translateDocument(
+        {
+          url,
+          html:
+            "<p>Some original English prose.</p><p>" +
+            "A sufficiently long English sentence requiring its own batch. ".repeat(
+              3,
+            ) +
+            "</p>",
+        },
+        provider,
+        { chunkChars: 100 },
+      ),
+    ).rejects.toMatchObject({
+      code: "provider_failed",
+      metrics: { validated: 1, failed: null, requests: 2 },
+    });
+  });
   it("repairs short document labels without translating product names or API identifiers", async () => {
     const replacements: Record<string, string> = {
       "Section 4": "4절",
@@ -38,6 +81,7 @@ describe("Korean-only document translation", () => {
       provider,
     );
     expect(provider).toHaveBeenCalledTimes(2);
+    expect(result.metrics.repairRequests).toBe(1);
     expect(provider.mock.calls[1][0].map((s) => s.text)).toEqual([
       "Section 4",
       "Overview",

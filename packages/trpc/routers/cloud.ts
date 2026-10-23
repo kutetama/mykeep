@@ -5,7 +5,11 @@ import { API_KEY_FULL_ACCESS_SCOPE } from "@karakeep/shared/types/apiKeys";
 import { DriveError } from "@karakeep/shared/cloud/drive";
 import { authedProcedure, createRateLimitMiddleware, router } from "../index";
 import { cloudStore } from "../lib/cloud-store";
-import { connectDrive, driveConfigured } from "../lib/cloud-service";
+import {
+  connectDrive,
+  driveConfigured,
+  checkDriveArticle,
+} from "../lib/cloud-service";
 
 const cloudProcedure = authedProcedure.use(({ ctx, next }) => {
   if (
@@ -40,6 +44,27 @@ async function status(userId: string) {
 }
 export const cloudAppRouter = router({
   status: cloudProcedure.query(({ ctx }) => status(ctx.user.id)),
+  articleStatus: cloudProcedure
+    .input(z.object({ bookmarkId: z.string().min(1).max(100) }))
+    .use(
+      createRateLimitMiddleware({
+        name: "cloud.articleStatus",
+        windowMs: 60_000,
+        maxRequests: 30,
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      try {
+        return await checkDriveArticle(ctx, input.bookmarkId);
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Drive 사본을 확인하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.",
+        });
+      }
+    }),
   connect: cloudProcedure
     .input(z.object({ serverAuthCode: z.string().min(1).max(8192) }))
     .use(

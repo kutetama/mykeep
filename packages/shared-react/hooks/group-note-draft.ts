@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { GroupDraftPersistence } from "./group-draft-store";
 
 export interface GroupNoteInput {
   topic: string;
@@ -38,18 +39,37 @@ export function acknowledgeGroupNote(
   };
 }
 
-// Owned by a mounted group workspace. No group content is written to a disk
-// cache; the workspace discards this state when access is denied or it closes.
-export function useGroupNoteDraft() {
-  const [draft, setDraft] = useState(emptyDraft);
+// Persistence is supplied only after the workspace verifies current membership.
+export function useGroupNoteDraft(persistence?: GroupDraftPersistence) {
+  const [initial] = useState(() => {
+    try {
+      return { draft: persistence?.load() ?? emptyDraft(), error: false };
+    } catch {
+      return { draft: emptyDraft(), error: true };
+    }
+  });
+  const [storageError, setStorageError] = useState(initial.error);
+  const [draft, setDraft] = useState(initial.draft);
+  const current = useRef(draft);
+  const apply = (next: GroupNoteDraft) => {
+    current.current = next;
+    setDraft(next);
+    try {
+      persistence?.save(next);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  };
   return {
     draft,
+    storageError,
     change: (patch: Partial<Omit<GroupNoteInput, "version">>) =>
-      setDraft((current) => ({ ...current, ...patch, dirty: true })),
+      apply({ ...current.current, ...patch, dirty: true }),
     replace: (value?: GroupNoteInput) =>
-      setDraft(value ? { ...value, dirty: false } : emptyDraft()),
+      apply(value ? { ...value, dirty: false } : emptyDraft()),
     acknowledge: (submitted: GroupNoteInput, version: number) =>
-      setDraft((current) => acknowledgeGroupNote(current, submitted, version)),
+      apply(acknowledgeGroupNote(current.current, submitted, version)),
   };
 }
 

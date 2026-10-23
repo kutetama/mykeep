@@ -215,6 +215,7 @@ export class Bookmark extends BareBookmark {
         translationVersion: link.translationVersion,
         translationModel: link.translationModel,
         sourceLanguage: link.sourceLanguage,
+        captureQuality: link.captureQuality,
         crawlStatus: link.crawlStatus,
         author: link.author,
         publisher: link.publisher,
@@ -638,6 +639,7 @@ export class Bookmark extends BareBookmark {
               translationVersion: row.bookmarkLinks.translationVersion,
               translationModel: row.bookmarkLinks.translationModel,
               sourceLanguage: row.bookmarkLinks.sourceLanguage,
+              captureQuality: row.bookmarkLinks.captureQuality,
               readerViewStatus: row.bookmarkLinks.readerViewStatus,
               readerViewScore: row.bookmarkLinks.readerViewScore,
               preferredPreview: getPreferredLinkPreview({

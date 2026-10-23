@@ -136,6 +136,11 @@ describe("crawler persistence boundary", () => {
       title: "기존 제목",
       translationStatus: "failed",
       translationError: "source_incomplete",
+      captureQuality: {
+        source: "published",
+        sourceState: "incomplete",
+        translation: null,
+      },
     });
     expect((await db.query.bookmarks.findFirst())?.note).toBe(
       "내가 직접 남긴 생각",
@@ -184,6 +189,11 @@ describe("crawler persistence boundary", () => {
       htmlContent: null,
       translationStatus: "failed",
       translationError: "source_blocked",
+      captureQuality: {
+        sourceState: "blocked",
+        characters: 0,
+        translation: null,
+      },
     });
   });
 
@@ -235,6 +245,11 @@ describe("crawler persistence boundary", () => {
       where: eq(bookmarkLinks.id, ctx.bookmarkId),
     });
     expect(row?.translationStatus).toBe("translated");
+    expect(row?.captureQuality).toMatchObject({
+      sourceState: "captured",
+      reusedTranslation: false,
+      translation: { failed: 0, segments: 3, validated: 3 },
+    });
     expect(row?.htmlContent).toContain("한국어");
     expect(row?.title).toContain("한국어");
     expect(JSON.stringify(row)).not.toContain("ORIGINAL_SENTINEL");
@@ -271,6 +286,10 @@ describe("crawler persistence boundary", () => {
     const after = await db.query.bookmarkLinks.findFirst();
     expect(after?.htmlContent).toBe(before?.htmlContent);
     expect(after?.translationSourceHash).toBe(before?.translationSourceHash);
+    expect(after?.captureQuality?.reusedTranslation).toBe(true);
+    expect(after?.captureQuality?.translation).toEqual(
+      before?.captureQuality?.translation,
+    );
   });
 
   it("does not persist the original or partial translation when a provider fails", async () => {
@@ -290,5 +309,28 @@ describe("crawler persistence boundary", () => {
     });
     expect(JSON.stringify(row)).not.toContain("ORIGINAL_SENTINEL");
     expect(await db.select().from(assets)).toEqual([]);
+  });
+  it("preserves the last complete body and translation time when retranslation fails", async () => {
+    await crawlAndParseUrl(ctx, args);
+    const before = await db.query.bookmarkLinks.findFirst();
+    await db
+      .update(bookmarkLinks)
+      .set({ translationSourceHash: "changed-source" })
+      .where(eq(bookmarkLinks.id, ctx.bookmarkId));
+    vi.mocked(createTranslationProvider).mockReturnValue(async () => {
+      throw new Error("PRIVATE_PROVIDER_ERROR");
+    });
+    await expect(crawlAndParseUrl(ctx, args)).rejects.toMatchObject({
+      code: "provider_failed",
+    });
+    const after = await db.query.bookmarkLinks.findFirst();
+    expect(after?.htmlContent).toBe(before?.htmlContent);
+    expect(after?.translatedAt).toEqual(before?.translatedAt);
+    expect(after?.captureQuality?.translation).toMatchObject({
+      validated: 0,
+      failed: null,
+      requests: 1,
+    });
+    expect(JSON.stringify(after)).not.toContain("PRIVATE_PROVIDER_ERROR");
   });
 });

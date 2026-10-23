@@ -191,7 +191,7 @@ if (process.argv.includes("--cleanup")) {
     checks.push(
       "Editors and administrators can discuss the shared article with replies",
     );
-    await rpc(
+    const savedJointNote = await rpc(
       editor,
       "groups.saveNote",
       {
@@ -203,6 +203,23 @@ if (process.argv.includes("--cleanup")) {
         version: 0,
       },
       "POST",
+    );
+    const repeatedJointNote = await rpc(
+      editor,
+      "groups.saveNote",
+      {
+        groupId,
+        topic: "읽기 모임 운영",
+        content: savedJointNote.content,
+        sourceIds: [shared.id],
+        version: 0,
+      },
+      "POST",
+    );
+    assert.equal(repeatedJointNote.id, savedJointNote.id);
+    assert.equal(repeatedJointNote.version, savedJointNote.version);
+    checks.push(
+      "An exact joint-note retry after response loss returns the committed revision without another write",
     );
     await rpc(
       owner,

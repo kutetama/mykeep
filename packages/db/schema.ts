@@ -14,6 +14,7 @@ import {
 
 import type { ZApiKeyScope } from "@karakeep/shared/types/apiKeys";
 import type { ZReaderViewReason } from "@karakeep/shared/types/bookmarks";
+import type { CaptureQuality } from "@karakeep/shared/types/capture-quality";
 import { API_KEY_FULL_ACCESS_SCOPE } from "@karakeep/shared/types/apiKeys";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 
@@ -497,6 +498,9 @@ export const bookmarkLinks = sqliteTable(
     translationVersion: integer("translationVersion"),
     translationModel: text("translationModel"),
     sourceLanguage: text("sourceLanguage"),
+    captureQuality: text("captureQuality", {
+      mode: "json",
+    }).$type<CaptureQuality>(),
     readerViewStatus: text("readerViewStatus", {
       enum: ["readable", "not_readable", "uncertain", "unavailable"],
     }),

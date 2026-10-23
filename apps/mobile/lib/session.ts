@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { Alert } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "@karakeep/shared-react/trpc";
@@ -15,6 +16,7 @@ import { clearCaptureQueue } from "./captureQueue";
 import { clearEditQueue } from "./editQueue";
 import { clearReadingHistory } from "./readingHistory";
 import { clearReadingPositions } from "./readingPositions";
+import { clearGroupDrafts } from "./groupDrafts";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -26,6 +28,15 @@ export function useSession() {
   );
 
   const logout = useCallback(() => {
+    try {
+      clearGroupDrafts();
+    } catch {
+      Alert.alert(
+        "로그아웃하지 못했습니다",
+        "기기 초안을 지우지 못했습니다. 앱을 다시 열어 로그아웃해 주세요.",
+      );
+      return;
+    }
     void forgetDriveIdentity();
     clearCloudLibrary();
     clearCaptureQueue();

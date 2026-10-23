@@ -27,6 +27,7 @@ import {
 import { getCaptureQueue } from "@/lib/captureQueue";
 import { getEditQueue } from "@/lib/editQueue";
 import { getReadingPositions } from "@/lib/readingPositions";
+import { pendingGroupDraftCount } from "@/lib/groupDrafts";
 import { useSession } from "@/lib/session";
 import {
   BOOKMARK_VIEW_LABELS,
@@ -180,7 +181,13 @@ export default function Settings() {
             const pendingPositions = getReadingPositions(scope).filter(
               (e) => e.state !== "synced",
             );
+            const groupDrafts = pendingGroupDraftCount();
             const pending = [
+              groupDrafts === null
+                ? "공동 노트 초안(개수 확인 불가)"
+                : groupDrafts
+                  ? `공동 노트 초안 ${groupDrafts}개`
+                  : "",
               pendingCaptures.length ? `링크 ${pendingCaptures.length}개` : "",
               pendingEdits.length ? `수정 ${pendingEdits.length}개` : "",
               pendingPositions.length

@@ -13,6 +13,7 @@ import {
   flushReadingPositions,
 } from "./readingPositions";
 const mock = vi.hoisted(() => ({ alert: vi.fn(), logout: vi.fn() }));
+vi.mock("@/lib/groupDrafts", () => ({ pendingGroupDraftCount: () => 0 }));
 interface Props {
   children?: ReactNode;
   label?: string;

@@ -4,6 +4,7 @@ import { isAllowedBookmarkUrl } from "../utils/url";
 import { zCursorV2 } from "./pagination";
 import { zAttachedByEnumSchema, zBookmarkTagSchema } from "./tags";
 import { zTranslationStatus } from "./translation";
+import { zCaptureQuality } from "./capture-quality";
 
 export const MAX_BOOKMARK_TITLE_LENGTH = 1000;
 export const DEFAULT_READABLE_CONTENT_MAX_CHARS = 12_000;
@@ -140,6 +141,7 @@ export const zBookmarkedLinkSchema = z.object({
   translationVersion: z.number().int().nullish(),
   translationModel: z.string().nullish(),
   sourceLanguage: z.string().nullish(),
+  captureQuality: zCaptureQuality.nullish(),
   readerViewStatus: zReaderViewStatusSchema.nullish(),
   readerViewScore: z.number().int().min(0).max(100).nullish(),
   preferredPreview: zPreferredLinkPreviewSchema.nullish(),

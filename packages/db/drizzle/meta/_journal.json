@@ -694,6 +694,13 @@
       "when": 1792755006115,
       "tag": "0098_bookmark_rediscovery",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1792766367417,
+      "tag": "0099_capture_quality",
+      "breakpoints": true
     }
   ]
 }

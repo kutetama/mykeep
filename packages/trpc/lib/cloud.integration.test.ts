@@ -22,6 +22,8 @@ import {
   buildCloudArticles,
   connectDrive,
   publishCloudArticles,
+  verifyCloudArticle,
+  checkDriveArticle,
 } from "./cloud-service";
 vi.mock("@karakeep/db", async () => {
   const { getInMemoryDB } = await import("@karakeep/db/drizzle");
@@ -112,6 +114,28 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 describe("cloud persistence and publication", () => {
+  it("verifies actual JSON and Markdown bytes, rejecting tampering even when the manifest claims a valid revision", async () => {
+    const drive = fakeDrive();
+    expect(await verifyCloudArticle(connection, "bookmark", drive)).toBeNull();
+    const manifest = await publishCloudArticles(connection, [article()], drive);
+    expect(await verifyCloudArticle(connection, "bookmark", drive)).toEqual(
+      article(),
+    );
+    const entry = manifest.articles[0];
+    const original = drive.content.get(entry.jsonFileId)!;
+    drive.content.set(
+      entry.jsonFileId,
+      original.replace("마지막 문단", "변조된 문단"),
+    );
+    await expect(
+      verifyCloudArticle(connection, "bookmark", drive),
+    ).rejects.toMatchObject({ code: "invalid_data" });
+    drive.content.set(entry.jsonFileId, original);
+    drive.content.set(entry.markdownFileId, "일부만 남은 본문");
+    await expect(
+      verifyCloudArticle(connection, "bookmark", drive),
+    ).rejects.toMatchObject({ code: "invalid_data" });
+  });
   it("exchanges a native authorization code, verifies Google identity, and stores only the owner's encrypted connection", async () => {
     const store = new CloudConnectionStore(directory, () => "server-secret");
     const fetcher = vi.fn<typeof fetch>(async (url, init) => {
@@ -314,6 +338,31 @@ describe("cloud persistence and publication", () => {
       libraryId,
     );
     expect(result.articles.map((a) => a.id)).toEqual(["complete"]);
+    await expect(
+      checkDriveArticle(
+        {
+          db,
+          user: { id: "owner", role: "user" },
+          auth: null,
+          req: { ip: null },
+        },
+        "foreign",
+      ),
+    ).rejects.toBeTruthy();
+    expect(
+      (
+        await buildCloudArticles(
+          {
+            db,
+            user: { id: "owner", role: "user" },
+            auth: null,
+            req: { ip: null },
+          },
+          libraryId,
+          "foreign",
+        )
+      ).articles,
+    ).toEqual([]);
     expect(result.activeIds.sort()).toEqual(["complete", "partial"]);
     expect(result.articles[0].bodyMarkdown).toContain("마지막 문단");
     expect(result.articles[0].bodyMarkdown.length).toBeGreaterThan(20_000);

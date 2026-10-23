@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { GroupError, roleNames } from "./GroupsHome";
+import { browserGroupDrafts } from "@/lib/group-drafts";
 
 type Outputs = inferRouterOutputs<AppRouter>;
 type Group = Outputs["groups"]["get"];
@@ -53,13 +54,49 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
   const group = useQuery(
     api.groups.get.queryOptions(
       { groupId },
-      { retry: false, gcTime: 0, refetchInterval: 15_000 },
+      {
+        retry: false,
+        gcTime: 0,
+        staleTime: 0,
+        refetchOnMount: "always",
+        refetchInterval: 15_000,
+      },
     ),
   );
   const [tab, setTab] = useState("library");
   const [notesOpened, setNotesOpened] = useState(false);
   const [articleId, setArticleId] = useState<string | null>(null);
-  if (group.error && (!group.data || isGroupAccessDenied(group.error)))
+  const identity = group.data
+    ? `${group.data.id}:${group.data.membership.userId}:${group.data.membership.joinedAt}:${group.data.membership.role}`
+    : "";
+  const [verifiedIdentity, setVerifiedIdentity] = useState("");
+  useEffect(() => {
+    if (
+      identity &&
+      group.isSuccess &&
+      group.isFetchedAfterMount &&
+      !group.isFetching
+    )
+      setVerifiedIdentity(identity);
+  }, [identity, group.isSuccess, group.isFetchedAfterMount, group.isFetching]);
+  useEffect(() => {
+    if (
+      isGroupAccessDenied(group.error) ||
+      group.data?.membership.role === "viewer"
+    ) {
+      try {
+        browserGroupDrafts().revoke(location.origin, groupId);
+      } catch {
+        /* Keep denied content hidden even if browser storage is unavailable. */
+      }
+    }
+  }, [group.error, group.data?.membership.role, groupId]);
+  if (
+    group.error &&
+    (!group.data ||
+      verifiedIdentity !== identity ||
+      isGroupAccessDenied(group.error))
+  )
     return (
       <main className="space-y-4 p-4">
         <Link href="/dashboard/groups">← 그룹 목록</Link>
@@ -67,7 +104,7 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
         <Button onClick={() => void group.refetch()}>다시 확인</Button>
       </main>
     );
-  if (!group.data)
+  if (!group.data || verifiedIdentity !== identity)
     return (
       <p className="p-4" role="status">
         그룹을 확인하는 중…
@@ -85,11 +122,7 @@ export default function GroupWorkspace({ groupId }: { groupId: string }) {
           <Button onClick={() => void group.refetch()}>다시 확인</Button>
         </div>
       )}
-      <div
-        key={`${data.id}:${data.membership.userId}`}
-        hidden={!!group.error}
-        className="space-y-5"
-      >
+      <div key={identity} hidden={!!group.error} className="space-y-5">
         <Link
           className="inline-flex min-h-11 items-center text-sm underline"
           href="/dashboard/groups"
@@ -757,7 +790,28 @@ function JointNotes({ group, active }: { group: Group; active: boolean }) {
       },
     ),
   );
-  const editor = useGroupNoteDraft();
+  const membershipStamp = new Date(group.membership.joinedAt).toISOString();
+  const localDraft = useMemo(() => {
+    if (group.membership.role === "viewer") return {};
+    try {
+      return {
+        persistence: browserGroupDrafts().open(
+          location.origin,
+          group.id,
+          group.membership.userId,
+          membershipStamp,
+        ),
+      };
+    } catch {
+      return { unavailable: true };
+    }
+  }, [
+    group.id,
+    group.membership.userId,
+    membershipStamp,
+    group.membership.role,
+  ]);
+  const editor = useGroupNoteDraft(localDraft.persistence);
   const { topic, content, version, sourceIds, dirty } = editor.draft;
   const [saved, setSaved] = useState(false);
   const mutation = useMutation(
@@ -776,10 +830,16 @@ function JointNotes({ group, active }: { group: Group; active: boolean }) {
   return (
     <section className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        자료의 공통점·차이·결론을 함께 정리하세요. 메뉴를 바꾸거나 일시적인 연결
-        오류가 나도 이 그룹 화면을 열어 둔 동안 초안을 유지합니다. 화면을 닫거나
-        새로고침하기 전에 저장해 주세요.
+        자료의 공통점·차이·결론을 함께 정리하세요. 미저장 초안은 이 브라우저에
+        7일간 보관하며, 다시 열 때 인터넷으로 그룹 권한을 확인한 뒤 복원합니다.
+        로그아웃하면 초안을 지웁니다. 공동 노트로 공유하려면 저장해 주세요.
       </p>
+      {(localDraft.unavailable || editor.storageError) && (
+        <p role="alert">
+          브라우저 초안 보관에 실패했습니다. 현재 입력은 유지되지만 화면을 닫기
+          전에 서버에 저장해 주세요.
+        </p>
+      )}
       <GroupError error={notes.error} />
       {notes.data?.map((n) => (
         <details className="rounded-xl border p-4" key={n.id}>

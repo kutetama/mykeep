@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Share, Switch, View } from "react-native";
 import { router, useIsFocused } from "expo-router";
 import {
@@ -15,6 +15,7 @@ import { getBookmarkTitle } from "@karakeep/shared/utils/bookmarkUtils";
 import { Text } from "@/components/ui/Text";
 import { Input } from "@/components/ui/Input";
 import useAppSettings from "@/lib/settings";
+import { groupDraftStore } from "@/lib/groupDrafts";
 import { Action, GroupError, GroupMarkdown, roles } from "./GroupUI";
 type Outputs = inferRouterOutputs<AppRouter>;
 type Group = Outputs["groups"]["get"];
@@ -567,7 +568,30 @@ export function GroupNotes({
       },
     ),
   );
-  const editor = useGroupNoteDraft();
+  const { settings } = useAppSettings();
+  const membershipStamp = new Date(group.membership.joinedAt).toISOString();
+  const localDraft = useMemo(() => {
+    if (group.membership.role === "viewer") return {};
+    try {
+      return {
+        persistence: groupDraftStore().open(
+          settings.address,
+          group.id,
+          group.membership.userId,
+          membershipStamp,
+        ),
+      };
+    } catch {
+      return { unavailable: true };
+    }
+  }, [
+    settings.address,
+    group.id,
+    group.membership.userId,
+    membershipStamp,
+    group.membership.role,
+  ]);
+  const editor = useGroupNoteDraft(localDraft.persistence);
   const { topic, content, version, sourceIds, dirty } = editor.draft;
   const [choosing, setChoosing] = useState(false);
   const mutation = useMutation(
@@ -592,10 +616,17 @@ export function GroupNotes({
   return (
     <View className="gap-4">
       <Text className="text-muted-foreground">
-        자료의 공통점·차이·결론을 함께 정리하세요. 메뉴를 바꾸거나 일시적인 연결
-        오류가 나도 이 그룹 화면을 열어 둔 동안 초안을 유지합니다. 화면을 닫거나
-        앱을 종료하기 전에 저장해 주세요.
+        자료의 공통점·차이·결론을 함께 정리하세요. 미저장 초안은 이 기기에
+        암호화해 7일간 보관합니다. 다시 열 때 인터넷으로 그룹 권한을 확인한 뒤
+        복원합니다. 로그아웃하면 초안을 지웁니다. 공동 노트로 공유하려면 저장해
+        주세요.
       </Text>
+      {(localDraft.unavailable || editor.storageError) && (
+        <Text accessibilityRole="alert">
+          기기 초안 보관에 실패했습니다. 현재 화면의 입력은 유지되지만 앱을 닫기
+          전에 서버에 저장해 주세요.
+        </Text>
+      )}
       <GroupError error={query.error} />
       {query.data?.map((n) => (
         <View key={n.id} className="gap-3 rounded-xl border border-border p-4">

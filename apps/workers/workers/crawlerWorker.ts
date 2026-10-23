@@ -52,6 +52,8 @@ import { getBookmarkDetails, updateAsset } from "workerUtils";
 
 import type { AssetMetadata, ZCrawlLinkRequest } from "@karakeep/shared-server";
 import type { ZReaderViewReason } from "@karakeep/shared/types/bookmarks";
+import type { CaptureQuality } from "@karakeep/shared/types/capture-quality";
+import { capturedTextLength } from "@karakeep/shared/translation";
 import { db } from "@karakeep/db";
 import {
   assets,
@@ -1130,6 +1132,27 @@ export const crawlAndParseUrl = traced(
     );
     let readableContent = parsedReadableContent;
     let translationFields: Partial<typeof bookmarkLinks.$inferInsert> = {};
+    const sourceBlocked =
+      renderBlocked ||
+      (statusCode !== null && statusCode >= 400) ||
+      (isXPost(url) && !publishedSource);
+    const capturedCharacters = sourceBlocked
+      ? 0
+      : capturedTextLength(parsedReadableContent?.content ?? "");
+    const captureQuality: CaptureQuality = {
+      checkedAt: new Date().toISOString(),
+      source: publishedSource ? "published" : "web",
+      sourceState: sourceBlocked
+        ? "blocked"
+        : publishedSource?.contentCompleteness === "incomplete"
+          ? "incomplete"
+          : capturedCharacters
+            ? "captured"
+            : "empty",
+      characters: capturedCharacters,
+      translation: null,
+      reusedTranslation: false,
+    };
     if (serverConfig.translation.enabled) {
       await db
         .update(bookmarkLinks)
@@ -1184,11 +1207,14 @@ export const crawlAndParseUrl = traced(
                 sourceHash: previous.translationSourceHash!,
                 sourceLanguage: previous.sourceLanguage,
                 version: previous.translationVersion!,
+                metrics: previous.captureQuality?.translation ?? null,
               }
             : await translateDocument(input, createTranslationProvider(), {
                 ...serverConfig.translation,
                 signal: abortSignal,
               });
+        captureQuality.translation = translated.metrics;
+        captureQuality.reusedTranslation = !!(canReuse && cachedHtml);
         meta = {
           ...meta,
           title: translated.title,
@@ -1197,6 +1223,7 @@ export const crawlAndParseUrl = traced(
         };
         readableContent = { content: translated.html };
         translationFields = {
+          captureQuality,
           translationStatus: translated.status,
           translationError: null,
           translatedAt: new Date(),
@@ -1221,6 +1248,10 @@ export const crawlAndParseUrl = traced(
                 ? "waiting"
                 : "failed",
             translationError: safeError.code,
+            captureQuality: {
+              ...captureQuality,
+              translation: safeError.metrics ?? null,
+            },
             crawlStatus: "failure",
           })
           .where(eq(bookmarkLinks.id, bookmarkId));
@@ -1286,6 +1317,7 @@ export const crawlAndParseUrl = traced(
         .set({
           translationStatus: "failed",
           translationError: "storage_failed",
+          captureQuality,
           crawlStatus: "failure",
         })
         .where(eq(bookmarkLinks.id, bookmarkId));
@@ -1321,6 +1353,7 @@ export const crawlAndParseUrl = traced(
         .update(bookmarkLinks)
         .set({
           crawledAt: new Date(),
+          captureQuality,
           ...translationFields,
           htmlContent: inlineHtmlContent,
           contentAssetId:

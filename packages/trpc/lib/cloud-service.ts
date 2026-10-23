@@ -123,11 +123,17 @@ export async function connectDrive(
 export async function buildCloudArticles(
   ctx: AuthedContext,
   libraryId: string,
+  bookmarkId?: string,
 ) {
   const rows = await ctx.db
     .select({ id: bookmarks.id })
     .from(bookmarks)
-    .where(eq(bookmarks.userId, ctx.user.id));
+    .where(
+      and(
+        eq(bookmarks.userId, ctx.user.id),
+        bookmarkId ? eq(bookmarks.id, bookmarkId) : undefined,
+      ),
+    );
   if (rows.length > 50_000) throw new DriveError("too_large");
   const articles: CloudArticle[] = [];
   for (const row of rows) {
@@ -412,6 +418,90 @@ export async function publishCloudArticles(
     properties: { mykeepLibrary: connection.libraryId, kind: "manifest" },
   });
   return manifest;
+}
+
+// Read back both files; a manifest entry or successful upload alone is not proof.
+export async function verifyCloudArticle(
+  connection: CloudConnection,
+  bookmarkId: string,
+  drive: Pick<GoogleDriveClient, "listFiles" | "getText">,
+) {
+  const files = await drive.listFiles(connection.folderId);
+  const manifests = files.filter(
+    (f) =>
+      f.appProperties?.mykeepLibrary === connection.libraryId &&
+      f.appProperties?.kind === "manifest",
+  );
+  if (!manifests.length) return null;
+  if (manifests.length !== 1) throw new DriveError("invalid_data");
+  const manifest = zCloudManifest.parse(
+    JSON.parse(await drive.getText(manifests[0].id)),
+  );
+  if (manifest.libraryId !== connection.libraryId)
+    throw new DriveError("invalid_data");
+  const entry = manifest.articles.find((a) => a.id === bookmarkId);
+  if (!entry) return null;
+  const value = zCloudArticle.parse(
+    JSON.parse(await drive.getText(entry.jsonFileId)),
+  );
+  if (
+    value.id !== bookmarkId ||
+    value.libraryId !== connection.libraryId ||
+    value.revision !== entry.revision ||
+    createHash("sha256")
+      .update(serializeCloudArticleContent(value))
+      .digest("hex") !== entry.revision
+  )
+    throw new DriveError("invalid_data");
+  if (
+    (await drive.getText(entry.markdownFileId)) !== cloudArticleMarkdown(value)
+  )
+    throw new DriveError("invalid_data");
+  return value;
+}
+
+export async function checkDriveArticle(
+  ctx: AuthedContext,
+  bookmarkId: string,
+) {
+  (await Bookmark.fromId(ctx, bookmarkId, false)).ensureOwnership();
+  const connection = await cloudStore.loadConnection(ctx.user.id);
+  if (!connection)
+    return {
+      state: "disconnected" as const,
+      checkedAt: new Date().toISOString(),
+    };
+  let access: string | undefined;
+  const drive = new GoogleDriveClient(async (force) => {
+    if (!access || force)
+      access = (
+        await tokenRequest({
+          grant_type: "refresh_token",
+          refresh_token: connection.refreshToken,
+        })
+      ).access_token;
+    return access;
+  });
+  const saved = await verifyCloudArticle(connection, bookmarkId, drive);
+  // Compare against this user's current export, including notes and tags.
+  const current = await buildCloudArticles(
+    ctx,
+    connection.libraryId,
+    bookmarkId,
+  );
+  if (
+    (await cloudStore.loadConnection(ctx.user.id))?.credentialId !==
+    connection.credentialId
+  )
+    throw new DriveError("unauthorized");
+  return {
+    state: !saved
+      ? ("missing" as const)
+      : saved.revision === current.articles[0]?.revision
+        ? ("current" as const)
+        : ("older" as const),
+    checkedAt: new Date().toISOString(),
+  };
 }
 
 export async function syncUserDrive(ctx: AuthedContext) {

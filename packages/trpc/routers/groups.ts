@@ -743,6 +743,15 @@ export const groupsAppRouter = router({
             ),
           )
           .get();
+        // A lost response may be retried after the app restarts. Acknowledge
+        // exactly that committed snapshot without another revision/activity.
+        if (
+          old?.version === input.version + 1 &&
+          old.content === input.content &&
+          old.sourceIds.length === new Set(input.sourceIds).size &&
+          old.sourceIds.every((id) => input.sourceIds.includes(id))
+        )
+          return old;
         if ((old?.version ?? 0) !== input.version)
           throw new TRPCError({
             code: "CONFLICT",

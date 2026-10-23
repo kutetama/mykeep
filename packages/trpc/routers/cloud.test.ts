@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { cloudAppRouter } from "./cloud";
 import { cloudStore } from "../lib/cloud-store";
-import { connectDrive } from "../lib/cloud-service";
+import { connectDrive, checkDriveArticle } from "../lib/cloud-service";
 import type { Context } from "../index";
 vi.mock("../lib/cloud-store", () => ({
   cloudStore: {
@@ -27,6 +27,10 @@ vi.mock("../lib/cloud-store", () => ({
 vi.mock("../lib/cloud-service", () => ({
   driveConfigured: () => false,
   connectDrive: vi.fn(),
+  checkDriveArticle: vi.fn(async () => ({
+    state: "current",
+    checkedAt: "2026-10-23T00:00:00.000Z",
+  })),
 }));
 const caller = (
   userId: string | null = "owner",
@@ -39,6 +43,23 @@ const caller = (
     req: { ip: null },
   } as Context);
 describe("private cloud connection API", () => {
+  it("guards article verification and never exposes provider failures", async () => {
+    await expect(
+      caller(null).articleStatus({ bookmarkId: "a" }),
+    ).rejects.toThrow();
+    await expect(
+      caller("owner", ["bookmarks:read"]).articleStatus({ bookmarkId: "a" }),
+    ).rejects.toThrow();
+    expect(await caller().articleStatus({ bookmarkId: "a" })).toMatchObject({
+      state: "current",
+    });
+    vi.mocked(checkDriveArticle).mockRejectedValueOnce(
+      new Error("PRIVATE_GOOGLE_RESPONSE"),
+    );
+    await expect(caller().articleStatus({ bookmarkId: "a" })).rejects.toThrow(
+      "Drive 사본을 확인하지 못했습니다.",
+    );
+  });
   it("returns only this user's connection metadata, never refresh tokens or client secrets", async () => {
     const own = await caller().status();
     expect(own.connected).toBe(true);

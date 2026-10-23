@@ -12,6 +12,22 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import GroupPage from "../app/dashboard/groups/[id]";
+import { createGroupDraftStore } from "@karakeep/shared-react/hooks/group-draft-store";
+
+const disk = new Map<string, string>();
+const persistentDrafts = createGroupDraftStore({
+  getString: (k) => disk.get(k),
+  set: (k, v) => {
+    disk.set(k, v);
+  },
+  remove: (k) => {
+    disk.delete(k);
+  },
+  getAllKeys: () => [...disk.keys()],
+});
+vi.mock("@/lib/groupDrafts", () => ({
+  groupDraftStore: () => persistentDrafts,
+}));
 
 const state = vi.hoisted(() => ({
   error: null as Error | null,
@@ -42,7 +58,9 @@ vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   router: { push: vi.fn() },
 }));
-vi.mock("@/lib/settings", () => ({ default: () => ({ settings: {} }) }));
+vi.mock("@/lib/settings", () => ({
+  default: () => ({ settings: { address: "https://example.test" } }),
+}));
 vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
 }));
@@ -91,7 +109,11 @@ vi.mock("@karakeep/shared-react/trpc", () => ({
               id: "group-a",
               name: "테스트 모임",
               description: "",
-              membership: { userId: state.userId, role: "editor" },
+              membership: {
+                userId: state.userId,
+                role: "editor",
+                joinedAt: new Date("2026-10-20T00:00:00Z"),
+              },
               members: [],
             };
           },
@@ -124,6 +146,7 @@ vi.mock("@karakeep/shared-react/trpc", () => ({
 }));
 let client: QueryClient;
 beforeEach(() => {
+  persistentDrafts.clear();
   state.error = null;
   state.userId = "member-a";
   state.save.mockReset();
@@ -151,6 +174,21 @@ async function openEditor() {
 function content() {
   return screen.getByLabelText("공동 노트 내용") as HTMLTextAreaElement;
 }
+it("restores a closed editor only after a successful new membership check", async () => {
+  await openEditor();
+  cleanup();
+  client.clear();
+  state.error = new Error("offline");
+  render(
+    createElement(QueryClientProvider, { client }, createElement(GroupPage)),
+  );
+  await screen.findByRole("alert");
+  expect(screen.queryByLabelText("공동 노트 내용")).toBeNull();
+  state.error = null;
+  fireEvent.click(screen.getByRole("button", { name: "접근 권한 다시 확인" }));
+  fireEvent.click(await screen.findByRole("button", { name: "공동 노트" }));
+  expect(content().value).toBe("내가 작성한 초안");
+});
 it("keeps the draft across group tabs and a temporary failed membership refresh", async () => {
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: "공유 자료" }));

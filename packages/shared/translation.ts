@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { load } from "cheerio";
 import { z } from "zod";
+import type { TranslationMetrics } from "./types/capture-quality";
 
 export const TRANSLATION_VERSION = 5;
 export type TranslationErrorCode =
@@ -19,10 +20,17 @@ export type TranslationErrorCode =
 
 // Never attach a provider error/cause: queues and telemetry persist Error objects.
 export class TranslationError extends Error {
+  metrics?: TranslationMetrics;
   constructor(public readonly code: TranslationErrorCode) {
     super(`Translation failed: ${code}`);
     this.name = "TranslationError";
   }
+}
+
+export function capturedTextLength(html: string) {
+  const $ = load(html, {}, false);
+  $("script,style,noscript,template").remove();
+  return $.root().text().trim().length;
 }
 
 export interface TranslationSegment {
@@ -331,76 +339,94 @@ export async function translateDocument(
       batches.push([segment]);
     } else last.push(segment);
   }
-  if (batches.length > (options.maxChunks ?? 200))
-    throw new TranslationError("too_large");
-  if (segments.length && !provider)
-    throw new TranslationError("provider_not_configured");
-  const results = new Map<number, string>();
-  let requestCount = 0;
-  const inferBatch = async (batch: TranslationSegment[], repair = false) => {
-    if (++requestCount > (options.maxChunks ?? 200))
-      throw new TranslationError("too_large");
-    let raw: unknown;
-    try {
-      raw = await provider!(batch, options.signal, { repair });
-    } catch {
-      throw new TranslationError("provider_failed");
-    }
-    const parsed = translationResponseSchema.safeParse(raw);
-    if (
-      !parsed.success ||
-      parsed.data.segments.length !== batch.length ||
-      parsed.data.segments.some(
-        (segment, i) => segment.id !== batch[i].id || !segment.text.trim(),
-      )
-    )
-      throw new TranslationError("invalid_response");
-    return parsed.data.segments;
+  const metrics: TranslationMetrics = {
+    segments: segments.length,
+    validated: 0,
+    failed: null,
+    requests: 0,
+    repairRequests: 0,
   };
-  const complete = (original: string, translated: string) =>
-    translationFailure(original, translated) === null;
-  for (const [index, batch] of batches.entries()) {
-    options.signal?.throwIfAborted();
-    const output = await inferBatch(batch);
-    let failed = batch.filter(
-      (segment, i) => !complete(segment.text, output[i].text),
-    );
-    for (let attempt = 0; failed.length && attempt < 2; attempt++) {
-      // Repair only failed segments, at most twice. Keep successful chunks in memory and
-      // publish nothing until the entire document passes the same checks.
-      const replacements = new Map(
-        (await inferBatch(failed, true)).map((segment) => [
-          segment.id,
-          segment.text,
-        ]),
-      );
-      for (const segment of output)
-        if (replacements.has(segment.id))
-          segment.text = replacements.get(segment.id)!;
-      failed = batch.filter(
+  try {
+    if (batches.length > (options.maxChunks ?? 200))
+      throw new TranslationError("too_large");
+    if (segments.length && !provider)
+      throw new TranslationError("provider_not_configured");
+    const results = new Map<number, string>();
+    let requestCount = 0;
+    const inferBatch = async (batch: TranslationSegment[], repair = false) => {
+      if (++requestCount > (options.maxChunks ?? 200))
+        throw new TranslationError("too_large");
+      metrics.requests++;
+      if (repair) metrics.repairRequests++;
+      let raw: unknown;
+      try {
+        raw = await provider!(batch, options.signal, { repair });
+      } catch {
+        throw new TranslationError("provider_failed");
+      }
+      const parsed = translationResponseSchema.safeParse(raw);
+      if (
+        !parsed.success ||
+        parsed.data.segments.length !== batch.length ||
+        parsed.data.segments.some(
+          (segment, i) => segment.id !== batch[i].id || !segment.text.trim(),
+        )
+      )
+        throw new TranslationError("invalid_response");
+      return parsed.data.segments;
+    };
+    const complete = (original: string, translated: string) =>
+      translationFailure(original, translated) === null;
+    for (const [index, batch] of batches.entries()) {
+      metrics.failed = null;
+      options.signal?.throwIfAborted();
+      const output = await inferBatch(batch);
+      let failed = batch.filter(
         (segment, i) => !complete(segment.text, output[i].text),
       );
+      for (let attempt = 0; failed.length && attempt < 2; attempt++) {
+        // Repair only failed segments, at most twice. Keep successful chunks in memory and
+        // publish nothing until the entire document passes the same checks.
+        const replacements = new Map(
+          (await inferBatch(failed, true)).map((segment) => [
+            segment.id,
+            segment.text,
+          ]),
+        );
+        for (const segment of output)
+          if (replacements.has(segment.id))
+            segment.text = replacements.get(segment.id)!;
+        failed = batch.filter(
+          (segment, i) => !complete(segment.text, output[i].text),
+        );
+      }
+      metrics.failed = failed.length;
+      metrics.validated += batch.length - failed.length;
+      for (const [i, translated] of output.entries()) {
+        const failure = translationFailure(batch[i].text, translated.text);
+        if (failure) throw new TranslationError(failure);
+        results.set(translated.id, translated.text);
+      }
+      options.onProgress?.(index + 1, batches.length);
     }
-    for (const [i, translated] of output.entries()) {
-      const failure = translationFailure(batch[i].text, translated.text);
-      if (failure) throw new TranslationError(failure);
-      results.set(translated.id, translated.text);
-    }
-    options.onProgress?.(index + 1, batches.length);
+    options.signal?.throwIfAborted();
+    // Publish only after EVERY chunk passes validation. Never return a partly translated body.
+    for (const { slot, ids } of assignments)
+      slot.apply(ids.map((id) => results.get(id)!).join(" "));
+    return {
+      html: $.html(),
+      title,
+      description,
+      status: segments.length ? ("translated" as const) : ("skipped" as const),
+      sourceLanguage: segments.length ? "foreign" : "ko",
+      sourceHash: translationSourceHash(input),
+      version: TRANSLATION_VERSION,
+      metrics: { ...metrics, failed: 0 },
+    };
+  } catch (error) {
+    if (error instanceof TranslationError) error.metrics = { ...metrics };
+    throw error;
   }
-  options.signal?.throwIfAborted();
-  // Publish only after EVERY chunk passes validation. Never return a partly translated body.
-  for (const { slot, ids } of assignments)
-    slot.apply(ids.map((id) => results.get(id)!).join(" "));
-  return {
-    html: $.html(),
-    title,
-    description,
-    status: segments.length ? ("translated" as const) : ("skipped" as const),
-    sourceLanguage: segments.length ? "foreign" : "ko",
-    sourceHash: translationSourceHash(input),
-    version: TRANSLATION_VERSION,
-  };
 }
 
 export async function translatePlainText(

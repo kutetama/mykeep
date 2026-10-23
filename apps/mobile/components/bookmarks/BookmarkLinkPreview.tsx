@@ -49,6 +49,7 @@ import {
 import { getBookmarkRefreshInterval } from "@karakeep/shared/utils/bookmarkUtils";
 
 import BookmarkAssetImage from "./BookmarkAssetImage";
+import CaptureQualityPanel from "./CaptureQualityPanel";
 import BookmarkHtmlHighlighterDom from "./BookmarkHtmlHighlighterDom";
 import { PDFViewer } from "./PDFViewer";
 
@@ -335,6 +336,7 @@ function BookmarkLinkReaderSession({
           )}
         </View>
       )}
+      <CaptureQualityPanel bookmark={displayedBookmarkWithContent} />
       {syncEntry && (
         <View className="gap-2 border-b border-border px-4 py-2">
           <Text
