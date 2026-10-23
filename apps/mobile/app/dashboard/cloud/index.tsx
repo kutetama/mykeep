@@ -9,6 +9,7 @@ import {
 import { Stack, router } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import { driveErrorDescription } from "@karakeep/shared/cloud/drive";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import useAppSettings from "@/lib/settings";
@@ -297,8 +298,7 @@ export default function CloudLibraryScreen() {
           )}
           {status.data?.lastError && (
             <Text className="text-sm text-destructive">
-              서버 업로드를 마치지 못했습니다. Google 권한과 연결 설정을 확인해
-              주세요.
+              {driveErrorDescription(status.data.lastError)}
             </Text>
           )}
           {status.error && (

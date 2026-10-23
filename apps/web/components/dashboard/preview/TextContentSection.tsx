@@ -30,6 +30,11 @@ export function TextContentSection({ bookmark }: { bookmark: ZBookmark }) {
         </div>
       )}
       <div className="mx-auto max-w-3xl px-4 py-4">
+        {bookmark.title && (
+          <h1 className="mb-6 break-words text-2xl font-semibold">
+            {bookmark.title}
+          </h1>
+        )}
         <BookmarkMarkdownComponent>
           {bookmark as ZBookmarkTypeText}
         </BookmarkMarkdownComponent>

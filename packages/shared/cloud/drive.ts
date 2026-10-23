@@ -6,6 +6,7 @@ export class DriveError extends Error {
     public readonly code:
       | "unauthorized"
       | "permission"
+      | "storage_full"
       | "rate_limit"
       | "unavailable"
       | "invalid_data"
@@ -14,6 +15,56 @@ export class DriveError extends Error {
     super(`Google Drive: ${code}`);
     this.name = "DriveError";
   }
+}
+export function driveErrorDescription(code?: string | null) {
+  switch (code) {
+    case "unauthorized":
+      return "Google 연결이 만료됐습니다. 서버에 접속할 수 있을 때 Google 계정을 다시 연결해 주세요.";
+    case "permission":
+      return "Google Drive 파일 접근 권한을 확인해 주세요.";
+    case "storage_full":
+      return "Google Drive 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 동기화해 주세요.";
+    case "rate_limit":
+      return "Google Drive 요청 한도에 잠시 도달했습니다. 잠시 후 다시 동기화해 주세요.";
+    case "invalid_data":
+      return "서재의 전체 자료를 확인하지 못했습니다. 기존 사본은 유지했습니다. 서버 동기화 후 다시 시도해 주세요.";
+    case "too_large":
+      return "한 번에 처리할 수 있는 분량을 넘었습니다. 기존 사본은 유지했습니다.";
+    default:
+      return "Drive와 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 동기화해 주세요. 기존 사본은 유지했습니다.";
+  }
+}
+
+interface RetryTiming {
+  wait: (ms: number) => Promise<void>;
+  random: () => number;
+  now: () => number;
+}
+const defaultTiming: RetryTiming = {
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  random: Math.random,
+  now: Date.now,
+};
+function errorCode(status: number, body: string): DriveError["code"] {
+  if (status === 401) return "unauthorized";
+  if (status === 429) return "rate_limit";
+  if (status !== 403) return "unavailable";
+  try {
+    const data = JSON.parse(body) as {
+      error?: { errors?: { reason?: string }[] };
+    };
+    const reasons = data.error?.errors?.map((e) => e.reason) ?? [];
+    if (reasons.includes("storageQuotaExceeded")) return "storage_full";
+    if (
+      reasons.some(
+        (r) => r === "rateLimitExceeded" || r === "userRateLimitExceeded",
+      )
+    )
+      return "rate_limit";
+  } catch {
+    /* Provider error bodies are never shown to users. */
+  }
+  return "permission";
 }
 const zFile = z.object({
   id: zDriveId,
@@ -29,46 +80,83 @@ export class GoogleDriveClient {
   constructor(
     private readonly token: (refresh?: boolean) => Promise<string>,
     private readonly fetcher: typeof fetch = fetch,
+    private readonly timing: RetryTiming = defaultTiming,
   ) {}
   private async request(
     path: string,
     init: RequestInit = {},
     limit = 8_000_000,
   ) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let response: Response;
+    const replaySafe =
+      !init.method ||
+      ["GET", "HEAD", "PATCH"].includes(init.method.toUpperCase());
+    let retries = 0,
+      refreshed = false,
+      refreshNext = false;
+    for (;;) {
+      let response: Response | undefined;
+      let failure: DriveError;
       try {
+        const accessToken = await this.token(refreshNext);
+        refreshNext = false;
         response = await this.fetcher(`https://www.googleapis.com/${path}`, {
           ...init,
           redirect: "error",
           signal: AbortSignal.timeout(30000),
           headers: {
             ...init.headers,
-            Authorization: `Bearer ${await this.token(attempt > 0)}`,
+            Authorization: `Bearer ${accessToken}`,
           },
         });
+        if (response.status === 401 && !refreshed) {
+          refreshed = true;
+          refreshNext = true;
+          await response.body?.cancel().catch(() => undefined);
+          continue;
+        }
+        if (!response.ok) {
+          // A 403 can mean temporary quota throttling, not missing permission.
+          const body = await response.text();
+          failure = new DriveError(
+            errorCode(response.status, body.slice(0, 65536)),
+          );
+        } else {
+          if (Number(response.headers.get("content-length")) > limit) {
+            await response.body?.cancel().catch(() => undefined);
+            throw new DriveError("too_large");
+          }
+          const text = await response.text();
+          if (text.length > limit) throw new DriveError("too_large");
+          return text;
+        }
       } catch (error) {
-        if (error instanceof DriveError) throw error;
-        throw new DriveError("unavailable");
+        failure =
+          error instanceof DriveError ? error : new DriveError("unavailable");
       }
-      if (response.status === 401 && attempt === 0) continue;
-      if (!response.ok)
-        throw new DriveError(
-          response.status === 401
-            ? "unauthorized"
-            : response.status === 403
-              ? "permission"
-              : response.status === 429
-                ? "rate_limit"
-                : "unavailable",
-        );
-      if (Number(response.headers.get("content-length")) > limit)
-        throw new DriveError("too_large");
-      const text = await response.text();
-      if (text.length > limit) throw new DriveError("too_large");
-      return text;
+      const transient =
+        failure.code === "rate_limit" ||
+        (failure.code === "unavailable" &&
+          (!response ||
+            response.ok ||
+            [500, 502, 503, 504].includes(response.status)));
+      // A POST may have created a file before its response was lost. Do not replay it.
+      if (!replaySafe || !transient || retries >= 2) throw failure;
+      const header = response?.headers.get("retry-after");
+      const retryAfter = header
+        ? /^\d+$/.test(header)
+          ? Number(header) * 1000
+          : Date.parse(header) - this.timing.now()
+        : 0;
+      const backoff =
+        1000 * 2 ** retries + Math.floor(this.timing.random() * 1000);
+      await this.timing.wait(
+        Math.min(
+          30000,
+          Math.max(backoff, Number.isFinite(retryAfter) ? retryAfter : 0),
+        ),
+      );
+      retries++;
     }
-    throw new DriveError("unauthorized");
   }
   private async json(path: string, init: RequestInit = {}) {
     try {

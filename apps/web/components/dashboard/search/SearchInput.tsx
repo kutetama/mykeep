@@ -250,6 +250,7 @@ const SearchInput = React.forwardRef<
               <CommandInput
                 ref={inputRef}
                 placeholder={t(SEARCH_PLACEHOLDERS[searchMode])}
+                aria-label={t(SEARCH_PLACEHOLDERS[searchMode])}
                 value={value}
                 onValueChange={handleValueChange}
                 onCompositionStart={handleCompositionStart}

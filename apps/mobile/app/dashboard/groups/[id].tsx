@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { Text } from "@/components/ui/Text";
@@ -13,12 +13,19 @@ import {
   GroupActivity,
 } from "@/components/groups/GroupPanels";
 export default function GroupPage() {
+  const focused = useIsFocused();
   const { id } = useLocalSearchParams<{ id: string }>();
   const api = useTRPC();
   const group = useQuery(
     api.groups.get.queryOptions(
       { groupId: id },
-      { retry: false, gcTime: 0, refetchInterval: 15_000 },
+      {
+        enabled: focused,
+        subscribed: focused,
+        retry: false,
+        gcTime: 0,
+        refetchInterval: 15_000,
+      },
     ),
   );
   const [tab, setTab] = useState("library");

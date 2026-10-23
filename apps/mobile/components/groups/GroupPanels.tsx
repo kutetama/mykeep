@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Share, Switch, View } from "react-native";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import {
   useInfiniteQuery,
   useMutation,
@@ -338,11 +338,14 @@ export function GroupArticle({
   articleId: string;
   onBack: () => void;
 }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const cache = useQueryClient();
   const args = { groupId: group.id, articleId };
   const query = useQuery(
     api.groups.article.queryOptions(args, {
+      enabled: focused,
+      subscribed: focused,
       gcTime: 0,
       retry: false,
       refetchInterval: 15_000,
@@ -350,6 +353,8 @@ export function GroupArticle({
   );
   const comments = useInfiniteQuery(
     api.groups.comments.infiniteQueryOptions(args, {
+      enabled: focused,
+      subscribed: focused,
       getNextPageParam: (p) => p.nextCursor ?? undefined,
       gcTime: 0,
       retry: false,
@@ -716,6 +721,7 @@ export function GroupActivity({
   group: Group;
   onOpen: (id: string) => void;
 }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const cache = useQueryClient();
   const [only, setOnly] = useState(false);
@@ -723,6 +729,8 @@ export function GroupActivity({
     api.groups.activities.infiniteQueryOptions(
       { groupId: group.id, notificationsOnly: only },
       {
+        enabled: focused,
+        subscribed: focused,
         getNextPageParam: (p) => p.nextCursor ?? undefined,
         gcTime: 0,
         retry: false,

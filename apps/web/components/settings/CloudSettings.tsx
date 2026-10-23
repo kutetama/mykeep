@@ -2,6 +2,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { Button } from "@/components/ui/button";
+import { driveErrorDescription } from "@karakeep/shared/cloud/drive";
 
 export default function CloudSettings() {
   const api = useTRPC();
@@ -39,10 +40,7 @@ export default function CloudSettings() {
             <p role="status">서버에서 Drive로 전체 자료를 올리고 있습니다.</p>
           )}
           {value.lastError && (
-            <p role="alert">
-              최근 업로드를 마치지 못했습니다. Android 앱의 Google 연결과 서버
-              설정을 확인해 주세요.
-            </p>
+            <p role="alert">{driveErrorDescription(value.lastError)}</p>
           )}
           <div className="flex flex-wrap gap-3">
             <Button

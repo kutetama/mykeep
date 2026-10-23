@@ -25,6 +25,7 @@ export default function BookmarkActionBar({
       )}
       <Link
         href={`/dashboard/preview/${bookmark.id}`}
+        aria-label="저장한 글 읽기"
         className={cn(
           buttonVariants({ variant: "ghost" }),
           "px-2 has-[>svg]:px-2",

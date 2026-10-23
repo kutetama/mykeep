@@ -1,10 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { useCaptureQueue } from "./captureQueue";
 import { captureProgress } from "./captureProgress";
 import { useConnectionStatus } from "./useConnectionStatus";
 
 export function useCaptureProgress(scope: string) {
+  const focused = useIsFocused();
   const entries = useCaptureQueue(scope);
   const api = useTRPC();
   const online = useConnectionStatus() === "online";
@@ -16,11 +18,12 @@ export function useCaptureProgress(scope: string) {
     ),
   ];
   const results = useQueries({
+    subscribed: focused,
     queries: ids.map((bookmarkId) =>
       api.bookmarks.getBookmark.queryOptions(
         { bookmarkId },
         {
-          enabled: online,
+          enabled: online && focused,
           retry: false,
           staleTime: 10000,
           refetchInterval: (query) => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView, Share, View } from "react-native";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { researchMarkdown } from "@karakeep/shared/types/research";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { GroupError } from "@/components/groups/GroupUI";
 function Research({ groupId }: { groupId?: string }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const [query, setQuery] = useState("");
   const [question, setQuestion] = useState("");
@@ -19,13 +20,25 @@ function Research({ groupId }: { groupId?: string }) {
   const group = useQuery(
     api.groups.get.queryOptions(
       { groupId: groupId ?? "" },
-      { enabled: !!groupId, retry: false, gcTime: 0, refetchInterval: 15000 },
+      {
+        enabled: !!groupId && focused,
+        subscribed: focused,
+        retry: false,
+        gcTime: 0,
+        refetchInterval: 15000,
+      },
     ),
   );
   const sources = useInfiniteQuery(
     api.research.sources.infiniteQueryOptions(
       { groupId, query },
-      { getNextPageParam: (last) => last.nextCursor, retry: false, gcTime: 0 },
+      {
+        enabled: focused && pick,
+        subscribed: focused,
+        getNextPageParam: (last) => last.nextCursor,
+        retry: false,
+        gcTime: 0,
+      },
     ),
   );
   const ask = useMutation(
@@ -190,6 +203,14 @@ function Research({ groupId }: { groupId?: string }) {
         </Text>
       </Button>
       <GroupError error={ask.error} />
+      {ask.isPending && (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-sm text-muted-foreground"
+        >
+          자료 분량에 따라 최대 2분 정도 걸릴 수 있습니다.
+        </Text>
+      )}
       {result && (
         <View className="gap-4">
           <Text className="text-xl font-semibold">

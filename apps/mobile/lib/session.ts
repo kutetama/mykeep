@@ -14,6 +14,7 @@ import { forgetDriveIdentity } from "./googleDrive";
 import { clearCaptureQueue } from "./captureQueue";
 import { clearEditQueue } from "./editQueue";
 import { clearReadingHistory } from "./readingHistory";
+import { clearReadingPositions } from "./readingPositions";
 
 export function useSession() {
   const { settings, setSettings } = useAppSettings();
@@ -30,6 +31,7 @@ export function useSession() {
     clearCaptureQueue();
     clearEditQueue();
     clearReadingHistory();
+    clearReadingPositions();
     if (settings.apiKeyId) {
       deleteKey({ id: settings.apiKeyId });
     }

@@ -548,6 +548,7 @@ export default function BookmarkOptions({
         <DropdownMenuTrigger asChild>
           {trigger ?? (
             <Button
+              aria-label={t("actions.more")}
               variant="ghost"
               className="px-1 focus-visible:ring-0 has-[>svg]:px-1"
             >

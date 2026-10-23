@@ -64,6 +64,11 @@ import {
   zUpdateBookmarksRequestSchema,
 } from "@karakeep/shared/types/bookmarks";
 import { ANCHOR_TEXT_MAX_LENGTH } from "@karakeep/shared/utils/reading-progress-dom";
+import {
+  zReadingReconcile,
+  sameReadingPosition,
+} from "@karakeep/shared/types/readingProgress";
+import type { ReadingReconcileResult } from "@karakeep/shared/types/readingProgress";
 import { normalizeTagName } from "@karakeep/shared/utils/tag";
 import { getVectorStoreClient } from "@karakeep/shared/vectorStore";
 
@@ -974,6 +979,72 @@ export const bookmarksAppRouter = router({
             modifiedAt: new Date(),
           },
         });
+    }),
+  reconcileReadingProgress: bookmarksProcedure
+    .input(zReadingReconcile)
+    .use(ensureBookmarkAccess)
+    .mutation(({ input, ctx }): ReadingReconcileResult => {
+      return ctx.db.transaction(
+        (tx) => {
+          if (
+            !tx
+              .select({ id: bookmarkLinks.id })
+              .from(bookmarkLinks)
+              .where(eq(bookmarkLinks.id, input.bookmarkId))
+              .get()
+          ) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Reading progress requires a link bookmark",
+            });
+          }
+          const stored = tx
+            .select()
+            .from(userReadingProgress)
+            .where(
+              and(
+                eq(userReadingProgress.bookmarkId, input.bookmarkId),
+                eq(userReadingProgress.userId, ctx.user.id),
+              ),
+            )
+            .get();
+          const current = stored
+            ? {
+                offset: stored.readingProgressOffset,
+                anchor: stored.readingProgressAnchor,
+                percent: stored.readingProgressPercent,
+              }
+            : null;
+          // Retry after a lost response is safe; a different device's position
+          // must never be overwritten by an old offline snapshot.
+          if (sameReadingPosition(current, input.position))
+            return { status: "applied", current };
+          if (!sameReadingPosition(current, input.base))
+            return { status: "conflict", current };
+          const value = {
+            readingProgressOffset: input.position.offset,
+            readingProgressAnchor: input.position.anchor,
+            readingProgressPercent: input.position.percent,
+            modifiedAt: new Date(),
+          };
+          tx.insert(userReadingProgress)
+            .values({
+              bookmarkId: input.bookmarkId,
+              userId: ctx.user.id,
+              ...value,
+            })
+            .onConflictDoUpdate({
+              target: [
+                userReadingProgress.bookmarkId,
+                userReadingProgress.userId,
+              ],
+              set: value,
+            })
+            .run();
+          return { status: "applied", current: input.position };
+        },
+        { behavior: "immediate" },
+      );
     }),
   getReadingProgress: bookmarksProcedure
     .input(

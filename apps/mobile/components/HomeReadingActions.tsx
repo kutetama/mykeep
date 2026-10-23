@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { useCaptureProgress } from "@/lib/useCaptureProgress";
@@ -11,6 +11,7 @@ import { Button } from "./ui/Button";
 import { Text } from "./ui/Text";
 
 export default function HomeReadingActions({ scope }: { scope: string }) {
+  const focused = useIsFocused();
   const api = useTRPC();
   const online = useConnectionStatus() === "online";
   const progress = useCaptureProgress(scope);
@@ -30,7 +31,8 @@ export default function HomeReadingActions({ scope }: { scope: string }) {
     api.rediscovery.feed.queryOptions(
       { view: "due", cursor: 0 },
       {
-        enabled: online,
+        enabled: online && focused,
+        subscribed: focused,
         retry: false,
         staleTime: 30000,
         refetchInterval: 60000,

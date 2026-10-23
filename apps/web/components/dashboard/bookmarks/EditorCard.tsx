@@ -1,5 +1,5 @@
 import type { SubmitErrorHandler, SubmitHandler } from "react-hook-form";
-import React, { useImperativeHandle, useRef } from "react";
+import React, { useId, useImperativeHandle, useRef } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { Form, FormControl, FormItem } from "@/components/ui/form";
 import { Kbd } from "@/components/ui/kbd";
@@ -33,6 +33,7 @@ interface MultiUrlImportState {
 export default function EditorCard({ className }: { className?: string }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputLabelId = useId();
 
   const [multiUrlImportState, setMultiUrlImportState] =
     React.useState<MultiUrlImportState | null>(null);
@@ -196,7 +197,9 @@ export default function EditorCard({ className }: { className?: string }) {
         onSubmit={form.handleSubmit(onSubmit, onError)}
       >
         <div className="flex justify-between">
-          <p className="text-sm">{t("editor.new_item")}</p>
+          <p id={inputLabelId} className="text-sm">
+            {t("editor.new_item")}
+          </p>
           <span className="hidden sm:inline">
             <Kbd>⌘ + E</Kbd>
           </span>
@@ -205,6 +208,7 @@ export default function EditorCard({ className }: { className?: string }) {
         <FormItem className="flex-1">
           <FormControl>
             <Textarea
+              aria-labelledby={inputLabelId}
               ref={inputRef}
               disabled={isPending}
               className={cn(

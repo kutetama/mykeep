@@ -1,9 +1,15 @@
 import { useMemo } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpLink,
+  splitLink,
+} from "@trpc/client";
 import superjson from "superjson";
 
 import type { AppRouter } from "@karakeep/trpc/routers/_app";
+import { deadlineFetch } from "@karakeep/shared/utils/deadline-fetch";
 
 import { TRPC_MAX_URL_LENGTH_EXTERNAL, TRPCProvider } from "../trpc";
 
@@ -40,54 +46,28 @@ function getQueryClient() {
 }
 
 export function getTRPCClient(settings: Settings) {
+  const common = {
+    url: `${settings.address}/api/trpc`,
+    transformer: superjson,
+    headers: () => ({
+      ...(settings.apiKey
+        ? { Authorization: `Bearer ${settings.apiKey}` }
+        : {}),
+      ...settings.customHeaders,
+    }),
+  };
   return createTRPCClient<AppRouter>({
     links: [
-      httpBatchLink({
-        url: `${settings.address}/api/trpc`,
-        maxURLLength: TRPC_MAX_URL_LENGTH_EXTERNAL,
-        fetch: (url, options) => {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 30_000);
-
-          // Forward any existing abort signal from tRPC / React Query
-          const externalSignal = options?.signal as AbortSignal | undefined;
-          let onAbort: (() => void) | undefined;
-          if (externalSignal) {
-            if (externalSignal.aborted) {
-              controller.abort(externalSignal.reason);
-            } else {
-              onAbort = () => controller.abort(externalSignal.reason);
-              externalSignal.addEventListener("abort", onAbort);
-            }
-          }
-
-          return fetch(url, {
-            ...options,
-            signal: controller.signal,
-          }).then(
-            (response) => {
-              clearTimeout(timeout);
-              if (onAbort)
-                externalSignal!.removeEventListener("abort", onAbort);
-              return response;
-            },
-            (error) => {
-              clearTimeout(timeout);
-              if (onAbort)
-                externalSignal!.removeEventListener("abort", onAbort);
-              throw error;
-            },
-          );
-        },
-        headers() {
-          return {
-            ...(settings.apiKey
-              ? { Authorization: `Bearer ${settings.apiKey}` }
-              : {}),
-            ...settings.customHeaders,
-          };
-        },
-        transformer: superjson,
+      splitLink({
+        // The server allows 90 seconds for grounded generation. Keep it out of
+        // ordinary batches so slow inference cannot hold up saves or navigation.
+        condition: (op) => op.path === "research.ask",
+        true: httpLink({ ...common, fetch: deadlineFetch(120000) }),
+        false: httpBatchLink({
+          ...common,
+          maxURLLength: TRPC_MAX_URL_LENGTH_EXTERNAL,
+          fetch: deadlineFetch(30000),
+        }),
       }),
     ],
   });

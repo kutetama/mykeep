@@ -34,7 +34,11 @@ import {
   useDeleteHighlight,
   useUpdateHighlight,
 } from "@karakeep/shared-react/hooks/highlights";
-import { useReadingProgress } from "@karakeep/shared-react/hooks/reading-progress";
+import { useMobileReadingProgress } from "@/lib/useMobileReadingProgress";
+import {
+  resolveReadingConflict,
+  retryReadingPosition,
+} from "@/lib/readingPositions";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { BookmarkTypes, ZBookmark } from "@karakeep/shared/types/bookmarks";
 import {
@@ -124,6 +128,23 @@ export function BookmarkLinkReaderPreview({
 }: {
   bookmark: ZBookmark;
 }) {
+  const [session, setSession] = useState(0);
+  return (
+    <BookmarkLinkReaderSession
+      key={`${bookmark.id}:${session}`}
+      bookmark={bookmark}
+      onPositionChosen={() => setSession((value) => value + 1)}
+    />
+  );
+}
+
+function BookmarkLinkReaderSession({
+  bookmark,
+  onPositionChosen,
+}: {
+  bookmark: ZBookmark;
+  onPositionChosen: () => void;
+}) {
   const { isDarkColorScheme: isDark } = useColorScheme();
   const { settings: readerSettings } = useReaderSettings();
   const { settings } = useAppSettings();
@@ -193,9 +214,8 @@ export function BookmarkLinkReaderPreview({
     readingProgressAnchor,
     onSavePosition,
     onScrollPositionChange,
-  } = useReadingProgress({
-    bookmarkId: bookmark.id,
-  });
+    syncEntry,
+  } = useMobileReadingProgress(getOfflineLibraryScope(settings), bookmark.id);
 
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
@@ -303,6 +323,72 @@ export function BookmarkLinkReaderPreview({
               <Text className="text-sm">
                 {isExporting ? "준비 중…" : "Markdown 복사"}
               </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {syncEntry && (
+        <View className="gap-2 border-b border-border px-4 py-2">
+          <Text
+            accessibilityLiveRegion={
+              syncEntry.state === "conflict" || syncEntry.state === "blocked"
+                ? "polite"
+                : "none"
+            }
+            className="text-xs text-muted-foreground"
+          >
+            {syncEntry.state === "conflict"
+              ? `다른 기기의 읽기 위치(${syncEntry.remote?.percent ?? 0}%)와 다릅니다. 이 기기의 위치(${syncEntry.position?.percent ?? 0}%)도 보관 중입니다.`
+              : syncEntry.state === "blocked"
+                ? "읽기 위치는 이 기기에 저장됐습니다. 계정이나 자료 접근을 확인한 뒤 다시 연결해 주세요."
+                : syncEntry.state === "pending"
+                  ? "읽기 위치 저장됨 · 연결되면 동기화"
+                  : "읽기 위치 동기화됨"}
+          </Text>
+          {syncEntry.state === "conflict" && (
+            <View className="flex-row flex-wrap gap-2">
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-11 justify-center rounded-md border border-border px-3"
+                onPress={() => {
+                  resolveReadingConflict(
+                    getOfflineLibraryScope(settings),
+                    bookmark.id,
+                    "local",
+                  );
+                  onPositionChosen();
+                }}
+              >
+                <Text>이 기기 위치 사용</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-11 justify-center rounded-md border border-border px-3"
+                onPress={() => {
+                  resolveReadingConflict(
+                    getOfflineLibraryScope(settings),
+                    bookmark.id,
+                    "remote",
+                  );
+                  onPositionChosen();
+                }}
+              >
+                <Text>다른 기기 위치 사용</Text>
+              </Pressable>
+            </View>
+          )}
+          {syncEntry.state === "blocked" && (
+            <Pressable
+              accessibilityRole="button"
+              className="min-h-11 justify-center self-start rounded-md border border-border px-3"
+              onPress={() =>
+                retryReadingPosition(
+                  getOfflineLibraryScope(settings),
+                  bookmark.id,
+                )
+              }
+            >
+              <Text>동기화 재시도</Text>
             </Pressable>
           )}
         </View>

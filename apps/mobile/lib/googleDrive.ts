@@ -5,10 +5,15 @@ import {
 } from "@react-native-google-signin/google-signin";
 import * as Crypto from "expo-crypto";
 import { z } from "zod";
-import { GoogleDriveClient, DriveError } from "@karakeep/shared/cloud/drive";
+import {
+  GoogleDriveClient,
+  DriveError,
+  driveErrorDescription,
+} from "@karakeep/shared/cloud/drive";
 import { DRIVE_SCOPE, zDriveId } from "@karakeep/shared/cloud/types";
 import { readCloudLibrary } from "@karakeep/shared/cloud/sync";
 import * as SecureStore from "./secureStorage";
+import { withRequestDeadline } from "./requestDeadline";
 import {
   commitCloudLibrary,
   getCloudArticle,
@@ -72,16 +77,33 @@ export async function authorizeDrive(clientId: string) {
     googleUserId: result.data.user.id,
   };
 }
-let running: Promise<void> | undefined;
+const running = new Map<string, Promise<void>>();
 export function syncDriveLibrary(
   identity: DriveIdentity,
   onProgress?: (done: number, total: number) => void,
 ) {
-  if (running) return running;
-  running = (async () => {
-    const generation = sessionGeneration;
+  const generation = sessionGeneration;
+  const jobKey = JSON.stringify([
+    generation,
+    identity.scope,
+    identity.googleUserId,
+    identity.libraryId,
+    identity.folderId,
+    identity.clientId,
+  ]);
+  const previous = running.get(jobKey);
+  if (previous) return previous;
+  const assertCurrent = () => {
+    if (generation !== sessionGeneration) throw new DriveError("unauthorized");
+  };
+  const task = (async () => {
+    assertCurrent();
     configure(identity.clientId);
-    const response = await GoogleSignin.signInSilently();
+    const response = await withRequestDeadline(
+      GoogleSignin.signInSilently(),
+      20000,
+    );
+    assertCurrent();
     if (
       response.type !== "success" ||
       response.data.user.id !== identity.googleUserId
@@ -89,11 +111,20 @@ export function syncDriveLibrary(
       throw new DriveError("unauthorized");
     let previousToken: string | undefined;
     const drive = new GoogleDriveClient(async (refresh) => {
+      assertCurrent();
       if (refresh && previousToken)
-        await GoogleSignin.clearCachedAccessToken(previousToken);
+        await withRequestDeadline(
+          GoogleSignin.clearCachedAccessToken(previousToken),
+          20000,
+        );
+      assertCurrent();
       if (GoogleSignin.getCurrentUser()?.user.id !== identity.googleUserId)
         throw new DriveError("unauthorized");
-      previousToken = (await GoogleSignin.getTokens()).accessToken;
+      const tokens = await withRequestDeadline(GoogleSignin.getTokens(), 20000);
+      assertCurrent();
+      if (GoogleSignin.getCurrentUser()?.user.id !== identity.googleUserId)
+        throw new DriveError("unauthorized");
+      previousToken = tokens.accessToken;
       return previousToken;
     });
     const result = await readCloudLibrary({
@@ -103,7 +134,9 @@ export function syncDriveLibrary(
       cached: (id, revision) => getCloudArticle(identity.scope, id, revision),
       sha256: (text) =>
         Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
-      onProgress,
+      onProgress: (done, total) => {
+        if (generation === sessionGeneration) onProgress?.(done, total);
+      },
     });
     // A logout or account switch during download must not publish the old account.
     const current = await loadDriveIdentity(identity.scope);
@@ -120,23 +153,16 @@ export function syncDriveLibrary(
       result.knowledge,
     );
     markCloudChecked(identity.scope);
-  })().finally(() => {
-    running = undefined;
-  });
-  return running;
+  })();
+  running.set(jobKey, task);
+  void task
+    .finally(() => {
+      if (running.get(jobKey) === task) running.delete(jobKey);
+    })
+    .catch(() => undefined);
+  return task;
 }
 export function driveErrorMessage(error: unknown) {
-  if (error instanceof DriveError) {
-    if (error.code === "unauthorized")
-      return "Google 연결이 만료됐습니다. 서버에 접속할 수 있을 때 다시 연결해 주세요.";
-    if (error.code === "permission")
-      return "Google Drive 권한 또는 저장 공간을 확인해 주세요.";
-    if (error.code === "rate_limit")
-      return "Google Drive 요청이 많습니다. 잠시 후 다시 시도해 주세요.";
-    if (error.code === "invalid_data")
-      return "서재의 전체 자료를 확인하지 못했습니다. 기존 기기 사본은 유지했습니다. 서버 동기화 후 다시 시도해 주세요.";
-    if (error.code === "too_large")
-      return "기기에서 한 번에 가져올 수 있는 분량을 넘었습니다. 기존 사본은 유지했습니다.";
-  }
+  if (error instanceof DriveError) return driveErrorDescription(error.code);
   return "Drive와 동기화하지 못했습니다. 인터넷 연결과 Google 앱 등록을 확인해 주세요. 기존 기기 사본은 유지했습니다.";
 }
