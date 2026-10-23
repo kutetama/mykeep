@@ -50,8 +50,68 @@ function ownedRuntime() {
   return state;
 }
 
+function runtimeState(pid) {
+  try {
+    const state = JSON.parse(
+      readFileSync(resolve(root, ".local/runtime.json"), "utf8"),
+    );
+    return state.ownerPid === pid ? state : null;
+  } catch {
+    return null;
+  }
+}
+
+async function serviceStatus(current) {
+  const state = current ? runtimeState(current.pid) : null;
+  const components = (state?.components ?? []).map((component) => {
+    let alive = false;
+    if (Number.isSafeInteger(component.pid) && component.pid > 0) {
+      try {
+        process.kill(component.pid, 0);
+        alive = true;
+      } catch {
+        /* Process has exited. */
+      }
+    }
+    return { name: component.name, pid: component.pid, alive };
+  });
+  const port = new URL(process.env.NEXTAUTH_URL).port || "3000";
+  const healthy = async (url) => {
+    try {
+      return (await fetch(url, { signal: AbortSignal.timeout(2000) })).ok;
+    } catch {
+      return false;
+    }
+  };
+  const [web, search] = current
+    ? await Promise.all([
+        healthy(`http://127.0.0.1:${port}/signin`),
+        process.env.MEILI_ADDR
+          ? healthy(`${process.env.MEILI_ADDR.replace(/\/$/, "")}/health`)
+          : Promise.resolve(true),
+      ])
+    : [false, false];
+  const ready =
+    !!current &&
+    state?.phase === "running" &&
+    components.length >= 2 &&
+    components.every((component) => component.alive) &&
+    web &&
+    search;
+  return {
+    supervisorPid: current?.pid ?? null,
+    phase: current ? (state?.phase ?? "starting") : "stopped",
+    generation: state?.generation ?? null,
+    components,
+    checks: { web, search },
+    ready,
+  };
+}
+
 const current = ownedRuntime();
-if (action === "stop") {
+if (action === "status") {
+  console.log(JSON.stringify(await serviceStatus(current), null, 2));
+} else if (action === "stop") {
   if (current)
     execFileSync("taskkill.exe", ["/PID", String(current.pid), "/T", "/F"], {
       windowsHide: true,
@@ -61,7 +121,12 @@ if (action === "stop") {
   console.log("Karakeep stopped. Saved data was preserved.");
 } else if (action === "start") {
   if (current) {
-    console.log(`Karakeep is already running: ${process.env.NEXTAUTH_URL}`);
+    const status = await serviceStatus(current);
+    console.log(
+      status.ready
+        ? `Karakeep is ready: ${process.env.NEXTAUTH_URL}`
+        : `Karakeep supervisor is running (${status.phase}); startup or recovery is not yet confirmed.`,
+    );
   } else {
     mkdirSync(dirname(statePath), { recursive: true });
     const output = openSync(resolve(root, ".local/service.log"), "a");
@@ -90,18 +155,13 @@ if (action === "stop") {
     closeSync(output);
     closeSync(errors);
     let ready = false;
-    for (let attempt = 0; attempt < 30; attempt++) {
-      try {
-        const response = await fetch(
-          new URL("/signin", process.env.NEXTAUTH_URL),
-          { signal: AbortSignal.timeout(2000) },
-        );
-        if (response.ok) {
-          ready = true;
-          break;
-        }
-      } catch {
-        /* Wait for migration and Next startup. */
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      const running = ownedRuntime();
+      if (!running) break;
+      if ((await serviceStatus(running)).ready) {
+        ready = true;
+        break;
       }
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
@@ -112,4 +172,4 @@ if (action === "stop") {
       process.exitCode = 1;
     } else console.log(`Karakeep is ready: ${process.env.NEXTAUTH_URL}`);
   }
-} else throw new Error("Use start or stop.");
+} else throw new Error("Use start, stop or status.");

@@ -12,6 +12,12 @@ Karakeep v0.34.1을 기반으로 만든 개인용 초기 버전이다. 링크를
 4. 번역본의 **Markdown** 버튼으로 본문·출처·요약·태그·하이라이트·메모를 한 파일로 내려받아 옵시디언에서 연다.
 5. 종료할 때는 `Stop-Karakeep.cmd`를 실행한다. 저장한 데이터는 유지된다.
 
+`Status-Karakeep.cmd` 또는 `node scripts/local-service.mjs status`로 실행 상태를 확인한다. `ready: true`는 관리 중인 프로세스가 살아 있고 로컬 웹·검색 응답이 정상이라는 뜻이다. 외부 VPN이나 휴대폰에서 접속된다는 검사는 아니다.
+
+배포용 실행은 웹·워커·관리 중인 검색 프로세스가 예기치 않게 종료되면 남은 프로세스를 정리하고 함께 다시 시작한다. 반복 실패 시 1초부터 최대 60초까지 재시도 간격을 늘린다. 진행 상태와 프로세스 ID는 `.local/runtime.json`에 기록한다. 명시적인 종료는 재시작하지 않는다. 개발 실행과 `node scripts/run-local.mjs --production --no-restart`는 자동 복구하지 않는다.
+
+자동 복구는 실행 관리 프로세스가 살아 있을 때 구성 요소 종료를 처리한다. 관리 프로세스 자체의 강제 종료·노트북 재부팅·전원 꺼짐에서 자동으로 켜지는 기능은 아니다. Windows 자동 시작·전원 설정은 변경하지 않았다.
+
 노트북 전원·네트워크·절전 상태에 따라 접속 가능 여부가 달라진다. 현재 LAN 시험 환경은 외부 이동통신 접속이나 HTTPS 상시 서비스가 아니다. 재부팅 후에는 시작 파일을 다시 실행한다. 자동 시작·절전 설정·공유기 포트 전달은 변경하지 않았다.
 
 주소가 바뀌면 `.env.local`의 `NEXTAUTH_URL`을 수정하고 서비스를 다시 시작한다. 포트는 URL에서 읽는다. 3000 포트를 다른 앱이 사용 중이라면 먼저 충돌을 해결한다. 서비스 기록은 `.local/service.log`, `.local/service-error.log`에 있다.
@@ -113,6 +119,7 @@ pnpm --config.verify-deps-before-run=false exec vitest run routers/discovery.tes
 pnpm --config.verify-deps-before-run=false exec vitest run routers/knowledge.test.ts
 # 저장소 루트
 node --test scripts/remote-access.test.mjs
+node --test scripts/local-runtime.test.mjs
 ```
 
 번역 단위 검사, 실제 SQLite 저장 경계 검사, 북마크·내보내기 접근 권한·메모 보존 검사를 제공한다. 웹·모바일·워커·tRPC 타입 검사와 웹·워커 빌드를 확인했다. `scripts/verify-e2e.mjs`는 실행 중인 서버에 별도 검증 계정을 생성해 실제 번역·중복 저장·한국어 검색·자동 요약·Markdown 다운로드를 검사한다. 기본 대상은 로컬 서버이며 다른 주소는 `VERIFY_ORIGIN`으로 지정한다. 검증 계정과 자료가 생성되므로 개인 운영 계정과 구분해 사용한다. 결과는 Git에서 제외한 `.local/verification.json`에 기록한다.
@@ -122,6 +129,8 @@ node --test scripts/remote-access.test.mjs
 `node scripts/verify-capture.mjs`는 별도 검증 계정을 만들고 공유 수신·로그인 후 복원·본문 비보관·잘못된 입력 차단·자동 저장 방지를 실제 HTTP 요청으로 검사한다. 결과는 `.local/capture-verification.json`에 저장한다. OS의 공유 메뉴를 직접 조작하는 검사는 아니다.
 
 `node scripts/verify-knowledge.mjs`는 검증 계정과 목록·자료를 만들고 노트 저장·버전 충돌·출처 제거·접근 권한·Markdown을 실제 서버에서 검사한다. 결과는 `.local/knowledge-verification.json`에 저장한다. 지식 노트와 접속 준비의 추가 점검은 [2026-10-23 점검 기록](docs/QA_2026-10-23.md)을 따른다.
+
+`node scripts/verify-local-recovery.mjs`는 **기존 계정이 없는 기본 로컬 시험 환경**에서만 실행한다. 이 작업공간의 관리 프로세스·실행 파일·부모 PID를 확인한 다음 웹·워커·검색을 각각 종료해 복구를 검사한다. 매번 새 개인 메모를 저장하고 검색되는지 확인하며, 명시적 종료·재시작과 임시 계정 정리도 수행한다. 결과는 `.local/recovery-verification.json`에 있다. 외부 서버와 Windows의 네트워크·절전 설정을 변경하지 않는다.
 
 백업할 때는 서비스를 종료한 뒤 `.local/data`와 `.env.local`을 별도로 안전하게 복사한다. 검색 인덱스는 재구성할 수 있다. `.local`의 데이터·실행 파일·검증 계정·로그를 Git에 넣지 않는다.
 
