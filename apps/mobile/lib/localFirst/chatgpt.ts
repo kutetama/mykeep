@@ -57,6 +57,20 @@ export interface ChatGptDependencies {
   ) => Promise<boolean>;
 }
 
+export interface ChatGptStreamDiagnostic {
+  bytes: number;
+  events: number;
+  completed: boolean;
+  textCharacters: number;
+  phase:
+    | "none"
+    | "created"
+    | "in_progress"
+    | "text"
+    | "text_done"
+    | "completed"
+    | "other";
+}
 // Keep diagnostic metadata, never raw provider text (it may contain credentials).
 export class ChatGptError extends Error {
   constructor(
@@ -66,6 +80,7 @@ export class ChatGptError extends Error {
     readonly requestId?: string,
     readonly shape?: string,
     readonly param?: string,
+    readonly diagnostic?: ChatGptStreamDiagnostic,
   ) {
     super(message);
     this.name = "ChatGptError";
@@ -812,23 +827,63 @@ export class ChatGptClient {
           let buffer = "",
             output = "",
             received = 0,
-            completed = false;
-          const consume = (block: string) => {
-            const data = block
-              .split(/\r?\n/)
-              .filter((s) => s.startsWith("data:"))
-              .map((s) => s.slice(5).trimStart())
-              .join("\n");
+            completed = false,
+            events = 0,
+            refused = false;
+          let phase: ChatGptStreamDiagnostic["phase"] = "none";
+          const parts = new Map<
+            string,
+            { output: number; content: number; text: string }
+          >();
+          const textFromParts = () =>
+            [...parts.values()]
+              .sort((a, b) => a.output - b.output || a.content - b.content)
+              .map((part) => part.text)
+              .join("");
+          const streamFailure = (message: string, code: string) => {
+            const diagnostic: ChatGptStreamDiagnostic = {
+              bytes: received,
+              events,
+              completed,
+              textCharacters: output.length,
+              phase,
+            };
+            return new ChatGptError(
+              `${message}\n진단 CG15: HTTP ${response.status} · ${received}B · 이벤트 ${events} · 완료 ${completed ? "있음" : "없음"} · 본문 ${output.length}자 · ${phase}`,
+              response.status,
+              code,
+              requestId(response),
+              format === "detect" ? "empty" : format,
+              undefined,
+              diagnostic,
+            );
+          };
+          const consume = (data: string) => {
             if (!data || data === "[DONE]") return;
             const parsed = z
               .object({ type: z.string() })
               .passthrough()
               .safeParse(json(data));
             if (!parsed.success)
-              throw new ChatGptError(
+              throw streamFailure(
                 "ChatGPT 번역 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+                "stream_invalid_event",
               );
             const event = parsed.data;
+            events += 1;
+            // Never put arbitrary provider strings into diagnostics.
+            phase =
+              event.type === "response.created"
+                ? "created"
+                : event.type === "response.in_progress"
+                  ? "in_progress"
+                  : event.type === "response.output_text.delta"
+                    ? "text"
+                    : event.type === "response.output_text.done"
+                      ? "text_done"
+                      : event.type === "response.completed"
+                        ? "completed"
+                        : "other";
             if (event.type === "response.failed") {
               const failed = z
                 .object({ error: z.unknown().optional() })
@@ -845,12 +900,42 @@ export class ChatGptClient {
               throw new ChatGptError(
                 "ChatGPT 번역이 끝까지 완료되지 않았습니다. 원문은 유지됩니다.",
               );
-            if (event.type === "response.output_text.delta") {
-              if (typeof event.delta !== "string")
-                throw new ChatGptError(
+            if (
+              event.type === "response.refusal.done" ||
+              event.type === "response.refusal.delta"
+            )
+              refused = true;
+            if (
+              event.type === "response.output_text.delta" ||
+              event.type === "response.output_text.done"
+            ) {
+              const text =
+                event.type === "response.output_text.done"
+                  ? event.text
+                  : event.delta;
+              const indices = z
+                .object({
+                  output_index: z.number().int().nonnegative().optional(),
+                  content_index: z.number().int().nonnegative().optional(),
+                })
+                .safeParse(event);
+              if (typeof text !== "string" || !indices.success)
+                throw streamFailure(
                   "ChatGPT 번역 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+                  "stream_invalid_text",
                 );
-              output += event.delta;
+              const outputIndex = indices.data.output_index ?? 0;
+              const contentIndex = indices.data.content_index ?? 0;
+              const key = `${outputIndex}/${contentIndex}`;
+              parts.set(key, {
+                output: outputIndex,
+                content: contentIndex,
+                text:
+                  event.type === "response.output_text.done"
+                    ? text
+                    : (parts.get(key)?.text ?? "") + text,
+              });
+              output = textFromParts();
             }
             if (event.type === "response.completed") {
               if (event.response !== undefined) {
@@ -876,11 +961,18 @@ export class ChatGptClient {
                   })
                   .safeParse(event.response);
                 if (!result.success)
-                  throw new ChatGptError(
+                  throw streamFailure(
                     "ChatGPT 번역 완료 응답이 올바르지 않습니다.",
+                    "stream_invalid_completion",
                   );
                 // The canonical response can arrive without earlier text deltas.
-                if (result.data.output !== undefined)
+                if (result.data.output !== undefined) {
+                  refused = result.data.output.some(
+                    (item) =>
+                      item.type === "message" &&
+                      item.role === "assistant" &&
+                      item.content?.some((part) => part.type === "refusal"),
+                  );
                   output = result.data.output
                     .filter(
                       (item) =>
@@ -890,8 +982,45 @@ export class ChatGptClient {
                     .filter((part) => part.type === "output_text")
                     .map((part) => part.text ?? "")
                     .join("");
+                }
               }
               completed = true;
+            }
+          };
+          let dataLines: string[] = [],
+            firstLine = true;
+          const consumeLine = (rawLine: string) => {
+            const line = firstLine ? rawLine.replace(/^\uFEFF/, "") : rawLine;
+            firstLine = false;
+            if (!line) {
+              const data = dataLines.join("\n");
+              dataLines = [];
+              consume(data);
+            } else if (line.startsWith("data:")) {
+              const value = line.slice(5);
+              dataLines.push(value.startsWith(" ") ? value.slice(1) : value);
+            }
+          };
+          const drain = (final = false) => {
+            let index: number;
+            while (!completed && (index = buffer.search(/[\r\n]/)) >= 0) {
+              // A CR at the end of a chunk may be half of a CRLF delimiter.
+              if (
+                !final &&
+                buffer[index] === "\r" &&
+                index === buffer.length - 1
+              )
+                break;
+              const width =
+                buffer[index] === "\r" && buffer[index + 1] === "\n" ? 2 : 1;
+              const line = buffer.slice(0, index);
+              buffer = buffer.slice(index + width);
+              consumeLine(line);
+            }
+            if (final && !completed) {
+              if (buffer) consumeLine(buffer);
+              buffer = "";
+              consumeLine("");
             }
           };
           try {
@@ -914,12 +1043,7 @@ export class ChatGptClient {
                 continue;
               }
               if (format !== "sse") continue;
-              let match: RegExpMatchArray | null;
-              while (!completed && (match = buffer.match(/\r?\n\r?\n/))) {
-                const index = match.index!;
-                consume(buffer.slice(0, index));
-                buffer = buffer.slice(index + match[0].length);
-              }
+              drain();
             }
             if (format === "json") {
               const data = json(buffer);
@@ -932,10 +1056,27 @@ export class ChatGptClient {
               // A plain JSON response is not a terminal SSE completion event.
               throw unexpected("json");
             }
-            if (!completed && buffer.trim()) consume(buffer);
-            if (!completed || !output.trim())
-              throw new ChatGptError(
-                "ChatGPT 번역이 중단되었습니다. 완성본을 저장하지 않았습니다.",
+            if (!completed) drain(true);
+            if (!completed)
+              throw streamFailure(
+                received === 0
+                  ? "ChatGPT 응답이 비어 있습니다. 번역문을 저장하지 않았습니다."
+                  : "ChatGPT 완료 신호를 받기 전에 연결이 끝났습니다. 번역문을 저장하지 않았습니다.",
+                received === 0
+                  ? "stream_empty"
+                  : events === 0
+                    ? "stream_no_events"
+                    : "stream_incomplete",
+              );
+            if (refused)
+              throw streamFailure(
+                "ChatGPT가 이 번역 요청을 거절했습니다. 원문은 유지됩니다.",
+                "output_refused",
+              );
+            if (!output.trim())
+              throw streamFailure(
+                "ChatGPT가 응답을 완료했지만 번역 본문이 없습니다. 원문은 유지됩니다.",
+                "output_empty",
               );
             return output;
           } finally {
