@@ -7,13 +7,19 @@ import { Text } from "@/components/ui/Text";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import {
+  localGeneration,
+  deleteLocal,
   editLocal,
   localSetting,
   setLocalSetting,
   useLocalRecords,
 } from "@/lib/localFirst/store";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
-import { useLocalJobStatus, processLocalQueue } from "@/lib/localFirst/native";
+import {
+  translateLocalRecord,
+  useLocalJobStatus,
+  processLocalQueue,
+} from "@/lib/localFirst/native";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import useAppSettings from "@/lib/settings";
 import {
@@ -23,6 +29,11 @@ import {
 import type { ToolbarActionId } from "@/lib/settings";
 function Reader({ record }: { record: LocalRecord }) {
   const { settings } = useAppSettings();
+  const [translated, setTranslated] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [translationProgress, setTranslationProgress] = useState("");
+  const displayed =
+    translated && record.translation ? record.translation : record;
   const [more, setMore] = useState(false);
   const toolbar = localToolbar(
     settings.toolbarActions,
@@ -59,6 +70,7 @@ function Reader({ record }: { record: LocalRecord }) {
     }
   }
   function action(id: ToolbarActionId) {
+    const generation = localGeneration();
     if (id === "favourite") update({ favourite: !record.favourite });
     else if (id === "archive") update({ archived: !record.archived });
     else if (id === "tags") {
@@ -91,16 +103,22 @@ function Reader({ record }: { record: LocalRecord }) {
       }).catch(() => setError("공유하지 못했습니다."));
     else if (id === "delete")
       Alert.alert(
-        "이 수정본을 삭제할까요?",
-        "다른 기기에서 따로 수정한 내용은 보존됩니다.",
+        "이 글을 삭제할까요?",
+        "원문·번역문·메모를 함께 삭제합니다. Drive 연결 시 삭제 상태도 동기화합니다.",
         [
           { text: "취소", style: "cancel" },
           {
             text: "삭제",
             style: "destructive",
             onPress: () => {
-              update({ deleted: true });
-              router.replace("/local");
+              try {
+                if (generation !== localGeneration())
+                  throw new Error("계정이 변경되었습니다.");
+                deleteLocal(record.id);
+                router.replace("/local");
+              } catch {
+                setError("삭제하지 못했습니다. 다시 시도해 주세요.");
+              }
             },
           },
         ],
@@ -124,7 +142,7 @@ function Reader({ record }: { record: LocalRecord }) {
       keyboardShouldPersistTaps="handled"
     >
       <Text className="text-2xl font-semibold" selectable>
-        {record.title}
+        {displayed.title}
       </Text>
       <Text className="text-muted-foreground">
         {record.state === "ready"
@@ -146,22 +164,82 @@ function Reader({ record }: { record: LocalRecord }) {
           </Button>
         </>
       )}
+      {record.url && record.original && record.state === "ready" && (
+        <View className="gap-2">
+          <View className="flex-row flex-wrap gap-2">
+            <Button
+              variant={
+                !(translated && record.translation) ? "primary" : "secondary"
+              }
+              onPress={() => setTranslated(false)}
+            >
+              <Text>원문</Text>
+            </Button>
+            {record.translation ? (
+              <Button
+                variant={translated ? "primary" : "secondary"}
+                onPress={() => setTranslated(true)}
+              >
+                <Text>한국어 번역</Text>
+              </Button>
+            ) : (
+              <Button
+                disabled={translating}
+                onPress={() => {
+                  setTranslating(true);
+                  setError("");
+                  void translateLocalRecord(record, setTranslationProgress)
+                    .then(() => {
+                      router.setParams({ revision: undefined });
+                      setTranslated(true);
+                    })
+                    .catch((e: unknown) =>
+                      setError(
+                        e instanceof Error && /[가-힣]/.test(e.message)
+                          ? e.message
+                          : "번역하지 못했습니다. 원문은 그대로 보관 중입니다.",
+                      ),
+                    )
+                    .finally(() => {
+                      setTranslating(false);
+                      setTranslationProgress("");
+                    });
+                }}
+              >
+                <Text>{translating ? "번역 중…" : "한국어로 번역"}</Text>
+              </Button>
+            )}
+          </View>
+          {!!translationProgress && (
+            <Text accessibilityLiveRegion="polite">{translationProgress}</Text>
+          )}
+        </View>
+      )}
       <View className="flex-row flex-wrap gap-2">
-        {[...toolbar.visible, ...(more ? toolbar.hidden : [])].map((id) => (
-          <Button key={id} variant="secondary" onPress={() => action(id)}>
-            <Text>
-              {id === "favourite" && record.favourite
-                ? "★ 즐겨찾기"
-                : id === "archive"
-                  ? record.archived
-                    ? "안 읽음으로"
-                    : "읽음으로"
-                  : LOCAL_ACTION_LABELS[id]}
-            </Text>
-          </Button>
-        ))}
+        {[...toolbar.visible, ...(more ? toolbar.hidden : [])]
+          .filter((id) => id !== "delete")
+          .map((id) => (
+            <Button key={id} variant="secondary" onPress={() => action(id)}>
+              <Text>
+                {id === "favourite" && record.favourite
+                  ? "★ 즐겨찾기"
+                  : id === "archive"
+                    ? record.archived
+                      ? "안 읽음으로"
+                      : "읽음으로"
+                    : LOCAL_ACTION_LABELS[id]}
+              </Text>
+            </Button>
+          ))}
         <Button variant="secondary" onPress={() => setMore(!more)}>
           <Text>{more ? "접기" : "더보기"}</Text>
+        </Button>
+        <Button
+          variant="secondary"
+          accessibilityLabel="이 글 삭제"
+          onPress={() => action("delete")}
+        >
+          <Text className="text-destructive">글 삭제</Text>
         </Button>
       </View>
       {editing ? (
@@ -226,7 +304,7 @@ function Reader({ record }: { record: LocalRecord }) {
                 : undefined
           }
         >
-          {record.body}
+          {displayed.body}
         </GroupMarkdown>
       )}
       {!!record.summary && (

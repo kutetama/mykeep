@@ -1,3 +1,4 @@
+import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import { extractDocument, safeUrl, xDocument } from "./extract";
 
@@ -157,7 +158,7 @@ export async function translateSegments(
       } catch {
         if (attempt === 1)
           throw new Error(
-            "번역 검증에 실패했습니다. 링크와 메모는 폰에 보관 중입니다.",
+            "번역 검증에 실패했습니다. 저장한 원문은 그대로 유지됩니다.",
           );
       }
     }
@@ -195,7 +196,6 @@ export function rasterType(b: Uint8Array) {
 }
 export async function captureOnDevice(
   url: string,
-  ai: AiSettings,
   progress: (s: string) => void,
   transport = request,
 ) {
@@ -221,19 +221,6 @@ export async function captureOnDevice(
     ? xDocument(JSON.parse(decoder(response.bytes)))
     : decoder(response.bytes);
   const document = extractDocument(html, safeUrl(response.url) ?? normalized);
-  // Split text nodes in memory; code and image nodes never enter the model.
-  const chunks: string[] = [];
-  const counts: number[] = [];
-  for (const segment of document.segments) {
-    const pieces = segment.data.match(/[\s\S]{1,1500}/g) ?? [""];
-    counts.push(pieces.length);
-    chunks.push(...pieces);
-  }
-  const translated = await translateSegments(chunks, ai, transport, progress);
-  let offset = 0;
-  document.segments.forEach((segment, i) => {
-    segment.data = translated.slice(offset, (offset += counts[i])).join("");
-  });
   let bytes = 0;
   for (let i = 0; i < document.images.length; i++) {
     progress(`이미지를 폰에 저장하는 중 · ${i + 1}/${document.images.length}`);
@@ -255,5 +242,56 @@ export async function captureOnDevice(
   const body = document.markdown();
   if (body.length > 2_000_000)
     throw new Error("저장 가능한 본문 크기를 넘었습니다.");
-  return { title: document.title.data.slice(0, 2000), body };
+  return {
+    title: document.title.data.slice(0, 2000),
+    body,
+    original: true as const,
+    translation: undefined,
+  };
+}
+
+// Translate only the saved document. No source-site or image re-fetch is needed.
+export async function translateSavedArticle(
+  title: string,
+  body: string,
+  url: string,
+  ai: AiSettings,
+  progress: (s: string) => void = () => undefined,
+  transport = request,
+) {
+  const escape = (text: string) =>
+    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const markdown = new MarkdownIt({ html: false });
+  const document = extractDocument(
+    `<title>${escape(title)}</title>${markdown.render(body)}`,
+    url,
+    true,
+  );
+  // Split text nodes in memory; code and image nodes never enter the model.
+  const chunks: string[] = [];
+  const counts: number[] = [];
+  for (const segment of document.segments) {
+    const pieces = segment.data.match(/[\s\S]{1,1500}/g) ?? [""];
+    counts.push(pieces.length);
+    chunks.push(...pieces);
+  }
+  const translated = await translateSegments(chunks, ai, transport, progress);
+  let offset = 0;
+  document.segments.forEach((segment, i) => {
+    segment.data = translated.slice(offset, (offset += counts[i])).join("");
+  });
+
+  const translatedBody = document.markdown();
+  if (translatedBody.length > 2_000_000)
+    throw new Error("번역문이 저장 한도를 넘었습니다. 원문은 유지됩니다.");
+  if (JSON.stringify({ body, translatedBody }).length > 3_650_000)
+    throw new Error(
+      "원문과 번역문 합계가 동기화 한도를 넘었습니다. 원문은 유지됩니다.",
+    );
+  return {
+    title: document.title.data.slice(0, 2000),
+    body: translatedBody,
+    model: ai.model.slice(0, 500),
+    translatedAt: Date.now(),
+  };
 }

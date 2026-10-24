@@ -8,7 +8,13 @@ import { Alert } from "react-native";
 import Constants from "expo-constants";
 import LocalPreferences from "@/components/LocalPreferences";
 import { logoutGoogle, useGoogleSession } from "@/lib/localFirst/auth";
-import { localSetting, useLocalRecords } from "@/lib/localFirst/store";
+import {
+  clearLocalClips,
+  localAccount,
+  localGeneration,
+  localSetting,
+  useLocalRecords,
+} from "@/lib/localFirst/store";
 import {
   connectLocalDrive,
   disconnectLocalDrive,
@@ -139,8 +145,9 @@ export default function LocalSettings() {
       )}
       <Text className="text-xl font-semibold">번역 API</Text>
       <Text>
-        폰에서 직접 호출합니다. 비워 두면 외국어 글은 번역을 기다립니다. 현재
-        내부망 Qwen 주소는 해당 네트워크에 연결되어야 합니다.
+        원문은 번역 API 없이 저장합니다. 읽기 화면에서 번역을 요청할 때 폰에서
+        직접 호출합니다. 현재 내부망 Qwen 주소는 해당 네트워크에 연결되어야
+        합니다.
       </Text>
       <Input
         accessibilityLabel="번역 API 주소"
@@ -192,6 +199,50 @@ export default function LocalSettings() {
         필요하지 않습니다. 이미지는 사이트가 제공한 파일로 저장하며, 서버에
         이미지를 올리던 품질 설정은 사용하지 않습니다.
       </Text>
+      <Button
+        variant="secondary"
+        disabled={busy || !records.some((r) => !r.deleted)}
+        accessibilityLabel="클리핑 전체 삭제"
+        onPress={() => {
+          const generation = localGeneration(),
+            account = localAccount();
+          Alert.alert(
+            "클리핑을 모두 삭제할까요?",
+            "원문·번역문·이미지·메모를 모두 삭제합니다. 로그인과 화면·번역 API 설정은 유지됩니다.",
+            [
+              { text: "취소", style: "cancel" },
+              {
+                text: "전체 삭제",
+                style: "destructive",
+                onPress: () =>
+                  void run(async () => {
+                    if (
+                      generation !== localGeneration() ||
+                      account !== localAccount()
+                    )
+                      throw new Error(
+                        "계정이 변경되었습니다. 다시 시도해 주세요.",
+                      );
+                    const count = clearLocalClips();
+                    if (localSetting("driveEnabled") === "true") {
+                      try {
+                        await syncLocalDrive();
+                      } catch {
+                        return (
+                          count +
+                          "개를 폰에서 삭제했습니다. Drive 연결 후 삭제 상태를 동기화합니다."
+                        );
+                      }
+                    }
+                    return count + "개를 삭제했습니다.";
+                  }),
+              },
+            ],
+          );
+        }}
+      >
+        <Text className="text-destructive">클리핑 전체 삭제</Text>
+      </Button>
       <Text>앱 버전 {Constants.expoConfig?.version}</Text>
       <Text accessibilityLiveRegion="polite">{notice}</Text>
       <Text className="text-muted-foreground">

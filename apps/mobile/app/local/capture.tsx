@@ -46,7 +46,7 @@ export default function LocalCapture() {
     >
       <Text className="text-xl font-semibold">먼저 내 폰에 저장합니다</Text>
       <Text>
-        링크와 메모는 즉시 보관합니다. 본문·이미지·번역은 연결이 가능할 때
+        링크와 메모는 즉시 보관합니다. 원문·이미지는 인터넷에 연결되면
         처리합니다.
       </Text>
       <Input

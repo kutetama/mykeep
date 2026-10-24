@@ -19,6 +19,16 @@ export const localRecordSchema = z.object({
     })
     .nullable(),
   body: z.string().max(2_000_000),
+  original: z.literal(true).optional(),
+  libraryGeneration: z.literal("original-v2").optional(),
+  translation: z
+    .object({
+      title: z.string().max(2000),
+      body: z.string().max(2_000_000),
+      model: z.string().max(500),
+      translatedAt: z.number().finite(),
+    })
+    .optional(),
   summary: z.string().max(200000).default(""),
   note: z.string().max(100000),
   tags: z.array(z.string().max(200)).max(100),
@@ -70,6 +80,11 @@ export function nextRecord(
 ) {
   return localRecordSchema.parse({
     ...previous,
+    ...((patch.body !== undefined && patch.body !== previous.body) ||
+    (patch.title !== undefined && patch.title !== previous.title) ||
+    (patch.url !== undefined && patch.url !== previous.url)
+      ? { translation: undefined }
+      : {}),
     ...patch,
     revision,
     updatedAt: now,
@@ -91,6 +106,8 @@ export function searchLocal(records: LocalRecord[], query: string) {
         [
           r.title,
           r.body.replace(/data:image\/[^)\s]+/g, ""),
+          r.translation?.title ?? "",
+          r.translation?.body.replace(/data:image\/[^)\s]+/g, "") ?? "",
           r.summary,
           r.note,
           r.tags.join(" "),

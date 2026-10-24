@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { createMMKV } from "react-native-mmkv";
 import { randomUUID } from "expo-crypto";
+import { deletionRevision } from "./deletion";
 import { localRecordSchema, mergeHeads, nextRecord } from "./model";
 import type { LocalRecord, RecordFields } from "./model";
 
@@ -48,6 +49,15 @@ export function activateLocalAccount(id: string | null) {
       legacyStorage.set("claimedBy", id);
     }
   }
+  // User-requested reset when upgrading from the translated-only library.
+  if (id) commitLocal([]);
+  if (id && legacyStorage.getString("claimedBy") === id) {
+    const oldKeys: string[] = JSON.parse(
+      legacyStorage.getString("heads") ?? "[]",
+    );
+    legacyStorage.set("heads", "[]");
+    for (const key of oldKeys) legacyStorage.remove(key);
+  }
   notify();
 }
 const INDEX = "heads";
@@ -69,7 +79,9 @@ export function localRecords(): LocalRecord[] {
 export function commitLocal(incoming: LocalRecord[]) {
   if (!account) throw new Error("Google 로그인이 필요합니다.");
   const oldKeys = keys();
-  const heads = mergeHeads([...localRecords(), ...incoming]);
+  const heads = mergeHeads([...localRecords(), ...incoming]).map((r) =>
+    !r.libraryGeneration ? deletionRevision([r], randomUUID()) : r,
+  );
   const nextKeys = heads.map((r) => {
     const key = `record:${r.id}:${r.revision}`;
     storage.set(key, JSON.stringify(r));
@@ -94,6 +106,8 @@ export function createLocal(url: string | null, note = "", id = randomUUID()) {
   const now = Date.now();
   const record: LocalRecord = {
     schema: 1,
+    libraryGeneration: "original-v2",
+    original: true,
     id,
     revision: randomUUID(),
     ancestors: [],
@@ -142,4 +156,24 @@ export function setLocalSetting(key: string, value: string) {
   if (!account) throw new Error("Google 로그인이 필요합니다.");
   storage.set(`setting:${key}`, value);
   if (!key.startsWith("reading:")) notify();
+}
+
+export function deleteLocal(id: string) {
+  const heads = localRecords().filter((r) => r.id === id);
+  if (!heads.some((r) => !r.deleted)) return false;
+  commitLocal([deletionRevision(heads, randomUUID())]);
+  return true;
+}
+export function clearLocalClips() {
+  const records = localRecords();
+  const ids = [...new Set(records.filter((r) => !r.deleted).map((r) => r.id))];
+  commitLocal(
+    ids.map((id) =>
+      deletionRevision(
+        records.filter((r) => r.id === id),
+        randomUUID(),
+      ),
+    ),
+  );
+  return ids.length;
 }

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { nextRecord } from "./localFirst/model";
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   values: new Map<string, string>(),
   failIndex: false,
   capture: vi.fn(),
+  translate: vi.fn(),
 }));
 vi.mock("react-native-mmkv", () => ({
   createMMKV: ({ id }: { id: string }) => ({
@@ -26,8 +28,11 @@ vi.mock("./secureStorage", () => ({
 }));
 vi.mock("./localFirst/capture", () => ({
   captureOnDevice: (...args: unknown[]) => mocks.capture(...args),
+  translateSavedArticle: (...args: unknown[]) => mocks.translate(...args),
 }));
 import {
+  deleteLocal,
+  clearLocalClips,
   activateLocalAccount,
   setLocalSetting,
   localSetting,
@@ -36,11 +41,12 @@ import {
   localRecords,
   commitLocal,
 } from "./localFirst/store";
-import { processLocalQueue } from "./localFirst/native";
+import { translateLocalRecord, processLocalQueue } from "./localFirst/native";
 beforeEach(() => {
   mocks.values.clear();
   mocks.failIndex = false;
   mocks.capture.mockReset();
+  mocks.translate.mockReset();
   activateLocalAccount("account-a");
 });
 
@@ -151,5 +157,109 @@ it("claims the previous phone library only for its known Drive owner and preserv
   expect(localRecords()).toEqual([existing]);
   expect(localSetting(`reading:${existing.id}`)).toBe("120");
   activateLocalAccount("another-owner");
+  expect(localRecords()).toEqual([]);
+});
+
+it("deletes content and every known conflict branch, keeps settings, and does not revive via old Drive copies", () => {
+  setLocalSetting("driveEnabled", "true");
+  const a = createLocal("https://example.com/a", "private note");
+  const ready = editLocal(a, {
+    title: "Source title",
+    body: "Original prose",
+    original: true,
+    state: "ready",
+    translation: {
+      title: "제목",
+      body: "번역문",
+      model: "test",
+      translatedAt: 1,
+    },
+  });
+  commitLocal([
+    nextRecord(
+      a,
+      { body: "Concurrent body", note: "second branch", state: "ready" },
+      randomUUID(),
+    ),
+  ]);
+  expect(localRecords().filter((r) => r.id === a.id)).toHaveLength(2);
+  expect(deleteLocal(a.id)).toBe(true);
+  expect(localRecords()[0].translation).toBeUndefined();
+  expect(localRecords()[0]).toMatchObject({
+    deleted: true,
+    body: "",
+    note: "",
+    url: null,
+  });
+  commitLocal([ready]);
+  expect(localRecords()[0].deleted).toBe(true);
+  expect([...mocks.values.values()].join("")).not.toContain("Original prose");
+  expect(localSetting("driveEnabled")).toBe("true");
+  createLocal(null, "new note");
+  expect(clearLocalClips()).toBe(1);
+  expect(localRecords().filter((r) => !r.deleted)).toEqual([]);
+});
+it("retires pre-reset clips once but preserves new clips and settings across login", () => {
+  const a = createLocal(null, "old private note");
+  const old = { ...a, libraryGeneration: undefined };
+  const key = `mykeep-account-account-a/record:${a.id}:${a.revision}`;
+  mocks.values.set(key, JSON.stringify(old));
+  activateLocalAccount("account-a");
+  expect(localRecords()[0]).toMatchObject({ deleted: true, note: "" });
+  commitLocal([old]);
+  expect(localRecords().filter((r) => !r.deleted)).toEqual([]);
+  const fresh = createLocal(null, "new note");
+  activateLocalAccount("account-a");
+  expect(localRecords().find((r) => r.id === fresh.id)).toEqual(fresh);
+});
+it("keeps the original readable after translation failure and preserves concurrent note edits on success", async () => {
+  const a = createLocal("https://example.com/a");
+  const original = editLocal(a, {
+    title: "Source",
+    body: "Original text",
+    original: true,
+    state: "ready",
+  });
+  mocks.translate.mockRejectedValue(new Error("offline"));
+  await expect(translateLocalRecord(original)).rejects.toThrow();
+  expect(localRecords()[0].body).toBe("Original text");
+  expect(localRecords()[0].state).toBe("ready");
+  mocks.translate.mockImplementation(async () => {
+    editLocal(localRecords()[0], { note: "new note" });
+    return { title: "제목", body: "번역문", model: "test", translatedAt: 1 };
+  });
+  await translateLocalRecord(original);
+  expect(localRecords()[0]).toMatchObject({
+    body: "Original text",
+    note: "new note",
+    translation: { body: "번역문" },
+  });
+});
+it("discards translation when the clip is deleted or the account changes during the request", async () => {
+  const a = createLocal("https://example.com/a");
+  const original = editLocal(a, {
+    body: "Original",
+    original: true,
+    state: "ready",
+  });
+  mocks.translate.mockImplementation(async () => {
+    deleteLocal(a.id);
+    return { title: "제목", body: "번역문", model: "test", translatedAt: 1 };
+  });
+  await expect(translateLocalRecord(original)).rejects.toThrow();
+  expect(localRecords()[0].translation).toBeUndefined();
+  expect(localRecords()[0]).toMatchObject({
+    deleted: true,
+    body: "",
+  });
+  const b = editLocal(createLocal("https://example.com/b"), {
+    body: "Original B",
+    state: "ready",
+  });
+  mocks.translate.mockImplementation(async () => {
+    activateLocalAccount("account-b");
+    return { title: "제목", body: "번역문", model: "test", translatedAt: 1 };
+  });
+  await expect(translateLocalRecord(b)).rejects.toThrow("계정");
   expect(localRecords()).toEqual([]);
 });

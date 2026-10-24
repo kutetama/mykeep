@@ -6,6 +6,7 @@ import { syncDeviceLibrary } from "./localFirst/sync";
 import { extractDocument, xDocument } from "./localFirst/extract";
 import {
   captureOnDevice,
+  translateSavedArticle,
   translateSegments,
   validateTranslated,
 } from "./localFirst/capture";
@@ -201,7 +202,7 @@ describe("phone capture", () => {
     expect(doc.segments.map((s) => s.data).join(" ")).not.toContain("const x");
     expect(doc.markdown()).toContain("[출처](https://example.com/source)");
   });
-  it("captures translated prose with embedded images, excluding code/images from AI", async () => {
+  it("saves original prose without AI, then translates the saved copy preserving code and images", async () => {
     const calls: string[] = [];
     const transport = vi.fn(async (url: string, init?: RequestInit) => {
       calls.push(url);
@@ -239,14 +240,26 @@ describe("phone capture", () => {
     });
     const result = await captureOnDevice(
       "https://example.com/",
+      () => undefined,
+      transport,
+    );
+    expect(result.body).toContain("complete source paragraph");
+    expect(calls.some((url) => url.includes("chat/completions"))).toBe(false);
+    const translated = await translateSavedArticle(
+      result.title,
+      result.body,
+      "https://example.com/",
       { endpoint: "https://ai.example/v1", model: "test" },
       () => undefined,
       transport,
     );
-    expect(result.body).toContain("한국어");
+    expect(translated.body).toContain("한국어");
+    expect(translated.body).toContain("secretCode()");
+    expect(translated.body).toContain("data:image/png;base64,");
     expect(result.body).toContain("secretCode()");
     expect(result.body).toContain("data:image/png;base64,");
-    expect(result.body).not.toContain("complete source paragraph");
+    expect(translated.body).not.toContain("complete source paragraph");
+    expect(result.body).toContain("complete source paragraph");
     expect(calls).toContain("https://example.com/image.png");
   });
   it("does not produce a partial article when an image download fails", async () => {
@@ -261,12 +274,7 @@ describe("phone capture", () => {
       };
     });
     await expect(
-      captureOnDevice(
-        "https://example.com/",
-        { endpoint: "", model: "" },
-        () => undefined,
-        transport,
-      ),
+      captureOnDevice("https://example.com/", () => undefined, transport),
     ).rejects.toThrow();
   });
   it("rejects changed numbers, untranslated outputs and missing segment IDs", async () => {
@@ -346,4 +354,64 @@ describe("phone capture", () => {
     input.tweet.article.content.blocks[0].type = "unknown";
     expect(() => xDocument(input)).toThrow();
   });
+});
+it("restores original and optional translation together through Drive, and searches both", async () => {
+  const { drive } = fakeDrive();
+  const a = {
+    ...record(),
+    original: true as const,
+    libraryGeneration: "original-v2" as const,
+    title: "Source title",
+    body: "Saved English prose",
+    translation: {
+      title: "저장한 제목",
+      body: "한글 번역문",
+      model: "test",
+      translatedAt: 1,
+    },
+  };
+  await syncDeviceLibrary({
+    drive,
+    folders: ["folder"],
+    hash,
+    getLocal: () => [a],
+    commit: () => undefined,
+  });
+  let restored: LocalRecord[] = [];
+  await syncDeviceLibrary({
+    drive,
+    folders: ["folder"],
+    hash,
+    getLocal: () => restored,
+    commit: (r) => {
+      restored = mergeHeads(r);
+    },
+  });
+  expect(restored).toEqual([a]);
+  expect(searchLocal(restored, "English")).toHaveLength(1);
+  expect(searchLocal(restored, "번역문")).toHaveLength(1);
+});
+it("invalidates a saved translation when its source changes, but keeps it for note edits", () => {
+  const a = {
+    ...record(),
+    original: true as const,
+    translation: {
+      title: "제목",
+      body: "번역문",
+      model: "test",
+      translatedAt: 1,
+    },
+  };
+  expect(
+    nextRecord(a, { note: "메모 수정" }, randomUUID()).translation,
+  ).toEqual(a.translation);
+  expect(
+    nextRecord(a, { body: "New source" }, randomUUID()).translation,
+  ).toBeUndefined();
+  expect(
+    nextRecord(a, { title: "New title" }, randomUUID()).translation,
+  ).toBeUndefined();
+  expect(
+    nextRecord(a, { url: "https://example.com/new" }, randomUUID()).translation,
+  ).toBeUndefined();
 });

@@ -7,8 +7,9 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "../secureStorage";
 import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
 import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
-import { captureOnDevice } from "./capture";
+import { captureOnDevice, translateSavedArticle } from "./capture";
 import type { AiSettings } from "./capture";
+import type { LocalRecord } from "./model";
 import {
   localAccount,
   legacyAccount,
@@ -73,9 +74,7 @@ export function processLocalQueue(active: () => boolean = () => true) {
       if (!record?.url) break;
       attempted.add(record.id);
       try {
-        const ai = await getLocalAi();
-        if (!currentAccount()) return;
-        const result = await captureOnDevice(record.url, ai, (value) => {
+        const result = await captureOnDevice(record.url, (value) => {
           if (currentAccount()) report(value);
         });
         if (!currentAccount()) return;
@@ -93,7 +92,7 @@ export function processLocalQueue(active: () => boolean = () => true) {
         const message =
           error instanceof Error && /[가-힣]/.test(error.message)
             ? error.message.slice(0, 500)
-            : "연결하지 못했습니다. 인터넷 또는 번역 API 연결을 확인하고 다시 시도해 주세요.";
+            : "본문을 가져오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.";
         for (const current of localRecords().filter(
           (r) => r.id === record.id && !r.deleted && r.state === "pending",
         ))
@@ -105,6 +104,57 @@ export function processLocalQueue(active: () => boolean = () => true) {
     report("");
   });
   return captureJob;
+}
+
+const translationJobs = new Map<string, Promise<void>>();
+export function translateLocalRecord(
+  record: LocalRecord,
+  progress: (s: string) => void = () => undefined,
+) {
+  const generation = localGeneration();
+  const key = `${generation}/${record.id}/${record.revision}`;
+  const running = translationJobs.get(key);
+  if (running) return running;
+  const check = () => {
+    if (!localAccount() || generation !== localGeneration())
+      throw new Error("계정이 변경되어 번역을 중지했습니다.");
+  };
+  const matches = () =>
+    localRecords().filter(
+      (r) =>
+        r.id === record.id &&
+        !r.deleted &&
+        r.original &&
+        r.state === "ready" &&
+        r.body === record.body &&
+        r.title === record.title &&
+        r.url === record.url,
+    );
+  const job = (async () => {
+    check();
+    if (!record.url || !record.original || !matches().length)
+      throw new Error("원문을 먼저 저장해 주세요.");
+    if (matches().every((r) => !!r.translation)) return;
+    const ai = await getLocalAi();
+    check();
+    const translation = await translateSavedArticle(
+      record.title,
+      record.body,
+      record.url,
+      ai,
+      (value) => {
+        check();
+        progress(value);
+      },
+    );
+    check();
+    const current = matches();
+    if (!current.length)
+      throw new Error("글이 변경되었거나 삭제되어 번역을 저장하지 않았습니다.");
+    for (const r of current) editLocal(r, { translation });
+  })().finally(() => translationJobs.delete(key));
+  translationJobs.set(key, job);
+  return job;
 }
 
 let driveGeneration = 0;
