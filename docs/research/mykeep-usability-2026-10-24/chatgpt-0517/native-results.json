@@ -1,0 +1,325 @@
+{
+  "scope": "synthetic article validation/repair through real Android expo/fetch and ChatGptClient; no live account",
+  "cases": 10,
+  "passed": 10,
+  "summary": "TRANSLATION QA 10/10",
+  "network": "Wi-Fi/mobile data off; ADB reverse localhost only",
+  "results": [
+    {
+      "case": "date",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "outputVerified": true
+    },
+    {
+      "case": "repair",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "outputVerified": true
+    },
+    {
+      "case": "missing",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "outputVerified": true
+    },
+    {
+      "case": "format",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "outputVerified": true
+    },
+    {
+      "case": "stubborn",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          2
+        ],
+        "reasons": {
+          "numbers": 1
+        }
+      },
+      "message": "번역 결과의 숫자·날짜 불일치 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · numbers=1"
+    },
+    {
+      "case": "datewrong",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          1
+        ],
+        "reasons": {
+          "numbers": 1
+        }
+      },
+      "message": "번역 결과의 숫자·날짜 불일치 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · numbers=1"
+    },
+    {
+      "case": "empty",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          1
+        ],
+        "reasons": {
+          "empty": 1
+        }
+      },
+      "message": "번역 결과의 빈 번역 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · empty=1"
+    },
+    {
+      "case": "identifier",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          1
+        ],
+        "reasons": {
+          "identifiers": 1
+        }
+      },
+      "message": "번역 결과의 문단 번호 누락·중복 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · identifiers=1"
+    },
+    {
+      "case": "transport401",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "status": 401,
+      "code": "subscription_sharing_invalid_user"
+    },
+    {
+      "case": "article",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        },
+        {
+          "ids": [
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false
+        }
+      ],
+      "sourceUnchanged": true,
+      "outputVerified": true
+    }
+  ]
+}

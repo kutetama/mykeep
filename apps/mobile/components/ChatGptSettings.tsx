@@ -18,6 +18,7 @@ import {
 } from "@/lib/localFirst/chatgpt";
 import type { ChatGptAccount } from "@/lib/localFirst/chatgpt";
 import { translateSavedArticle } from "@/lib/localFirst/capture";
+import { TranslationValidationError } from "@/lib/localFirst/translationValidation";
 
 export default function ChatGptSettings() {
   const [accounts, setAccounts] = useState<ChatGptAccount[]>([]);
@@ -56,7 +57,11 @@ export default function ChatGptSettings() {
     try {
       setNotice(await action());
     } catch (error) {
-      setNotice(chatGptMessage(error));
+      setNotice(
+        error instanceof TranslationValidationError
+          ? error.message
+          : chatGptMessage(error),
+      );
     } finally {
       setBusy(false);
     }

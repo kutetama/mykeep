@@ -257,6 +257,38 @@ it("reports a test entitlement failure without reconnecting or switching provide
   expect(mock.connect).not.toHaveBeenCalled();
   expect(mock.provider).toBe("chatgpt");
 });
+it("shows a translation validation failure as a numeric problem instead of a connection failure", async () => {
+  mock.provider = "chatgpt";
+  mock.active = "oaiapp_test";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "test account",
+      connected: true,
+      planEnabled: true,
+    },
+  ];
+  mock.complete.mockImplementation(
+    async (_instructions: string, input: string) =>
+      JSON.stringify({
+        segments: JSON.parse(input).segments.map((s: { id: number }) => ({
+          id: s.id,
+          text: "테스트 123",
+        })),
+      }),
+  );
+  render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  await waitFor(() =>
+    expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByText("ChatGPT 번역 테스트"));
+  await waitFor(() => expect(screen.getByText(/진단 T17/)).toBeTruthy());
+  expect(screen.getByText(/숫자·날짜 불일치/)).toBeTruthy();
+  expect(screen.queryByText(/인터넷 연결을 확인/)).toBeNull();
+  expect(mock.connect).not.toHaveBeenCalled();
+  expect(mock.provider).toBe("chatgpt");
+});
 it("defaults to no AI and lets users switch among none, custom API, and fixed GPT-6 Luna without inference", async () => {
   mock.provider = undefined;
   mock.active = "oaiapp_test";

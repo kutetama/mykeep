@@ -1,0 +1,11 @@
+{
+  "url": "https://claude.dev/blog/solving-code-review-at-anthropic/",
+  "scope": "public HTML extraction only; no real model translation; article text not copied into repository",
+  "htmlSha256": "1d08097f0d558a2513ff80a4d86beff75f5b34e9bdfbd9caaed994a1846d8a8f",
+  "segments": 263,
+  "eligible": 241,
+  "characters": 19362,
+  "longest": 517,
+  "dateNotationPresent": true,
+  "groupedNumberSegments": 2
+}
