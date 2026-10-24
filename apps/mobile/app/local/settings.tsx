@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "react-native";
 import Constants from "expo-constants";
 import LocalPreferences from "@/components/LocalPreferences";
+import ChatGptSettings from "@/components/ChatGptSettings";
 import { logoutGoogle, useGoogleSession } from "@/lib/localFirst/auth";
 import {
   clearLocalClips,
@@ -143,7 +144,8 @@ export default function LocalSettings() {
           </Button>
         </>
       )}
-      <Text className="text-xl font-semibold">번역 API</Text>
+      <ChatGptSettings />
+      <Text className="text-xl font-semibold">직접 설정하는 번역 API</Text>
       <Text>
         원문은 번역 API 없이 저장합니다. 읽기 화면에서 번역을 요청할 때 폰에서
         직접 호출합니다. 현재 내부망 Qwen 주소는 해당 네트워크에 연결되어야

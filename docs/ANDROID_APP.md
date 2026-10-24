@@ -1,5 +1,19 @@
 # mykeep Android 앱
 
+## 0.5.4: ChatGPT 구독 연결 미리보기
+
+Google 로그인·계정별 보관함·Drive 연결을 유지하고 설정의 ‘번역 AI’에 ChatGPT를 추가한다. ‘Continue with ChatGPT’ → 계정 인증·구독 사용 동의 → ‘사용 가능한 모델 불러오기’ → 모델 선택 → ‘ChatGPT로 번역하기’ 순서로 연결한다. 별도 API 키를 만들거나 앱에 넣지 않는다. 직접 설정한 Qwen 등의 API도 보존하며 사용자가 선택하여 전환한다. 오류나 한도 초과 시 다른 과금 경로로 자동 전환하지 않는다.
+
+[OpenAI 공식 SIWC 안내](https://developers.openai.com/siwc/quickstart)는 구독 사용을 오픈소스 파트너와 일부 비공개 클라이언트에 제공한다고 명시한다. 비공개 mykeep의 실제 승인 여부·사용자 Plus/Pro 이용 자격은 아직 확인하지 않았다. APK는 연결을 시도할 수 있는 구현이며, 계정·앱·지역 정책에 따라 거절될 수 있다. 실제 OAuth 승인과 구독 번역 성공을 배포 완료와 동일시하지 않는다.
+
+폰에서 OpenAI의 정식 OAuth/Responses 엔드포인트로 직접 요청한다. Android 로컬 Expo 모듈은 인증 시에만 `127.0.0.1`의 임시 포트에 `/auth/callback`을 열고 state·요청 경로·Host·중복 인자를 확인한 뒤 한 번만 받는다. 취소·10분 만료·런타임 종료 시 닫는다. 외부 서버나 OS 네트워크 설정 변경은 없다. 앱으로 복귀하는 링크에는 인증 코드나 토큰을 넣지 않으며 시스템 브라우저에서 로그인한다.
+
+매번 새 state·nonce·PKCE를 만들고 기기 host ID와 발급 client ID를 재사용한다. OpenAI JWKS의 RSA 서명과 issuer/audience/만료/nonce를 검증한 뒤 계정을 활성화한다. 같은 이메일의 다른 client 등록은 별도로 보관하고, 돌아온 계정이 이전 subject와 다르면 거절한다. 토큰은 Google ID별 Android 보안 저장소에 보관하며 Drive·서버·진단 로그에는 넣지 않는다. 회전형 refresh를 직렬화하며 계정 전환/해제 중 번역 결과는 저장하지 않는다. 연결 해제 시 원격 토큰 폐기를 요청하고 로컬 토큰을 지운다. 계정/client 매핑은 유지하며 원격 폐기를 확인하지 못하면 ChatGPT 설정에서 해제하도록 안내한다.
+
+모델 목록은 해당 계정의 `/v1/models`에서 불러온다. 번역은 `/v1/responses`, `store:false`, `stream:true`를 사용하고 `response.completed`를 확인해야 성공한다. 구독 권한이 없으면 번역을 막는다. 원문은 폰에 남고 코드·이미지와 링크 주소는 모델에 보내지 않는다. ChatGPT 대화 기록에는 접근하지 않는다. [인증](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [세션 관리](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [추론 계약](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)을 따른다.
+
+모바일 가상 테스트는 인증·계정/모델 선택 UI·스트림 중단·한도·회전형 갱신·원문/코드/이미지 보존을 포함한다. `node scripts/verify-chatgpt-native.mjs`는 APK와 같은 Java 구현을 호스트 JVM에서 실행해 루프백의 state/Host/경로/중복/한 번 수신/취소/만료와 실제 RSA 서명을 확인한다. OpenAI 공개 discovery/JWKS의 주소와 RS256 알고리즘을 확인했다. 물리 기기 설치와 실제 계정 로그인·구독 추론은 수행하지 않았다. 로그인 뒤 브라우저가 남으면 ‘mykeep으로 돌아가기’ 링크 또는 닫기 버튼으로 복귀한다.
+
 ## 0.5.3: 이미지 압축과 20MB 첨부 한도
 
 이미지는 폰에서 가져오는 즉시 압축한다. 설정의 ‘가져올 이미지 화질’에서 균형(가로 최대 2048px, WebP 품질 88), 글자 선명하게(가로 최대 3072px, 품질 96), 원본 유지를 선택한다. 세로로 긴 캡처는 높이 12000/16000px까지 비율을 유지하고, 확대하지 않는다. 64KiB 미만 이미지와 GIF는 변환하지 않는다. 압축 파일이 원본보다 크면 원본을 쓴다. 새로 가져오거나 재시도하는 글부터 적용한다.

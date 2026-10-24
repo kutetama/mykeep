@@ -1,0 +1,515 @@
+import { createHash, randomBytes } from "node:crypto";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+  ChatGptClient,
+  ChatGptError,
+  OPENAI_ISSUER,
+  OPENAI_RESOURCE,
+} from "./localFirst/chatgpt";
+import { translateSavedArticle } from "./localFirst/capture";
+
+const clientId = "oaiapp_testing",
+  subject = "verified-subject";
+const jwt = (
+  claims: Record<string, unknown> = {},
+  header: Record<string, unknown> = {},
+) =>
+  [
+    { alg: "RS256", kid: "test-key", ...header },
+    {
+      iss: OPENAI_ISSUER,
+      aud: clientId,
+      sub: subject,
+      exp: Date.now() / 1000 + 3600,
+      iat: Date.now() / 1000,
+      ...claims,
+    },
+  ]
+    .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+    .join(".") + ".signature";
+const token = (extra = {}) => ({
+  access_token: "access-only-for-tests",
+  refresh_token: "refresh-only-for-tests",
+  id_token: jwt(),
+  token_type: "Bearer",
+  expires_in: 3600,
+  scope:
+    "openid email profile offline_access resource.invoke chatgpt.tokens.use.direct",
+  ...extra,
+});
+const asJson = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json", "x-request-id": "req-test" },
+  });
+const event = (value: unknown) => "data: " + JSON.stringify(value) + "\r\n\r\n";
+function stream(values: unknown[], split = 7) {
+  const bytes = new TextEncoder().encode(values.map(event).join(""));
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += split)
+          controller.enqueue(bytes.slice(i, i + split));
+        controller.close();
+      },
+    }),
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}
+function setup() {
+  let raw: string | null = null;
+  const requests: { url: string; init: RequestInit }[] = [];
+  const provider = vi.fn(async (url: string, _init: RequestInit) => {
+    if (url.endsWith("jwks.json"))
+      return asJson({
+        keys: [
+          {
+            kid: "test-key",
+            kty: "RSA",
+            alg: "RS256",
+            n: "modulus",
+            e: "AQAB",
+          },
+        ],
+      });
+    if (url.endsWith("openid-configuration"))
+      return asJson({ revocation_endpoint: OPENAI_ISSUER + "/revoke" });
+    if (url.endsWith("/revoke")) return new Response("");
+    if (url.endsWith("/token")) return asJson(token());
+    if (url.endsWith("/models"))
+      return asJson({
+        models: [
+          {
+            slug: "account-model",
+            display_name: "Available model",
+            visibility: "list",
+          },
+          { slug: "hidden-model", display_name: "Hidden", visibility: "hide" },
+        ],
+      });
+    if (url.endsWith("/responses"))
+      return stream([
+        { type: "response.output_text.delta", delta: "번역 결과" },
+        { type: "response.completed", response: { status: "completed" } },
+      ]);
+    throw new Error("Unexpected request");
+  });
+  const authorize = vi.fn(async (params: Record<string, string>) => {
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    provider.mockImplementationOnce(async () =>
+      asJson(token({ id_token: jwt({ nonce: params.nonce }) })),
+    );
+    return {
+      redirectUri,
+      callback: `${redirectUri}?${new URLSearchParams({ state: params.state, code: "one-time-code", client_id: params.client_id === "dynamic_agent_client" ? clientId : params.client_id })}`,
+    };
+  });
+  const verify = vi.fn(async () => true),
+    checkpoint = vi.fn();
+  const client = new ChatGptClient({
+    fetch: (async (url: string, init: RequestInit = {}) => {
+      requests.push({ url, init });
+      return provider(url, init);
+    }) as typeof fetch,
+    read: async () => raw,
+    write: async (value) => {
+      raw = value;
+    },
+    checkpoint,
+    hostId: async () => "urn:uuid:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    random: () => randomBytes(32).toString("hex"),
+    sha256: async (value) =>
+      createHash("sha256").update(value).digest("base64url"),
+    authorize,
+    verifySignature: verify,
+  });
+  return {
+    client,
+    requests,
+    provider,
+    authorize,
+    verify,
+    checkpoint,
+    get vault() {
+      return JSON.parse(raw ?? '{"registrations":[]}');
+    },
+    update(patch: Record<string, unknown>) {
+      const vault = this.vault;
+      vault.registrations[0] = { ...vault.registrations[0], ...patch };
+      raw = JSON.stringify(vault);
+    },
+  };
+}
+beforeEach(() => vi.restoreAllMocks());
+
+it("restarts an expired code once with the issued client ID and fresh PKCE, avoiding duplicate registration", async () => {
+  const f = setup();
+  f.authorize.mockImplementation(async (params) => {
+    const first = f.authorize.mock.calls.length === 1;
+    f.provider.mockImplementationOnce(async () =>
+      first
+        ? asJson({ error: "invalid_grant" }, 400)
+        : asJson(token({ id_token: jwt({ nonce: params.nonce }) })),
+    );
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    return {
+      redirectUri,
+      callback: `${redirectUri}?${new URLSearchParams({ code: first ? "expired-code" : "fresh-code", state: params.state, client_id: clientId })}`,
+    };
+  });
+  await f.client.connect();
+  expect(f.authorize.mock.calls).toHaveLength(2);
+  expect(f.authorize.mock.calls[1][0].client_id).toBe(clientId);
+  expect(f.authorize.mock.calls[1][0].agent_name_hint).toBeUndefined();
+  expect(f.authorize.mock.calls[1][0].state).not.toBe(
+    f.authorize.mock.calls[0][0].state,
+  );
+  expect(f.vault.registrations).toHaveLength(1);
+});
+it("keeps registrations for the same email separate and refuses to replace a selected account with another identity", async () => {
+  const f = setup();
+  let id = clientId;
+  f.authorize.mockImplementation(async (params) => {
+    f.provider.mockImplementationOnce(async () =>
+      asJson(
+        token({
+          id_token: jwt({
+            aud: id,
+            email: "same@example.com",
+            nonce: params.nonce,
+          }),
+        }),
+      ),
+    );
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    return {
+      redirectUri,
+      callback: `${redirectUri}?${new URLSearchParams({ code: "code", state: params.state, client_id: id })}`,
+    };
+  });
+  await f.client.connect();
+  id = "oaiapp_second";
+  await f.client.connect();
+  expect(f.vault.registrations).toHaveLength(2);
+  await f.client.select(clientId);
+  expect((await f.client.accounts()).active).toBe(clientId);
+  await expect(f.client.connect(clientId)).rejects.toThrow("등록");
+  expect(f.vault.registrations).toHaveLength(2);
+  expect(f.vault.active).toBe(clientId);
+});
+it("waits for a rotating refresh then revokes the replacement, blocking requests during disconnect", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.update({ expiresAt: 1 });
+  let release!: (response: Response) => void;
+  const original = f.provider.getMockImplementation()!;
+  f.provider.mockImplementation(async (url, init) =>
+    url.endsWith("/token")
+      ? new Promise<Response>((resolve) => {
+          release = resolve;
+        })
+      : original(url, init),
+  );
+  const reading = f.client.models().catch(() => undefined);
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  const leaving = f.client.disconnect(clientId);
+  await expect(f.client.models()).rejects.toThrow("변경");
+  release(
+    asJson(
+      token({
+        access_token: "new-access",
+        refresh_token: "replacement-refresh",
+      }),
+    ),
+  );
+  expect(await leaving).toBe(true);
+  await reading;
+  const revoke = f.requests.find((r) => r.url.endsWith("/revoke"))!;
+  expect(new URLSearchParams(revoke.init.body as string).get("token")).toBe(
+    "replacement-refresh",
+  );
+  expect(f.vault.registrations[0].refreshToken).toBeUndefined();
+});
+
+it("uses dynamic registration, PKCE, exact callback, stable host, verified identity and saved client reauthorization", async () => {
+  const f = setup();
+  await f.client.connect();
+  const params = f.authorize.mock.calls[0][0];
+  expect(params).toMatchObject({
+    client_id: "dynamic_agent_client",
+    agent_name_hint: "mykeep",
+    resource: OPENAI_RESOURCE,
+    code_challenge_method: "S256",
+  });
+  const exchange = f.requests.find((r) => r.url.endsWith("/token"))!;
+  const body = new URLSearchParams(exchange.init.body as string);
+  expect(body.get("client_id")).toBe(clientId);
+  expect(body.get("redirect_uri")).toBe("http://127.0.0.1:34567/auth/callback");
+  expect(body.has("client_secret")).toBe(false);
+  expect(
+    createHash("sha256").update(body.get("code_verifier")!).digest("base64url"),
+  ).toBe(params.code_challenge);
+  expect(f.verify).toHaveBeenCalled();
+  expect(f.vault.registrations[0]).toMatchObject({ subject, clientId });
+  await f.client.connect(clientId);
+  const again = f.authorize.mock.calls[1][0];
+  expect(again.client_id).toBe(clientId);
+  expect(again.agent_name_hint).toBeUndefined();
+  expect(again.prompt).toBeUndefined();
+  expect(again.id_token_hint).toBeTruthy();
+  expect(again.ext_agent_host_id).toBe(params.ext_agent_host_id);
+  expect(again.state).not.toBe(params.state);
+});
+
+it.each([
+  "state",
+  "origin",
+  "path",
+  "duplicate",
+  "client",
+  "denied",
+  "missing-client",
+])("rejects an invalid callback before code exchange: %s", async (kind) => {
+  const f = setup();
+  f.authorize.mockImplementation(async (params) => {
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    const url = new URL(redirectUri);
+    url.search = new URLSearchParams({
+      state: params.state,
+      code: "code",
+      client_id: clientId,
+    }).toString();
+    if (kind === "state") url.searchParams.set("state", "wrong");
+    if (kind === "origin") url.hostname = "localhost";
+    if (kind === "path") url.pathname = "/callback";
+    if (kind === "duplicate") url.searchParams.append("code", "another-code");
+    if (kind === "client" || kind === "missing-client")
+      url.searchParams.set("client_id", "dynamic_agent_client");
+    if (kind === "denied") url.searchParams.set("error", "access_denied");
+    return { redirectUri, callback: url.href };
+  });
+  await expect(f.client.connect()).rejects.toThrow(ChatGptError);
+  expect(f.requests).toHaveLength(0);
+  expect(f.vault.registrations).toHaveLength(0);
+});
+
+it.each([
+  { iss: "https://evil.example" },
+  { aud: "other-client" },
+  { exp: 1 },
+  { nonce: "wrong" },
+  { iat: Date.now() / 1000 + 1000 },
+  { nbf: Date.now() / 1000 + 1000 },
+  { aud: [clientId, "other-client"] },
+])("does not save an invalid verified ID token claim: %j", async (claims) => {
+  const f = setup();
+  f.authorize.mockImplementation(async (params) => {
+    f.provider.mockImplementationOnce(async () =>
+      asJson(token({ id_token: jwt({ nonce: params.nonce, ...claims }) })),
+    );
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    return {
+      redirectUri,
+      callback: `${redirectUri}?${new URLSearchParams({ code: "code", state: params.state, client_id: clientId })}`,
+    };
+  });
+  await expect(f.client.connect()).rejects.toThrow();
+  expect(f.vault.registrations).toHaveLength(0);
+});
+it("rejects an invalid signature and an unsafe signing algorithm", async () => {
+  const f = setup();
+  f.verify.mockResolvedValue(false);
+  await expect(f.client.connect()).rejects.toThrow("서명");
+  const g = setup();
+  g.authorize.mockImplementation(async (params) => {
+    g.provider.mockImplementationOnce(async () =>
+      asJson(
+        token({ id_token: jwt({ nonce: params.nonce }, { alg: "none" }) }),
+      ),
+    );
+    const redirectUri = "http://127.0.0.1:34567/auth/callback";
+    return {
+      redirectUri,
+      callback: `${redirectUri}?${new URLSearchParams({ code: "code", state: params.state, client_id: clientId })}`,
+    };
+  });
+  await expect(g.client.connect()).rejects.toThrow();
+  expect(g.verify).not.toHaveBeenCalled();
+});
+
+it("keeps identity-only sign-in but never invokes inference without a plan grant", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.update({ scopes: ["openid", "email"] });
+  expect((await f.client.accounts()).accounts[0].planEnabled).toBe(false);
+  await expect(f.client.translator()).rejects.toThrow("구독 사용");
+  expect(f.requests.some((r) => r.url.endsWith("/responses"))).toBe(false);
+});
+it("uses the account catalog and sends only the supported Responses contract, parsing split UTF-8 SSE to completion", async () => {
+  const f = setup();
+  await f.client.connect();
+  expect(await f.client.models()).toEqual([
+    { slug: "account-model", display_name: "Available model" },
+  ]);
+  await f.client.setModel("account-model");
+  const translate = await f.client.translator();
+  expect(await translate.complete("instructions", "input-data")).toBe(
+    "번역 결과",
+  );
+  const r = f.requests.find((r) => r.url.endsWith("/responses"))!;
+  expect(JSON.parse(r.init.body as string)).toEqual({
+    model: "account-model",
+    instructions: "instructions",
+    input: [{ role: "user", content: "input-data" }],
+    store: false,
+    stream: true,
+  });
+  expect(r.init).toMatchObject({ credentials: "omit", redirect: "error" });
+  expect(r.init.headers).toHaveProperty(
+    "Authorization",
+    "Bearer access-only-for-tests",
+  );
+});
+it.each(["interrupted", "incomplete", "failed", "detail", "not-eligible"])(
+  "preserves the source and fails without billing fallback on %s",
+  async (kind) => {
+    const f = setup();
+    await f.client.connect();
+    await f.client.setModel("account-model");
+    const original = f.provider.getMockImplementation()!;
+    f.provider.mockImplementation(async (url, init) => {
+      if (!url.endsWith("/responses")) return original(url, init);
+      if (kind === "detail")
+        return asJson({ detail: "private admission text" }, 503);
+      if (kind === "not-eligible")
+        return asJson(
+          { error: { code: "subscription_sharing_user_not_eligible" } },
+          403,
+        );
+      return stream([
+        { type: "response.output_text.delta", delta: "partial" },
+        ...(kind === "interrupted"
+          ? []
+          : [
+              kind === "failed"
+                ? {
+                    type: "response.failed",
+                    response: {
+                      error: {
+                        code: "subscription_sharing_usage_limit_exceeded",
+                      },
+                    },
+                  }
+                : { type: "response.incomplete" },
+            ]),
+      ]);
+    });
+    const translate = await f.client.translator();
+    await expect(translate.complete("instruction", "input")).rejects.toThrow(
+      ChatGptError,
+    );
+    expect(f.requests.filter((r) => r.url.endsWith("/responses"))).toHaveLength(
+      1,
+    );
+    expect(f.vault.registrations[0].refreshToken).toBe(
+      "refresh-only-for-tests",
+    );
+  },
+);
+it("serializes rotating refreshes and persists the new grant/token pair", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.update({ expiresAt: 1 });
+  f.requests.length = 0;
+  await Promise.all([f.client.models(), f.client.models(), f.client.models()]);
+  expect(f.requests.filter((r) => r.url.endsWith("/token"))).toHaveLength(1);
+  const refresh = new URLSearchParams(
+    f.requests.find((r) => r.url.endsWith("/token"))!.init.body as string,
+  );
+  expect(refresh.get("client_id")).toBe(clientId);
+  expect(refresh.get("resource")).toBe(OPENAI_RESOURCE);
+  expect(refresh.has("scope")).toBe(false);
+  expect(f.vault.registrations[0].expiresAt).toBeGreaterThan(Date.now());
+});
+it.each(["invalid_grant", "refresh_token_reused", "temporary"])(
+  "clears terminal refresh credentials only, preserving client mapping: %s",
+  async (code) => {
+    const f = setup();
+    await f.client.connect();
+    f.update({ expiresAt: 1 });
+    f.provider.mockImplementationOnce(async () =>
+      asJson({ error: code }, code === "temporary" ? 503 : 400),
+    );
+    await expect(f.client.models()).rejects.toThrow();
+    expect(f.vault.registrations[0].clientId).toBe(clientId);
+    expect(!!f.vault.registrations[0].accessToken).toBe(code === "temporary");
+  },
+);
+it("disconnects locally, revokes the renewable session, retains registration and invalidates an existing translator", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  const translate = await f.client.translator();
+  expect(await f.client.disconnect(clientId)).toBe(true);
+  expect(f.vault.registrations[0]).toEqual({
+    clientId,
+    subject,
+    scopes: [],
+    model: "account-model",
+  });
+  expect(f.requests.some((r) => r.url.endsWith("/revoke"))).toBe(true);
+  await expect(translate.complete("instruction", "input")).rejects.toThrow(
+    "연결이 변경",
+  );
+  await f.client.connect(clientId);
+  expect(f.authorize.mock.calls[1][0].id_token_hint).toBeUndefined();
+  expect(f.authorize.mock.calls[1][0].client_id).toBe(clientId);
+});
+it("reports failed remote revocation and still clears local tokens", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockRejectedValueOnce(new Error("offline"));
+  expect(await f.client.disconnect(clientId)).toBe(false);
+  expect(f.vault.registrations[0].refreshToken).toBeUndefined();
+});
+it("checks local Google-account generation before saving a delayed result", async () => {
+  const f = setup();
+  f.verify.mockImplementation(async () => {
+    f.checkpoint.mockImplementation(() => {
+      throw new ChatGptError("계정 변경");
+    });
+    return true;
+  });
+  await expect(f.client.connect()).rejects.toThrow("계정 변경");
+  expect(f.vault.registrations).toHaveLength(0);
+});
+it("translates the saved text with ChatGPT while keeping code and image references local", async () => {
+  const complete = vi.fn(async (_instruction: string, input: string) => {
+    const value = JSON.parse(input) as {
+      segments: { id: number; text: string }[];
+    };
+    return JSON.stringify({
+      segments: value.segments.map((item) => ({
+        id: item.id,
+        text: item.text.includes("Title") ? "제목" : "저장한 본문입니다.",
+      })),
+    });
+  });
+  const body =
+    "This is saved text.\n\n```js\nconst answer = 123;\n```\n\n![diagram](https://mykeep.invalid/images/image_0)";
+  const network = vi.fn();
+  const result = await translateSavedArticle(
+    "Title",
+    body,
+    "https://example.com",
+    { endpoint: OPENAI_RESOURCE, model: "account-model" },
+    undefined,
+    network,
+    complete,
+  );
+  expect(network).not.toHaveBeenCalled();
+  expect(result.body).toContain("const answer = 123;");
+  expect(result.body).toContain("https://mykeep.invalid/images/image_0");
+  expect(complete.mock.calls.map((c) => c[1]).join()).not.toContain("answer");
+  expect(complete.mock.calls.map((c) => c[1]).join()).not.toContain("image_0");
+});

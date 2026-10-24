@@ -144,7 +144,17 @@ export function translateLocalRecord(
     if (!record.url || !record.original || !matches().length)
       throw new Error("원문을 먼저 저장해 주세요.");
     if (matches().every((r) => !!r.translation)) return;
-    const ai = await getLocalAi();
+    const chatGpt =
+      localSetting("aiProvider") === "chatgpt"
+        ? await (
+            await import("./chatgptNative")
+          )
+            .getChatGptClient()
+            .translator()
+        : undefined;
+    const ai = chatGpt
+      ? { endpoint: "https://api.openai.com/v1", model: chatGpt.model }
+      : await getLocalAi();
     check();
     const translation = await translateSavedArticle(
       record.title,
@@ -155,8 +165,11 @@ export function translateLocalRecord(
         check();
         progress(value);
       },
+      undefined,
+      chatGpt?.complete,
     );
     check();
+    chatGpt?.check();
     const current = matches();
     if (!current.length)
       throw new Error("글이 변경되었거나 삭제되어 번역을 저장하지 않았습니다.");
