@@ -16,6 +16,7 @@ const profileSchema = z.object({
 type Profile = z.infer<typeof profileSchema>;
 let profile: Profile | null | undefined;
 let loading: Promise<void> | undefined;
+let logoutJob: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 const publish = (value: Profile | null) => {
   activateLocalAccount(value?.id ?? null);
@@ -48,6 +49,7 @@ export function useGoogleSession() {
   );
 }
 export async function loginWithGoogle() {
+  await logoutJob;
   await loadGoogleSession();
   GoogleSignin.configure({ offlineAccess: false });
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -64,9 +66,15 @@ export async function loginWithGoogle() {
   }
   return true;
 }
-export async function logoutGoogle() {
-  // Lock first so in-flight network jobs cannot commit into another account.
-  await SecureStore.deleteItemAsync(KEY);
-  publish(null);
-  await GoogleSignin.signOut().catch(() => undefined);
+export function logoutGoogle() {
+  return (logoutJob ??= (async () => {
+    // Lock first so in-flight network jobs cannot commit into another account.
+    await SecureStore.deleteItemAsync(KEY);
+    publish(null);
+    // A cold offline launch restores our session without configuring the SDK.
+    GoogleSignin.configure({ offlineAccess: false });
+    await GoogleSignin.signOut().catch(() => undefined);
+  })().finally(() => {
+    logoutJob = undefined;
+  }));
 }

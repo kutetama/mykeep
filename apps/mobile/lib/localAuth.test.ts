@@ -75,3 +75,26 @@ it("fails closed for corrupt stored identity", async () => {
   expect(auth.googleProfile()).toBeNull();
   expect(mock.activate).toHaveBeenLastCalledWith(null);
 });
+it("waits for native logout to finish before starting another account login", async () => {
+  const auth = await import("./localFirst/auth");
+  const user = { id: "123456", email: "test@example.com", name: "Test" };
+  mock.signIn.mockResolvedValue({ type: "success", data: { user } });
+  await auth.loginWithGoogle();
+  let finish!: () => void;
+  mock.signOut.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const leaving = auth.logoutGoogle();
+  await vi.waitFor(() => expect(mock.signOut).toHaveBeenCalled());
+  expect(auth.googleProfile()).toBeNull();
+  mock.signIn.mockClear();
+  const entering = auth.loginWithGoogle();
+  await Promise.resolve();
+  expect(mock.signIn).not.toHaveBeenCalled();
+  finish();
+  await leaving;
+  expect(await entering).toBe(true);
+});
