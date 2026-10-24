@@ -156,6 +156,7 @@ export function extractDocument(
     if (/^h[1-6]$/.test(node.name))
       return `\n\n${"#".repeat(Number(node.name[1]))} ${body.trim()}\n\n`;
     if (node.name === "br") return "  \n";
+    if (node.name === "hr") return "\n\n---\n\n";
     if (node.name === "li")
       return `\n${node.parent && isTag(node.parent) && node.parent.name === "ol" ? "1." : "-"} ${body.trim()}\n`;
     if (node.name === "blockquote")
@@ -194,55 +195,123 @@ const esc = (s: string) =>
     .replace(/"/g, "&quot;");
 // Only known Draft blocks are accepted; an unsupported attachment is an error,
 // never silently turned into a complete article.
-export function xDocument(input: unknown, sourceUrl?: string): string {
+interface XEntity {
+  type: string;
+  data: Record<string, unknown>;
+}
+interface XArticle {
+  title?: string;
+  truncated?: boolean;
+  media_entities?: {
+    media_id: string;
+    media_info?: { original_img_url?: string };
+  }[];
+  content?: {
+    blocks?: {
+      type: string;
+      text: string;
+      entityRanges?: {
+        key: string | number;
+        offset: number;
+        length: number;
+      }[];
+      inlineStyleRanges?: { style: string; offset: number; length: number }[];
+    }[];
+    entityMap?:
+      | { key: string | number; value: XEntity }[]
+      | Record<string, XEntity>;
+  };
+}
+function xEntities(article?: XArticle) {
+  const entities = article?.content?.entityMap;
+  return new Map(
+    Array.isArray(entities)
+      ? entities.map((e) => [String(e.key), e.value])
+      : Object.entries(entities ?? {}),
+  );
+}
+function xPostId(value: unknown): string {
+  // Snowflake IDs must remain strings; converting them to numbers loses digits.
+  if (typeof value !== "string" || !/^\d{1,25}$/.test(value))
+    throw new Error("첨부 X 글의 주소를 확인하지 못했습니다.");
+  return value;
+}
+export function xEmbeddedPostIds(input: unknown): string[] {
+  const article = (input as { tweet?: { article?: XArticle } })?.tweet?.article;
+  const entities = xEntities(article);
+  const ids = new Set<string>();
+  for (const block of article?.content?.blocks ?? []) {
+    if (block.type !== "atomic") continue;
+    for (const range of block.entityRanges ?? []) {
+      const entity = entities.get(String(range.key));
+      if (entity?.type === "TWEET") ids.add(xPostId(entity.data.tweetId));
+    }
+  }
+  return [...ids];
+}
+export function xEmbeddedDocument(
+  input: unknown,
+  id: string,
+  embeddedPosts: ReadonlyMap<string, string>,
+): string {
+  const tweet = (
+    input as {
+      tweet?: { id?: string; author?: { name?: string; screen_name?: string } };
+    }
+  )?.tweet;
+  if (tweet?.id !== xPostId(id))
+    throw new Error("첨부 X 글을 확인하지 못했습니다. 다시 시도해 주세요.");
+  const url = `https://x.com/i/status/${id}`;
+  const author = tweet.author;
+  const label = [author?.name, author?.screen_name && `@${author.screen_name}`]
+    .filter(Boolean)
+    .join(" · ");
+  const html = xDocument(input, url, embeddedPosts).replace(
+    /^<title>[\s\S]*?<\/title>/,
+    "",
+  );
+  return `<blockquote><p><a href="${url}">첨부 X 글${label ? ` · ${esc(label)}` : ""}</a></p>${html}</blockquote>`;
+}
+export function xDocument(
+  input: unknown,
+  sourceUrl?: string,
+  embeddedPosts: ReadonlyMap<string, string> = new Map(),
+): string {
   const data = input as {
     tweet?: {
       text?: string;
       truncated?: boolean;
       is_article?: boolean;
       article?: unknown;
-      media?: { photos?: { url: string }[] };
+      media?: {
+        photos?: { url: string }[];
+        videos?: { thumbnail_url?: string }[];
+      };
     };
   };
   const tweet = data?.tweet;
   if (!tweet || tweet.truncated)
     throw new Error("X 본문 전체를 확인하지 못했습니다.");
   if (!tweet.article && !tweet.is_article && tweet.text?.trim()) {
-    return `<title>X 글</title><article><p>${esc(tweet.text)}</p>${(tweet.media?.photos ?? []).map((p) => `<img src="${esc(p.url)}">`).join("")}</article>`;
+    let media = (tweet.media?.photos ?? [])
+      .map((p) => `<img src="${esc(p.url)}">`)
+      .join("");
+    for (const video of tweet.media?.videos ?? []) {
+      const href = sourceUrl && safeUrl(sourceUrl);
+      if (!href) throw new Error("X 동영상의 출처를 확인하지 못했습니다.");
+      if (video.thumbnail_url) {
+        const thumbnail = safeUrl(video.thumbnail_url);
+        if (!thumbnail) throw new Error("X 동영상 미리보기를 찾지 못했습니다.");
+        media += `<img src="${esc(thumbnail)}">`;
+      }
+      media += `<p><a href="${esc(href)}">동영상 · X에서 재생 (온라인)</a> · 동영상 파일은 저장되지 않았습니다.</p>`;
+    }
+    return `<title>X 글</title><article><p>${esc(tweet.text)}</p>${media}</article>`;
   }
-  const article = tweet.article as {
-    title?: string;
-    truncated?: boolean;
-    media_entities?: {
-      media_id: string;
-      media_info?: { original_img_url?: string };
-    }[];
-    content?: {
-      blocks?: {
-        type: string;
-        text: string;
-        entityRanges?: {
-          key: string | number;
-          offset: number;
-          length: number;
-        }[];
-        inlineStyleRanges?: { style: string; offset: number; length: number }[];
-      }[];
-      entityMap?:
-        | {
-            key: string | number;
-            value: { type: string; data: Record<string, unknown> };
-          }[]
-        | Record<string, { type: string; data: Record<string, unknown> }>;
-    };
-  };
+  const article = tweet.article as XArticle;
   if (!article?.title || article.truncated || !article.content?.blocks?.length)
     throw new Error("X 장문 전체를 가져오지 못했습니다.");
-  const entities = new Map(
-    Array.isArray(article.content.entityMap)
-      ? article.content.entityMap.map((e) => [String(e.key), e.value])
-      : Object.entries(article.content.entityMap ?? {}),
-  );
+  const entities = xEntities(article);
   const media = new Map(
     (article.media_entities ?? []).map((m) => [
       m.media_id,
@@ -274,12 +343,21 @@ export function xDocument(input: unknown, sourceUrl?: string): string {
             mediaId: string;
             mediaCategory: string;
           }[]) {
-            if (item.mediaCategory !== "DraftTweetImage") continue;
+            if (item.mediaCategory !== "DraftTweetImage")
+              throw new Error("지원하지 않는 X 미디어 첨부가 있습니다.");
             const src = media.get(item.mediaId);
             if (!src || !safeUrl(src))
               throw new Error("X 이미지를 찾지 못했습니다.");
             html += `<img src="${esc(src)}">`;
           }
+        } else if (entity?.type === "TWEET") {
+          const id = xPostId(entity.data.tweetId);
+          const embedded = embeddedPosts.get(id);
+          if (!embedded)
+            throw new Error(
+              "첨부 X 글을 가져오지 못했습니다. 다시 시도해 주세요.",
+            );
+          html += embedded;
         } else if (entity?.type === "DIVIDER") html += "<hr>";
         else throw new Error("지원하지 않는 X 첨부 내용이 있습니다.");
       }

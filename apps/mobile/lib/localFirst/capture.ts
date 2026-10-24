@@ -9,7 +9,13 @@ import {
 import type { ImageLibrary, ImageOptimizer } from "./images";
 import { createBodyMarkdown } from "./links";
 import { z } from "zod";
-import { extractDocument, safeUrl, xDocument } from "./extract";
+import {
+  extractDocument,
+  safeUrl,
+  xDocument,
+  xEmbeddedDocument,
+  xEmbeddedPostIds,
+} from "./extract";
 
 export interface AiSettings {
   endpoint: string;
@@ -245,9 +251,35 @@ export async function captureOnDevice(
     throw new Error(
       "현재 폰 수집은 HTML 웹 본문을 지원합니다. PDF·영상은 출처 링크로 보관합니다.",
     );
-  const html = xId
-    ? xDocument(JSON.parse(decoder(response.bytes)), normalized)
-    : decoder(response.bytes);
+  let html: string;
+  if (xId) {
+    const input: unknown = JSON.parse(decoder(response.bytes));
+    const embedded = new Map<string, string>();
+    const visited = new Set([xId]);
+    let payloadBytes = response.bytes.length;
+    async function collectPosts(value: unknown, path: Set<string>) {
+      for (const id of xEmbeddedPostIds(value)) {
+        if (path.has(id))
+          throw new Error("첨부 X 글이 순환 참조하고 있습니다.");
+        if (embedded.has(id)) continue;
+        if (!visited.has(id) && visited.size >= 13)
+          throw new Error("한 번에 저장할 수 있는 첨부 X 글은 12개까지입니다.");
+        if (path.size >= 4)
+          throw new Error("첨부 X 글의 중첩 단계가 너무 깊습니다.");
+        visited.add(id);
+        progress(`첨부 X 글을 가져오는 중 · ${visited.size - 1}`);
+        const reply = await transport(`https://api.fxtwitter.com/status/${id}`);
+        payloadBytes += reply.bytes.length;
+        if (payloadBytes > 8_000_000)
+          throw new Error("첨부 X 글의 데이터가 너무 큽니다.");
+        const post: unknown = JSON.parse(decoder(reply.bytes));
+        await collectPosts(post, new Set([...path, id]));
+        embedded.set(id, xEmbeddedDocument(post, id, embedded));
+      }
+    }
+    await collectPosts(input, new Set([xId]));
+    html = xDocument(input, normalized, embedded);
+  } else html = decoder(response.bytes);
   const document = extractDocument(
     html,
     xId ? normalized : (safeUrl(response.url) ?? normalized),
