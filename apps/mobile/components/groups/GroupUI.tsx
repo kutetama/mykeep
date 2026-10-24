@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Linking, View } from "react-native";
-import Markdown, { renderRules } from "react-native-markdown-display";
+import Markdown from "react-native-markdown-display";
+import { SavedBodyImage } from "@/components/local/SavedBodyImage";
 import { imageSource } from "@/lib/localFirst/images";
 import type { ImageLibrary } from "@/lib/localFirst/images";
 import { Button } from "@/components/ui/Button";
@@ -68,34 +69,32 @@ export const GroupMarkdown = memo(function GroupMarkdown({
     <View>
       <Markdown
         markdownit={bodyMarkdown}
-        rules={
-          images
-            ? {
-                image: (node, children, parent, styles, allowed, fallback) =>
-                  renderRules.image?.(
-                    {
-                      ...node,
-                      attributes: {
-                        ...node.attributes,
-                        src: imageSource(String(node.attributes.src), images),
-                      },
-                    },
-                    children,
-                    parent,
-                    styles,
-                    allowed,
-                    fallback,
-                  ),
-              }
-            : undefined
-        }
+        rules={{
+          image: (node) => (
+            <SavedBodyImage
+              key={node.key}
+              uri={imageSource(String(node.attributes.src), images)}
+              alt={String(node.attributes.alt ?? "")}
+            />
+          ),
+        }}
         style={{
           body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
           link: { color: colors.primary, textDecorationLine: "underline" },
-          fence: { color: colors.foreground, backgroundColor: colors.grey6 },
+          paragraph: { marginTop: 0, marginBottom: 16 },
+          fence: {
+            color: "#EDF4EF",
+            backgroundColor: "#172D2A",
+            borderWidth: 0,
+            borderRadius: 10,
+            padding: 14,
+          },
           code_block: {
-            color: colors.foreground,
-            backgroundColor: colors.grey6,
+            color: "#EDF4EF",
+            backgroundColor: "#172D2A",
+            borderWidth: 0,
+            borderRadius: 10,
+            padding: 14,
           },
           code_inline: {
             color: colors.foreground,

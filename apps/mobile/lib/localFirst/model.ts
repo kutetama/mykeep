@@ -114,6 +114,7 @@ export function searchLocal(records: LocalRecord[], query: string) {
           r.summary,
           r.note,
           r.tags.join(" "),
+          r.url ?? "",
         ]
           .join("\n")
           .normalize("NFKC")

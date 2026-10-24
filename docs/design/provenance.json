@@ -1,0 +1,567 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-24T07:08:03.483Z",
+  "scope": "mykeep Android UI, candidate 0.5.8 / versionCode 21",
+  "evidence": [
+    "apps/mobile/app.config.js",
+    "apps/mobile/components/local/LocalUI.tsx",
+    "apps/mobile/components/local/LibraryRow.tsx",
+    "apps/mobile/components/groups/GroupUI.tsx",
+    "brand/README.md",
+    ".local/mobile-design-contract.md"
+  ],
+  "status": {
+    "documentation": "source-extracted",
+    "nativeVisualQA": "reported-separately-by-finish-review",
+    "realGoogleDriveChatGptOAuth": "not-claimed",
+    "releasePromotion": "not-claimed",
+    "qaProfile": "Isolated .codex synthetic-profile bundle on headless emulator only; production auth and native sources remain real."
+  },
+  "assets": [
+    {
+      "path": "apps/mobile/assets/mykeep-mark.png",
+      "sha256": "20fa13f8c553ff2f935eba92f6cd6ec8d6707c3bfcff7ce19563ecec39b008df",
+      "bytes": 21619,
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "originType": "user-supplied-existing-brand",
+      "source": "brand/mykeep-logo/logo-icon.png",
+      "usage": "LocalHeader 브랜드 표식; 어두운 화면은 런타임 틴트",
+      "notes": "기존 원본의 바이트 단위 복사. 문서 작업에서 이미지 변형 없음.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/icon.png",
+      "sha256": "ea8ba7a9bde4104138ea9000d50ae4c1b16ef8ec00577d83996c2e73a176da7c",
+      "bytes": 31459,
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "originType": "incumbent-repository-brand-asset",
+      "source": "brand/README.md",
+      "usage": "Expo 앱 아이콘",
+      "notes": "기존 mykeep 아이콘. 최초 제작 도구와 정확한 변환 이력은 이 문서 작업에서 재검증하지 않음.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/icon-tinted.png",
+      "sha256": "ea8ba7a9bde4104138ea9000d50ae4c1b16ef8ec00577d83996c2e73a176da7c",
+      "bytes": 31459,
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "originType": "incumbent-repository-brand-asset",
+      "source": "apps/mobile/assets/icon.png",
+      "usage": "iOS tinted 아이콘 설정",
+      "notes": "현재 icon.png와 바이트 일치. Android UI 신규 장식 자산이 아님.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/adaptive-icon.png",
+      "sha256": "9123ef881342242992365c9ace1862baa7e916e4908006f45c6214ea63506638",
+      "bytes": 13910,
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "originType": "incumbent-repository-brand-asset",
+      "source": "brand/README.md",
+      "usage": "Android adaptive/monochrome 아이콘 설정",
+      "notes": "기존 mykeep 아이콘. 안전 여백 설명은 brand/README.md에 있으며 정확한 변환 명령은 재검증하지 않음.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/splash.png",
+      "sha256": "df26f560af18bc95bad60a4afaac75d7b184aa1acc4ea263adfdc9ae17ce3c70",
+      "bytes": 7790,
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "originType": "incumbent-repository-brand-asset",
+      "source": "apps/mobile/app.config.js",
+      "usage": "밝은 네이티브 시작 화면",
+      "notes": "기존 splash raster. 정확한 최초 제작·변환 이력은 재검증하지 않음.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/splash-white.png",
+      "sha256": "4def4f9cb08099b0d12995e2e92c0b2154ed3a51e775a6fc0b84e8013b7faf77",
+      "bytes": 7831,
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "originType": "incumbent-repository-brand-asset",
+      "source": "apps/mobile/app.config.js",
+      "usage": "어두운 네이티브 시작 화면",
+      "notes": "기존 splash raster. 정확한 최초 제작·변환 이력은 재검증하지 않음.",
+      "shipping": true
+    },
+    {
+      "path": "apps/mobile/assets/blur.jpeg",
+      "sha256": "21590fb4883a0778923ba836b225deca88623b3851fbb80210394143a22e3dd1",
+      "bytes": 178818,
+      "originType": "incumbent-repository-asset",
+      "source": "apps/mobile/components/bookmarks/BookmarkCard.tsx",
+      "usage": "기존 서버 보관함 이미지 흐림/대체 이미지",
+      "notes": "기존 파일 유지. 신규 로컬 보관함/읽기 화면은 사용하지 않으며, 최초 제작자·라이선스는 이 작업에서 확인하지 않음.",
+      "shipping": true
+    },
+    {
+      "path": "brand/mykeep-logo/logo-icon.png",
+      "sha256": "20fa13f8c553ff2f935eba92f6cd6ec8d6707c3bfcff7ce19563ecec39b008df",
+      "bytes": 21619,
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "originType": "user-supplied-existing-brand",
+      "source": "brand/mykeep-logo/logo-icon.svg",
+      "usage": "브랜드 아이콘 원본; 새 mykeep-mark의 복사 출처",
+      "notes": "기존 브랜드 패키지의 raster. SVG와 시각 변환 일치는 이 문서 작업에서 렌더 비교하지 않음.",
+      "shipping": false
+    },
+    {
+      "path": "brand/mykeep-logo/logo.png",
+      "sha256": "a8790fbd0bd948e88fba47679d8fef45afa01251c4f5e0e70514db79f1535d86",
+      "bytes": 24079,
+      "dimensions": {
+        "width": 1600,
+        "height": 455
+      },
+      "originType": "user-supplied-existing-brand",
+      "source": "brand/mykeep-logo/logo.svg",
+      "usage": "기존 브랜드 가로 로고",
+      "notes": "현재 Android 로컬 화면에서 직접 사용하지 않음.",
+      "shipping": false
+    },
+    {
+      "path": "docs/design/mykeep-mobile-integrated-2026-10-24.png",
+      "sha256": "716d5622c60b2b601a319fc1e9132c8615e326e669ee2452b8b3c46ec8be3b75",
+      "bytes": 1699867,
+      "dimensions": {
+        "width": 1832,
+        "height": 859
+      },
+      "originType": "conversation-imagegen-approved",
+      "source": "built-in ImageGen, current conversation",
+      "usage": "사용자가 선택한 통합 디자인 방향의 참조 보드",
+      "notes": "생성된 디자인 시안이며 실제 앱 화면 캡처가 아니다. UI 제품 번들에는 포함하지 않는다.",
+      "shipping": false
+    }
+  ],
+  "nativeResources": [
+    {
+      "path": "apps/mobile/android/app/src/main/res/drawable-hdpi/splashscreen_logo.png",
+      "sha256": "721c895579cb08ec4c9a0fe7dadafe9a97c33ef758d3578ad5e8b540de59f974",
+      "bytes": 20754,
+      "dimensions": {
+        "width": 432,
+        "height": 432
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/splash.png",
+        "apps/mobile/assets/splash-white.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/drawable-mdpi/splashscreen_logo.png",
+      "sha256": "f84b9b17a4a1c7d7dd840cd272c07a6c3fd66d5a9826b64bb53facb6f176bc24",
+      "bytes": 12863,
+      "dimensions": {
+        "width": 288,
+        "height": 288
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/splash.png",
+        "apps/mobile/assets/splash-white.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/drawable-xhdpi/splashscreen_logo.png",
+      "sha256": "e1c5250e339add5ed7849cb0859d052edb9781abb91db049e68ae3a4059247d7",
+      "bytes": 29081,
+      "dimensions": {
+        "width": 576,
+        "height": 576
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/splash.png",
+        "apps/mobile/assets/splash-white.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/drawable-xxhdpi/splashscreen_logo.png",
+      "sha256": "23d97ccb41a821ee345b2c5bb0c9bdab730a751a9227925acbf0af021dc38a9b",
+      "bytes": 47123,
+      "dimensions": {
+        "width": 864,
+        "height": 864
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/splash.png",
+        "apps/mobile/assets/splash-white.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/drawable-xxxhdpi/splashscreen_logo.png",
+      "sha256": "be9fac5c4cda48c41dce592288c486524bba3e4ca7fa00c0a04a46928154b5bf",
+      "bytes": 66529,
+      "dimensions": {
+        "width": 1152,
+        "height": 1152
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/splash.png",
+        "apps/mobile/assets/splash-white.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.webp",
+      "sha256": "deb4f797a55c5b05db4987c6522bbb047d31de22ad0b56dd1eaf504344f3c67d",
+      "bytes": 861,
+      "dimensions": {
+        "width": 72,
+        "height": 72
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.webp",
+      "sha256": "8302029a07ad3f320016c7474a2d71031b3a31a064c0d9b609e038bb2acd207e",
+      "bytes": 1529,
+      "dimensions": {
+        "width": 162,
+        "height": 162
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.webp",
+      "sha256": "8302029a07ad3f320016c7474a2d71031b3a31a064c0d9b609e038bb2acd207e",
+      "bytes": 1529,
+      "dimensions": {
+        "width": 162,
+        "height": 162
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.webp",
+      "sha256": "9304047f0ca5ed6d686dab6e9468c5dfd96965bb39c69af12e18136c1e9aac73",
+      "bytes": 1510,
+      "dimensions": {
+        "width": 72,
+        "height": 72
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.webp",
+      "sha256": "70178a06218d6abecf15098f923564a5ff8431bce50d5a7e9bb640daeb4900c1",
+      "bytes": 563,
+      "dimensions": {
+        "width": 48,
+        "height": 48
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.webp",
+      "sha256": "509d0f3ff90f2cfeeab4b794c5d8463fedc4f488c2e340b31e8108bffd3855db",
+      "bytes": 961,
+      "dimensions": {
+        "width": 108,
+        "height": 108
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.webp",
+      "sha256": "509d0f3ff90f2cfeeab4b794c5d8463fedc4f488c2e340b31e8108bffd3855db",
+      "bytes": 961,
+      "dimensions": {
+        "width": 108,
+        "height": 108
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.webp",
+      "sha256": "3d3d6c2d719e470d339d08f6f0af40998f9d80ac146a253adf47a0402883c48a",
+      "bytes": 975,
+      "dimensions": {
+        "width": 48,
+        "height": 48
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.webp",
+      "sha256": "6da97d433ae5553e502092812685ba74da7f3400c2479670c413e017f369a4e8",
+      "bytes": 1055,
+      "dimensions": {
+        "width": 96,
+        "height": 96
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.webp",
+      "sha256": "7ebdfc54b5bec15c635ea3e697d56d95b480d7439c08530bb6c24ce0483e2d56",
+      "bytes": 2018,
+      "dimensions": {
+        "width": 216,
+        "height": 216
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.webp",
+      "sha256": "7ebdfc54b5bec15c635ea3e697d56d95b480d7439c08530bb6c24ce0483e2d56",
+      "bytes": 2018,
+      "dimensions": {
+        "width": 216,
+        "height": 216
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp",
+      "sha256": "1fb1fed93f496b4233fe99f0e590068bc058be466a941421b361cd1a4cbfbd02",
+      "bytes": 1994,
+      "dimensions": {
+        "width": 96,
+        "height": 96
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.webp",
+      "sha256": "0f6861958fc3f0337cf52a8addb0dc463075386ababa07659d0c2cffa0df40c6",
+      "bytes": 1606,
+      "dimensions": {
+        "width": 144,
+        "height": 144
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.webp",
+      "sha256": "142fb33604c13e559b6ed486b9a02dd3e25bba11d3ff81b1427a73a42233b5c8",
+      "bytes": 3284,
+      "dimensions": {
+        "width": 324,
+        "height": 324
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.webp",
+      "sha256": "142fb33604c13e559b6ed486b9a02dd3e25bba11d3ff81b1427a73a42233b5c8",
+      "bytes": 3284,
+      "dimensions": {
+        "width": 324,
+        "height": 324
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp",
+      "sha256": "44b6c87689e7b416a0f6c7a9308e03407b58c021e702cfa8d0d91838c944e80e",
+      "bytes": 3026,
+      "dimensions": {
+        "width": 144,
+        "height": 144
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp",
+      "sha256": "d55f82634449280479b1652aceb1488b6283fc2242658032e7d1344627b046ab",
+      "bytes": 2108,
+      "dimensions": {
+        "width": 192,
+        "height": 192
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp",
+      "sha256": "5a23b2e7d0ed6f4ec711c79d0ea487c3faadf8cb479ea02c4383ff918620d51b",
+      "bytes": 4713,
+      "dimensions": {
+        "width": 432,
+        "height": 432
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.webp",
+      "sha256": "5a23b2e7d0ed6f4ec711c79d0ea487c3faadf8cb479ea02c4383ff918620d51b",
+      "bytes": 4713,
+      "dimensions": {
+        "width": 432,
+        "height": 432
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    },
+    {
+      "path": "apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp",
+      "sha256": "ee52dec2f36fc80509fa2b425a96ef0d148a5254e0297b8c12d2a979a2983c1d",
+      "bytes": 4060,
+      "dimensions": {
+        "width": 192,
+        "height": 192
+      },
+      "source": "apps/mobile/app.config.js",
+      "originType": "incumbent-native-resource",
+      "notes": "기존 Android 리소스. app.config.js의 아이콘/시작 화면 설정에 대응한다. configuredAssets는 관련 설정 자산이며 바이트 단위 변환 출처를 뜻하지 않는다. 정확한 생성 이력과 소스 픽셀 일치는 이 문서 작업에서 재검증하지 않음.",
+      "configuredAssets": [
+        "apps/mobile/assets/icon.png",
+        "apps/mobile/assets/adaptive-icon.png"
+      ]
+    }
+  ],
+  "contentImages": {
+    "origin": "user-saved-content",
+    "source": "LocalRecord.images -> LibraryRow / Reader / GroupMarkdown",
+    "shippingProductAsset": false,
+    "notes": "기사·코드·이미지 예시는 저장 콘텐츠다. 새 제품 사진을 만들어 빈 자료에 넣지 않는다. 사용자별 실제 파일과 계정은 이 문서 작업에서 접근하거나 목록화하지 않았다."
+  },
+  "integrity": {
+    "markByteIdenticalToSource": true,
+    "iconTintedByteIdentical": true,
+    "rasterEditsByDocumentationTask": false
+  },
+  "notes": [
+    "색상 tonalRamp는 패널 미리보기용 OKLCH 보간 메타데이터이며 앱에서 사용하는 추가 토큰이 아니다.",
+    "출처 유형은 기존 저장소/사용자 제공 브랜드/대화 중 생성 시안을 구분한다. 기존 자산의 제작자나 재배포 권리를 새로 보증하지 않는다."
+  ],
+  "sourceCommit": "f5ed9af623f14c808823440ddea54c03481f1e59"
+}
+

@@ -21,6 +21,9 @@ vi.mock("react-native-markdown-display", () => ({
   renderRules: {},
 }));
 vi.mock("@/components/ui/Button", () => ({ Button: () => null }));
+vi.mock("@/components/local/SavedBodyImage", () => ({
+  SavedBodyImage: () => null,
+}));
 vi.mock("@/components/ui/Text", () => ({ Text: () => null }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
+import type { ReactElement } from "react";
 import type { ReactNode } from "react";
 import { cleanup, render } from "@testing-library/react";
 import type { ASTNode, RenderRules } from "react-native-markdown-display";
@@ -21,6 +22,9 @@ vi.mock("react-native-markdown-display", () => ({
   renderRules: { image: mock.image },
 }));
 vi.mock("@/components/ui/Button", () => ({ Button: () => null }));
+vi.mock("@/components/local/SavedBodyImage", () => ({
+  SavedBodyImage: () => null,
+}));
 vi.mock("@/components/ui/Text", () => ({ Text: () => null }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
@@ -54,10 +58,15 @@ it("resolves a shared attachment only in the image renderer and keeps Markdown s
     children: [],
     attributes: { src: "https://mykeep.invalid/images/image_0" },
   };
-  props.rules.image!(node, [], [], {}, ["data:image/png;base64,"], "");
-  expect(mock.image.mock.calls[0][0]).toMatchObject({
-    attributes: { src: data },
-  });
+  const rendered = props.rules.image!(
+    node,
+    [],
+    [],
+    {},
+    ["data:image/png;base64,"],
+    "",
+  ) as ReactElement<{ uri: string }>;
+  expect(rendered.props.uri).toBe(data);
   expect(node.attributes.src).toBe("https://mykeep.invalid/images/image_0");
 });
 it("keeps a long body and its image renderer mounted across unrelated parent renders, but updates changed content and font size", () => {

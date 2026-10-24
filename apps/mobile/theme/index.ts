@@ -11,7 +11,7 @@ const NAV_THEME = {
       card: COLORS.light.card,
       notification: COLORS.light.destructive,
       primary: COLORS.light.primary,
-      text: COLORS.black,
+      text: COLORS.light.foreground,
     },
   },
   dark: {
@@ -22,7 +22,7 @@ const NAV_THEME = {
       card: COLORS.dark.grey6,
       notification: COLORS.dark.destructive,
       primary: COLORS.dark.primary,
-      text: COLORS.white,
+      text: COLORS.dark.foreground,
     },
   },
 };

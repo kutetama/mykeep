@@ -155,7 +155,7 @@ export default function RootLayout() {
           </StyledStack>
         </NavThemeProvider>
       </KeyboardProvider>
-      <StatusBar style="auto" />
+      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </SafeAreaProvider>
   );
 }

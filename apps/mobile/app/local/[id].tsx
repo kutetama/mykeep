@@ -1,5 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, View, Share } from "react-native";
+import {
+  Alert,
+  Linking,
+  View,
+  Share,
+  Modal,
+  Pressable,
+  ScrollView,
+} from "react-native";
+import {
+  Archive,
+  Bookmark,
+  ChevronRight,
+  ExternalLink,
+  Globe,
+  Info,
+  MoreVertical,
+  Share2,
+  Star,
+  StickyNote,
+  Trash2,
+  Type,
+} from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
 import { GroupMarkdown } from "@/components/groups/GroupUI";
@@ -12,6 +34,7 @@ import {
   editLocal,
   useLocalRecord,
   useLocalSetting,
+  setLocalSetting,
 } from "@/lib/localFirst/store";
 import {
   TRANSLATION_PROVIDERS,
@@ -31,6 +54,23 @@ import {
   localToolbar,
 } from "@/lib/localFirst/preferences";
 import type { ToolbarActionId } from "@/lib/settings";
+import {
+  IconButton,
+  LocalHeader,
+  LocalIcon,
+  LocalScreen,
+} from "@/components/local/LocalUI";
+import { sourceLabel } from "@/lib/localFirst/presentation";
+const ACTION_ICONS = {
+  tags: StickyNote,
+  info: Info,
+  favourite: Star,
+  archive: Archive,
+  browser: ExternalLink,
+  share: Share2,
+  delete: Trash2,
+  lists: Bookmark,
+};
 function Reader({ record }: { record: LocalRecord }) {
   const { settings } = useAppSettings();
   const provider = translationProvider(useLocalSetting("aiProvider"));
@@ -70,6 +110,9 @@ function Reader({ record }: { record: LocalRecord }) {
     if (message) Alert.alert("본문 링크", message);
   }, []);
   const progress = useLocalJobStatus();
+  useEffect(() => {
+    setLocalSetting("lastRead", record.id);
+  }, [record.id]);
   function update(patch: Partial<RecordFields>, base = record) {
     try {
       editLocal(base, patch);
@@ -135,206 +178,325 @@ function Reader({ record }: { record: LocalRecord }) {
       );
   }
   return (
-    <KeyboardAwareScrollView
-      className="flex-1 bg-background"
-      contentContainerStyle={{ padding: 20, gap: 16 }}
-      enabled={editing}
-      contentOffset={position.contentOffset}
-      onScrollBeginDrag={position.onScrollBeginDrag}
-      onScroll={position.onScroll}
-      onScrollEndDrag={position.onScrollEndDrag}
-      onMomentumScrollEnd={position.onMomentumScrollEnd}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text className="text-2xl font-semibold" selectable>
-        {displayed.title}
-      </Text>
-      <Text className="text-muted-foreground">
-        {record.state === "ready"
-          ? "본문을 폰에 보관 중입니다."
-          : "링크·메모는 폰에 저장되었습니다."}
-      </Text>
-      {record.state !== "ready" && (
-        <>
-          <Text>
-            {progress || record.error || "본문 수집을 기다리고 있습니다."}
+    <LocalScreen>
+      <LocalHeader back>
+        <IconButton
+          icon={MoreVertical}
+          label="더보기"
+          onPress={() => setMore(true)}
+        />
+      </LocalHeader>
+      <KeyboardAwareScrollView
+        className="flex-1 bg-background"
+        contentContainerStyle={{
+          paddingHorizontal: 24,
+          paddingTop: 8,
+          paddingBottom: 40,
+          gap: 16,
+        }}
+        enabled={editing}
+        contentOffset={position.contentOffset}
+        onScrollBeginDrag={position.onScrollBeginDrag}
+        onScroll={position.onScroll}
+        onScrollEndDrag={position.onScrollEndDrag}
+        onMomentumScrollEnd={position.onMomentumScrollEnd}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="flex-row items-center gap-2">
+          <LocalIcon icon={Globe} size={15} />
+          <Text className="text-sm text-muted-foreground">
+            {sourceLabel(record)}
           </Text>
-          <Button
-            onPress={() => {
-              update({ state: "pending", error: undefined });
-              void processLocalQueue().catch(() => undefined);
-            }}
-          >
-            <Text>본문 다시 가져오기</Text>
-          </Button>
-        </>
-      )}
-      {record.url && record.original && record.state === "ready" && (
-        <View className="gap-2">
-          <View className="flex-row flex-wrap gap-2">
+        </View>
+        <Text className="text-[26px] font-bold leading-9" selectable>
+          {displayed.title}
+        </Text>
+        <Text className="text-xs text-muted-foreground">
+          {new Date(record.createdAt).toLocaleDateString("ko-KR")} ·{" "}
+          {record.state === "ready" ? "이 기기에 저장됨" : "링크·메모 저장됨"}
+        </Text>
+        {record.state !== "ready" && (
+          <>
+            <Text>
+              {progress || record.error || "본문 수집을 기다리고 있습니다."}
+            </Text>
             <Button
-              variant={
-                !(translated && record.translation) ? "primary" : "secondary"
-              }
-              onPress={() => setTranslated(false)}
+              onPress={() => {
+                update({ state: "pending", error: undefined });
+                void processLocalQueue().catch(() => undefined);
+              }}
             >
-              <Text>원문</Text>
+              <Text>본문 다시 가져오기</Text>
             </Button>
-            {record.translation ? (
+          </>
+        )}
+        {record.url && record.original && record.state === "ready" && (
+          <View className="gap-2">
+            <View className="flex-row flex-wrap gap-2">
               <Button
-                variant={translated ? "primary" : "secondary"}
-                onPress={() => setTranslated(true)}
+                variant={
+                  !(translated && record.translation) ? "primary" : "secondary"
+                }
+                onPress={() => setTranslated(false)}
               >
-                <Text>한국어 번역</Text>
+                <Text>원문</Text>
               </Button>
-            ) : provider === "none" ? (
-              <Button
-                variant="secondary"
-                onPress={() => router.push("/local/settings")}
-              >
-                <Text>번역 AI 선택</Text>
-              </Button>
-            ) : (
-              <Button
-                disabled={translating}
-                onPress={() => {
-                  setTranslating(true);
-                  setError("");
-                  void translateLocalRecord(record, setTranslationProgress)
-                    .then(() => {
-                      router.setParams({ revision: undefined });
-                      setTranslated(true);
+              {record.translation ? (
+                <Button
+                  variant={translated ? "primary" : "secondary"}
+                  onPress={() => setTranslated(true)}
+                >
+                  <Text>한국어 번역</Text>
+                </Button>
+              ) : provider === "none" ? (
+                <Button
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/local/settings",
+                      params: { section: "ai" },
                     })
-                    .catch((e: unknown) =>
-                      setError(
-                        e instanceof Error && /[가-힣]/.test(e.message)
-                          ? e.message
-                          : "번역하지 못했습니다. 원문은 그대로 보관 중입니다.",
-                      ),
-                    )
-                    .finally(() => {
-                      setTranslating(false);
-                      setTranslationProgress("");
-                    });
-                }}
-              >
-                <Text>{translating ? "번역 중…" : "한국어로 번역"}</Text>
-              </Button>
+                  }
+                >
+                  <Text>번역 AI 선택</Text>
+                </Button>
+              ) : (
+                <Button
+                  disabled={translating}
+                  onPress={() => {
+                    setTranslating(true);
+                    setError("");
+                    void translateLocalRecord(record, setTranslationProgress)
+                      .then(() => {
+                        router.setParams({ revision: undefined });
+                        setTranslated(true);
+                      })
+                      .catch((e: unknown) =>
+                        setError(
+                          e instanceof Error && /[가-힣]/.test(e.message)
+                            ? e.message
+                            : "번역하지 못했습니다. 원문은 그대로 보관 중입니다.",
+                        ),
+                      )
+                      .finally(() => {
+                        setTranslating(false);
+                        setTranslationProgress("");
+                      });
+                  }}
+                >
+                  <Text>{translating ? "번역 중…" : "한국어로 번역"}</Text>
+                </Button>
+              )}
+            </View>
+            <Text className="text-xs text-muted-foreground">
+              번역 AI: {TRANSLATION_PROVIDERS[provider]}
+            </Text>
+            {!!translationProgress && (
+              <Text accessibilityLiveRegion="polite">
+                {translationProgress}
+              </Text>
             )}
           </View>
-          <Text className="text-muted-foreground">
-            번역 AI: {TRANSLATION_PROVIDERS[provider]}
-          </Text>
-          {!!translationProgress && (
-            <Text accessibilityLiveRegion="polite">{translationProgress}</Text>
-          )}
-        </View>
-      )}
-      <View className="flex-row flex-wrap gap-2">
-        {[...toolbar.visible, ...(more ? toolbar.hidden : [])]
-          .filter((id) => id !== "delete")
-          .map((id) => (
-            <Button key={id} variant="secondary" onPress={() => action(id)}>
-              <Text>
-                {id === "favourite" && record.favourite
-                  ? "★ 즐겨찾기"
-                  : id === "archive"
-                    ? record.archived
-                      ? "안 읽음으로"
-                      : "읽음으로"
-                    : LOCAL_ACTION_LABELS[id]}
-              </Text>
+        )}
+        {editing ? (
+          <>
+            <Input
+              accessibilityLabel="제목 수정"
+              value={title}
+              onChangeText={setTitle}
+            />
+            <Input
+              accessibilityLabel="메모 수정"
+              value={note}
+              onChangeText={setNote}
+              multiline
+              style={{ minHeight: 130, textAlignVertical: "top" }}
+            />
+            <Input
+              accessibilityLabel="태그 수정"
+              placeholder="태그를 쉼표로 구분"
+              value={tags}
+              onChangeText={setTags}
+            />
+            <Button
+              onPress={() =>
+                update(
+                  {
+                    title,
+                    note,
+                    tags: tags
+                      .split(",")
+                      .map((t) => t.trim())
+                      .filter(Boolean),
+                  },
+                  editBase,
+                )
+              }
+            >
+              <Text>수정 저장</Text>
             </Button>
-          ))}
-        <Button variant="secondary" onPress={() => setMore(!more)}>
-          <Text>{more ? "접기" : "더보기"}</Text>
-        </Button>
-        <Button
-          variant="secondary"
-          accessibilityLabel="이 글 삭제"
-          onPress={() => action("delete")}
-        >
-          <Text className="text-destructive">글 삭제</Text>
-        </Button>
-      </View>
-      {editing ? (
-        <>
-          <Input
-            accessibilityLabel="제목 수정"
-            value={title}
-            onChangeText={setTitle}
-          />
-          <Input
-            accessibilityLabel="메모 수정"
-            value={note}
-            onChangeText={setNote}
-            multiline
-            style={{ minHeight: 130, textAlignVertical: "top" }}
-          />
-          <Input
-            accessibilityLabel="태그 수정"
-            placeholder="태그를 쉼표로 구분"
-            value={tags}
-            onChangeText={setTags}
-          />
-          <Button
-            onPress={() =>
-              update(
-                {
-                  title,
-                  note,
-                  tags: tags
-                    .split(",")
-                    .map((t) => t.trim())
-                    .filter(Boolean),
-                },
-                editBase,
-              )
+          </>
+        ) : null}
+        {!!error && <Text className="text-destructive">{error}</Text>}
+        {!!record.body && (
+          <GroupMarkdown
+            images={record.images}
+            sourceUrl={record.url}
+            onLinkError={onLinkError}
+            fontSize={settings.readerFontSize ?? 17}
+            lineHeight={
+              (settings.readerFontSize ?? 17) *
+              (settings.readerLineHeight ?? 1.65)
+            }
+            fontFamily={
+              settings.readerFontFamily === "mono"
+                ? "monospace"
+                : settings.readerFontFamily === "serif"
+                  ? "serif"
+                  : undefined
             }
           >
-            <Text>수정 저장</Text>
-          </Button>
-        </>
-      ) : (
-        !!record.note && (
+            {displayed.body}
+          </GroupMarkdown>
+        )}
+        {!!record.summary && (
           <View className="rounded-xl bg-muted p-4">
+            <Text className="font-semibold">핵심 요약</Text>
+            <Text selectable>{record.summary}</Text>
+          </View>
+        )}
+        {!editing && !!record.note && (
+          <View className="gap-2 rounded-2xl bg-muted p-4">
             <Text className="font-semibold">내 메모</Text>
             <Text selectable>{record.note}</Text>
           </View>
-        )
-      )}
-      {!!error && <Text className="text-destructive">{error}</Text>}
-      {!!record.body && (
-        <GroupMarkdown
-          images={record.images}
-          sourceUrl={record.url}
-          onLinkError={onLinkError}
-          fontSize={settings.readerFontSize ?? 17}
-          lineHeight={
-            (settings.readerFontSize ?? 17) *
-            (settings.readerLineHeight ?? 1.65)
-          }
-          fontFamily={
-            settings.readerFontFamily === "mono"
-              ? "monospace"
-              : settings.readerFontFamily === "serif"
-                ? "serif"
-                : undefined
+        )}
+      </KeyboardAwareScrollView>
+      <View className="flex-row items-center border-t border-border bg-background px-2">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="flex-1"
+        >
+          {toolbar.visible
+            .filter((id) => id !== "delete")
+            .map((id) => (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={LOCAL_ACTION_LABELS[id]}
+                accessibilityState={
+                  id === "favourite"
+                    ? { selected: record.favourite }
+                    : id === "archive"
+                      ? { selected: record.archived }
+                      : {}
+                }
+                onPress={() => action(id)}
+                className="min-h-16 min-w-16 items-center justify-center gap-1 px-2"
+              >
+                <LocalIcon
+                  icon={ACTION_ICONS[id]}
+                  active={
+                    (id === "favourite" && record.favourite) ||
+                    (id === "archive" && record.archived)
+                  }
+                />
+                <Text className="text-xs">
+                  {id === "tags"
+                    ? "메모"
+                    : id === "archive"
+                      ? record.archived
+                        ? "읽음"
+                        : "읽기 완료"
+                      : id === "browser"
+                        ? "출처"
+                        : id === "info"
+                          ? "정보"
+                          : LOCAL_ACTION_LABELS[id]}
+                </Text>
+              </Pressable>
+            ))}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="글자와 읽기 설정"
+          className="min-h-16 min-w-16 items-center justify-center gap-1 px-2"
+          onPress={() =>
+            router.push({
+              pathname: "/local/settings",
+              params: { section: "reading" },
+            })
           }
         >
-          {displayed.body}
-        </GroupMarkdown>
-      )}
-      {!!record.summary && (
-        <View className="rounded-xl bg-muted p-4">
-          <Text className="font-semibold">핵심 요약</Text>
-          <Text selectable>{record.summary}</Text>
+          <LocalIcon icon={Type} />
+          <Text className="text-xs">글자</Text>
+        </Pressable>
+      </View>
+      <Modal
+        visible={more}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMore(false)}
+      >
+        <View className="flex-1 justify-end bg-black/30">
+          <Pressable
+            className="flex-1"
+            accessibilityRole="button"
+            accessibilityLabel="더보기 닫기"
+            onPress={() => setMore(false)}
+          />
+          <ScrollView
+            className="max-h-[85%] rounded-t-2xl bg-background"
+            contentContainerStyle={{
+              paddingHorizontal: 20,
+              paddingTop: 16,
+              paddingBottom: 32,
+              gap: 4,
+            }}
+          >
+            <Text className="pb-2 font-semibold">글 관리</Text>
+            {[...new Set([...toolbar.hidden, ...toolbar.visible])]
+              .filter((id) => id !== "delete")
+              .map((id) => (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setMore(false);
+                    action(id);
+                  }}
+                  className="min-h-12 flex-row items-center gap-3 py-2"
+                >
+                  <LocalIcon icon={ACTION_ICONS[id]} />
+                  <Text className="flex-1">
+                    {id === "archive"
+                      ? record.archived
+                        ? "안 읽음으로 표시"
+                        : "읽음으로 표시"
+                      : LOCAL_ACTION_LABELS[id]}
+                  </Text>
+                  <LocalIcon icon={ChevronRight} size={16} />
+                </Pressable>
+              ))}
+            <Button
+              variant="plain"
+              accessibilityLabel="이 글 삭제"
+              onPress={() => {
+                setMore(false);
+                action("delete");
+              }}
+            >
+              <LocalIcon icon={Trash2} />
+              <Text className="text-destructive">글 삭제</Text>
+            </Button>
+            <Button variant="tonal" onPress={() => setMore(false)}>
+              <Text>닫기</Text>
+            </Button>
+          </ScrollView>
         </View>
-      )}
-      <Button variant="secondary" onPress={() => router.replace("/local")}>
-        <Text>보관함으로</Text>
-      </Button>
-    </KeyboardAwareScrollView>
+      </Modal>
+    </LocalScreen>
   );
 }
 export default function LocalArticle() {
@@ -345,12 +507,15 @@ export default function LocalArticle() {
   const record = useLocalRecord(id, revision);
   if (!record)
     return (
-      <View className="flex-1 bg-background p-6">
-        <Text>글이 삭제되었거나 다른 수정본으로 바뀌었습니다.</Text>
-        <Button onPress={() => router.replace("/local")}>
-          <Text>보관함으로</Text>
-        </Button>
-      </View>
+      <LocalScreen>
+        <LocalHeader title="읽기" back />
+        <View className="flex-1 gap-4 bg-background p-6">
+          <Text>글이 삭제되었거나 다른 수정본으로 바뀌었습니다.</Text>
+          <Button onPress={() => router.replace("/local")}>
+            <Text>보관함으로</Text>
+          </Button>
+        </View>
+      </LocalScreen>
     );
   return <Reader key={`${localGeneration()}:${record.id}`} record={record} />;
 }

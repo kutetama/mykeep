@@ -26,6 +26,7 @@ interface Props {
   className?: string;
 }
 vi.mock("react-native", () => ({
+  Image: () => null,
   View: (p: Props) => createElement("div", null, p.children),
   Pressable: (p: Props) =>
     createElement(
@@ -72,6 +73,22 @@ vi.mock("@react-native-community/slider", () => ({
 }));
 vi.mock("expo-router", () => ({ router: { push: mock.push } }));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: mock.open }));
+vi.mock("@/components/local/LocalUI", () => ({
+  LocalScreen: (p: Props) => createElement("div", null, p.children),
+  LocalHeader: (p: Props) => createElement("div", null, p.children),
+  LocalIcon: () => null,
+  IconButton: () => null,
+}));
+vi.mock("lucide-react-native", () => ({
+  ArrowUp: () => null,
+  Plus: () => null,
+  Search: () => null,
+  ChevronRight: () => null,
+  Bookmark: () => null,
+  Star: () => null,
+  Globe: () => null,
+  StickyNote: () => null,
+}));
 vi.mock("./secureStorage", () => ({
   setItemAsync: mock.save,
   getItemAsync: async () => null,
@@ -101,6 +118,7 @@ vi.mock("@/components/ui/Button", () => ({
 }));
 vi.mock("@/lib/localFirst/native", () => ({ useLocalJobStatus: () => "" }));
 vi.mock("@/lib/localFirst/store", () => ({
+  useLocalSetting: () => undefined,
   localSetting: () => undefined,
   useLocalRecords: () => [
     {
@@ -158,7 +176,9 @@ it("restored preferences persist and immediately change library layout, notes, s
   );
   expect(screen.queryByText("나만의 메모")).toBeNull();
   fireEvent.click(screen.getByLabelText("목록에서 내 메모 표시"));
-  await waitFor(() => expect(screen.getByText("나만의 메모")).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByText(/내 메모 · 나만의 메모/)).toBeTruthy(),
+  );
   fireEvent.click(screen.getByText("오래된 순"));
   await waitFor(() =>
     expect(

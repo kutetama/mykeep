@@ -24,8 +24,8 @@ export const Input = forwardRef<TextInput, InputProps>(
         <TextInput
           ref={ref}
           className={cn(
-            "flex h-10 w-full min-w-0 flex-row items-center rounded-md border border-input text-base leading-5 text-foreground shadow-sm shadow-black/5 dark:bg-input/30 sm:h-9",
-            "rounded-lg border border-input px-4 py-2.5 placeholder:text-muted-foreground/50",
+            "flex min-h-12 w-full min-w-0 flex-row items-center bg-card text-base leading-6 text-foreground",
+            "rounded-xl border border-input px-4 py-3 placeholder:text-muted-foreground",
             inputClasses,
           )}
           {...props}

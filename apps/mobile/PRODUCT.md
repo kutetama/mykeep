@@ -33,11 +33,11 @@ Android 공유 메뉴 또는 앱의 링크·메모 입력에서 시작한다. �
 
 ## Brand Commitments
 
-사용자가 정한 이름은 mykeep이다. 이번 요청은 디자인 조사이며 이름 변경이나 새 브랜드 확정 요청은 아니다.
+사용자가 정한 이름은 mykeep이다. 세 디자인 시안의 장점을 합친 통합안을 승인했으며 저장·찾기·읽기·설정에 적용한다. 이름과 기존 로고·종이색·잉크색·청록색을 유지한다.
 
 ## Evidence on Hand
 
-현재 기준은 Android 0.5.7, 소스 커밋 `1b0c1d1e2f555e2b15c3c2247a01fcf8a25ddba1`이다. 기능 근거는 `app/local/`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다. 현재 버전의 로그인 이후 Android 화면을 이번 조사에서 새로 캡처하지 못했다. 코드 근거와 실제 화면 관찰을 혼동하지 않는다.
+현재 후보는 Android 0.5.8 / versionCode21이다. 기능 근거는 `app/local/`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다. 실제 제품 컴포넌트를 사용하는 격리된 예시 계정 번들로 Android 에뮬레이터의 밝은/어두운 화면, 320dp와 글자1.3배, 검색·저장·삭제·오프라인 이미지·읽기 위치 복원을 점검했다. 246개 자동 테스트와 TypeScript·변경 소스 lint/format이 통과했다. 실제 휴대폰·Google/Drive/ChatGPT 인증 성공이나 물리 FPS 검증으로 확대 해석하지 않는다. 검수 범위는 `../../design-qa.md`에 기록했다.
 
 ## Product Principles
 

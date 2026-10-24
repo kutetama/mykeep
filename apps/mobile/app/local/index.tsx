@@ -1,152 +1,212 @@
-import { useState } from "react";
-import { FlatList, Pressable, View, Linking } from "react-native";
+import { useMemo, useState } from "react";
+import { FlatList, Image, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Input } from "@/components/ui/Input";
+import { ChevronRight, Plus, Search } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { useLocalRecords, localSetting } from "@/lib/localFirst/store";
+import { useLocalRecords, useLocalSetting } from "@/lib/localFirst/store";
 import { searchLocal } from "@/lib/localFirst/model";
 import { useLocalJobStatus } from "@/lib/localFirst/native";
 import useAppSettings from "@/lib/settings";
-import * as WebBrowser from "expo-web-browser";
+import {
+  IconButton,
+  LocalHeader,
+  LocalIcon,
+  LocalScreen,
+} from "@/components/local/LocalUI";
+import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
+import { plainExcerpt, sourceLabel } from "@/lib/localFirst/presentation";
+
 export default function DeviceLibrary() {
   const records = useLocalRecords();
-  const [query, setQuery] = useState("");
   const { settings } = useAppSettings();
   const [filter, setFilter] = useState<"all" | "favourite" | "archived">("all");
   const progress = useLocalJobStatus();
-  const articles = searchLocal(records, query)
-    .filter((r) =>
-      filter === "favourite"
-        ? r.favourite
-        : filter === "archived"
-          ? r.archived
-          : !r.archived,
-    )
-    .sort((a, b) =>
-      settings.bookmarkSortOrder === "asc"
-        ? a.createdAt - b.createdAt
-        : b.createdAt - a.createdAt,
-    );
+  const lastRead = useLocalSetting("lastRead");
+  const lastPosition = useLocalSetting(`reading:${lastRead ?? ""}`);
+  const driveError = useLocalSetting("driveSyncError");
+  const articles = useMemo(
+    () =>
+      searchLocal(records, "")
+        .filter((r) =>
+          filter === "favourite"
+            ? r.favourite
+            : filter === "archived"
+              ? r.archived
+              : !r.archived,
+        )
+        .sort((a, b) =>
+          settings.bookmarkSortOrder === "asc"
+            ? a.createdAt - b.createdAt
+            : b.createdAt - a.createdAt,
+        ),
+    [records, filter, settings.bookmarkSortOrder],
+  );
+  const continuing = records.find(
+    (r) =>
+      r.id === lastRead && !r.deleted && !r.archived && r.state === "ready",
+  );
+  const counts = new Map<string, number>();
+  records.forEach((record) => {
+    if (!record.deleted)
+      counts.set(record.id, (counts.get(record.id) ?? 0) + 1);
+  });
   return (
-    <View className="flex-1 bg-background px-4">
-      <View className="gap-3 py-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xl font-semibold">내 폰의 보관함</Text>
-          <Button
-            variant="secondary"
-            onPress={() => router.push("/local/settings")}
-          >
-            <Text>설정</Text>
-          </Button>
-        </View>
-        <Text className="text-muted-foreground">
-          {records.filter((r) => !r.deleted).length}개 ·{" "}
-          {localSetting("driveEnabled") === "true"
-            ? "Drive 동기화 사용"
-            : "폰에만 저장"}
-        </Text>
-        <Input
-          placeholder="제목·본문·메모·태그 검색"
-          value={query}
-          onChangeText={setQuery}
-          accessibilityLabel="보관함 검색"
+    <LocalScreen tab="library">
+      <LocalHeader brand>
+        <IconButton
+          icon={Search}
+          label="보관함 검색"
+          onPress={() => router.push("/local/search")}
         />
-        <View className="flex-row gap-2">
-          {(
-            [
-              ["all", "보관함"],
-              ["favourite", "즐겨찾기"],
-              ["archived", "읽은 글"],
-            ] as const
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              variant={filter === value ? "primary" : "secondary"}
-              onPress={() => setFilter(value)}
-            >
-              <Text>{label}</Text>
-            </Button>
-          ))}
-        </View>
-        <Button onPress={() => router.push("/local/capture")}>
-          <Text>링크 또는 메모 저장</Text>
-        </Button>
-        {!!progress && <Text accessibilityLiveRegion="polite">{progress}</Text>}
-
-        {!!localSetting("driveSyncError") && (
-          <Text className="text-destructive">
-            {localSetting("driveSyncError")}
-          </Text>
-        )}
+      </LocalHeader>
+      <View className="flex-row gap-2 px-5 pb-2">
+        {(
+          [
+            ["all", "전체"],
+            ["favourite", "즐겨찾기"],
+            ["archived", "읽은 글"],
+          ] as const
+        ).map(([value, label]) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={filter === value ? "primary" : "tonal"}
+            accessibilityState={{ selected: filter === value }}
+            onPress={() => setFilter(value)}
+          >
+            <Text>{label}</Text>
+          </Button>
+        ))}
       </View>
       <FlatList
         data={articles}
         keyExtractor={(r) => r.revision}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: 96,
+          flexGrow: 1,
+        }}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          <Text className="py-12 text-center text-muted-foreground">
-            {query
-              ? "검색 결과가 없습니다."
-              : "웹이나 X에서 링크를 공유해 보세요.\n링크와 메모를 폰에 먼저 저장합니다."}
-          </Text>
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              if (item.url && settings.defaultBookmarkView !== "reader") {
-                const open =
-                  settings.defaultBookmarkView === "browser"
-                    ? WebBrowser.openBrowserAsync(item.url)
-                    : Linking.openURL(item.url);
-                void open.catch(() =>
-                  router.push({
-                    pathname: "/local/[id]",
-                    params: { id: item.id },
-                  }),
-                );
-                return;
-              }
-              router.push({
-                pathname: "/local/[id]",
-                params: { id: item.id, revision: item.revision },
-              });
-            }}
-            className={
-              settings.bookmarkLayout === "card"
-                ? "mb-3 gap-3 rounded-xl border border-border bg-muted p-5"
-                : "gap-2 border-b border-border py-3"
-            }
-          >
-            <Text className="text-lg font-semibold" numberOfLines={3}>
-              {item.favourite ? "★ " : ""}
-              {item.title}
-            </Text>
-            <Text className="text-sm text-muted-foreground">
-              {item.state === "ready"
-                ? "폰에 저장됨"
-                : item.state === "pending"
-                  ? "본문 수집 대기"
-                  : "다시 시도 필요"}
-              {records.filter((r) => r.id === item.id).length > 1
-                ? " · 다른 수정본 있음"
-                : ""}
-            </Text>
-            {settings.bookmarkLayout === "card" && !!item.summary && (
-              <Text numberOfLines={3}>{item.summary}</Text>
+        ListHeaderComponent={
+          <View className="gap-4 pb-1 pt-3">
+            {!!continuing && filter === "all" && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
+                onPress={() => openLocalArticle(continuing)}
+                className="gap-1 border-b border-border pb-4"
+              >
+                <View className="flex-row items-center">
+                  <Text className="flex-1 text-sm font-semibold">
+                    이어서 읽기
+                  </Text>
+                  <LocalIcon icon={ChevronRight} size={18} />
+                </View>
+                <View className="flex-row items-center gap-2">
+                  <Text
+                    className="flex-1 text-xs text-muted-foreground"
+                    numberOfLines={1}
+                  >
+                    {sourceLabel(continuing)}
+                  </Text>
+                  <Text className="text-xs text-muted-foreground">
+                    {Number(lastPosition ?? 0) > 0
+                      ? "읽던 위치에서"
+                      : "최근 연 글"}
+                  </Text>
+                </View>
+                <View className="flex-row items-start gap-3">
+                  {!!Object.values(continuing.images ?? {})[0] && (
+                    <Image
+                      source={{
+                        uri: Object.values(continuing.images ?? {})[0],
+                      }}
+                      style={{ width: 48, height: 56, borderRadius: 8 }}
+                      resizeMode="cover"
+                      accessibilityLabel="저장된 본문 이미지"
+                    />
+                  )}
+                  <View className="flex-1 gap-1">
+                    <Text className="text-base font-semibold" numberOfLines={2}>
+                      {continuing.title}
+                    </Text>
+                    {!!continuing.body && (
+                      <Text
+                        className="text-sm text-muted-foreground"
+                        numberOfLines={1}
+                      >
+                        {plainExcerpt(continuing.body).slice(0, 120)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              </Pressable>
             )}
-            {settings.showNotes && !!item.note && (
-              <Text numberOfLines={2}>{item.note}</Text>
-            )}
-            {!!item.tags.length && (
-              <Text className="text-muted-foreground">
-                {item.tags.map((t) => `#${t}`).join(" ")}
+            <View className="flex-row items-center justify-between">
+              <Text className="font-semibold">
+                {filter === "all"
+                  ? "최근 저장"
+                  : filter === "favourite"
+                    ? "즐겨찾기"
+                    : "읽은 글"}
+              </Text>
+              <Text className="text-xs text-muted-foreground">
+                {articles.length}개 ·{" "}
+                {settings.bookmarkSortOrder === "asc" ? "오래된 순" : "최신순"}
+              </Text>
+            </View>
+            {!!progress && (
+              <Text
+                className="text-sm text-primary"
+                accessibilityLiveRegion="polite"
+              >
+                {progress}
               </Text>
             )}
-          </Pressable>
+            {!!driveError && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: "/local/settings",
+                    params: { section: "drive" },
+                  })
+                }
+              >
+                <Text className="text-sm text-destructive">
+                  Drive 동기화를 확인해 주세요. 설정 열기
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          <View className="flex-1 justify-center gap-3 py-16">
+            <Text className="text-center text-xl font-semibold">
+              {filter === "all"
+                ? "다시 읽고 싶은 글을 담아 보세요"
+                : filter === "favourite"
+                  ? "즐겨찾기한 글이 없습니다"
+                  : "읽은 글이 없습니다"}
+            </Text>
+            <Text className="text-center text-muted-foreground">
+              {filter === "all"
+                ? "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
+                : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <LibraryRow item={item} conflicts={(counts.get(item.id) ?? 0) > 1} />
         )}
       />
-    </View>
+      <View className="absolute bottom-5 right-5">
+        <Button size="lg" onPress={() => router.push("/local/capture")}>
+          <Plus size={22} color="white" />
+          <Text>담기</Text>
+        </Button>
+      </View>
+    </LocalScreen>
   );
 }

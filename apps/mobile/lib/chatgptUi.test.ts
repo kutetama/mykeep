@@ -37,6 +37,11 @@ vi.mock("react-native", () => ({
   Platform: { OS: "android" },
   Linking: { openURL: mock.open },
 }));
+vi.mock("lucide-react-native", () => ({
+  Circle: () => null,
+  CircleDot: () => null,
+}));
+vi.mock("@/components/local/LocalUI", () => ({ LocalIcon: () => null }));
 vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
 }));
@@ -120,6 +125,7 @@ beforeEach(() => {
 afterEach(cleanup);
 it("keeps the custom API after login and switches only when a model is explicitly chosen for translation", async () => {
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   expect(
     screen.getByText("ChatGPT로 번역하기").closest("button")?.disabled,
   ).toBe(true);
@@ -164,6 +170,7 @@ it("shows identity-only consent separately and never enables translation", async
     },
   ];
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   await waitFor(() =>
     expect(screen.getByText("계정 연결 · 구독 사용 허용")).toBeTruthy(),
   );
@@ -178,6 +185,7 @@ it("shows identity-only consent separately and never enables translation", async
 it("does not expose raw network error text or auto-switch AI after failure", async () => {
   mock.connect.mockRejectedValue(new Error("sensitive provider payload"));
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   fireEvent.click(screen.getByText("Continue with ChatGPT"));
   await waitFor(() =>
     expect(screen.getByText(/인터넷 연결을 확인/)).toBeTruthy(),
@@ -198,6 +206,7 @@ it("tests a selected ChatGPT model with the real article translation path only a
     },
   ];
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   await waitFor(() =>
     expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
   );
@@ -233,6 +242,7 @@ it("reports a test entitlement failure without reconnecting or switching provide
     ),
   );
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   await waitFor(() =>
     expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
   );
@@ -257,6 +267,7 @@ it("defaults to no AI and lets users switch among none, custom API, and an alrea
     },
   ];
   const view = render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   await waitFor(() =>
     expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
   );
@@ -276,5 +287,6 @@ it("defaults to no AI and lets users switch among none, custom API, and an alrea
   expect(mock.complete).not.toHaveBeenCalled();
   view.unmount();
   render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
   expect(screen.getByText("사용 중: 사용 안 함")).toBeTruthy();
 });

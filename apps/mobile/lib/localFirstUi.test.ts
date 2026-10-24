@@ -23,8 +23,15 @@ interface Props {
   onPress?: () => void;
   accessibilityLabel?: string;
 }
+vi.mock("react-native", () => ({
+  View: (p: Props) => createElement("div", null, p.children),
+}));
 vi.mock("@/lib/localFirst/auth", () => ({
   useGoogleSession: () => mock.session,
+}));
+vi.mock("@/components/local/LocalUI", () => ({
+  LocalScreen: (p: Props) => createElement("div", null, p.children),
+  LocalHeader: () => null,
 }));
 vi.mock("expo-router", () => ({
   Stack: Object.assign(

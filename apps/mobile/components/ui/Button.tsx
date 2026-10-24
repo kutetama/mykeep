@@ -28,10 +28,10 @@ const buttonVariants = cva("flex-row items-center justify-center gap-2", {
     },
     size: {
       none: "",
-      sm: "rounded-full px-2.5 py-1",
-      md: "ios:rounded-lg ios:py-1.5 ios:px-3.5 rounded-full px-5 py-2",
-      lg: "ios:py-2 gap-2 rounded-xl px-5 py-2.5",
-      icon: "ios:rounded-lg h-10 w-10 rounded-full",
+      sm: "min-h-12 min-w-12 rounded-full px-3 py-1",
+      md: "ios:rounded-lg ios:py-1.5 ios:px-3.5 min-h-12 rounded-full px-5 py-2",
+      lg: "ios:py-2 min-h-14 gap-2 rounded-xl px-5 py-2.5",
+      icon: "ios:rounded-lg h-12 w-12 rounded-full",
     },
   },
   defaultVariants: {

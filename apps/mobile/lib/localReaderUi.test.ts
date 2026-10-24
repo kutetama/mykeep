@@ -46,9 +46,19 @@ interface Props {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  visible?: boolean;
 }
 vi.mock("react-native", () => ({
   View: (p: Props) => createElement("div", null, p.children),
+  ScrollView: (p: Props) => createElement("div", null, p.children),
+  Pressable: (p: Props) =>
+    createElement(
+      "button",
+      { onClick: p.onPress, "aria-label": p.accessibilityLabel },
+      p.children,
+    ),
+  Modal: (p: Props) =>
+    p.visible ? createElement("div", null, p.children) : null,
   Alert: { alert: mock.alert },
   Linking: { openURL: async () => undefined },
   Share: { share: async () => undefined },
@@ -90,6 +100,31 @@ vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
 }));
 vi.mock("@/components/ui/Input", () => ({ Input: () => null }));
+vi.mock("@/components/local/LocalUI", () => ({
+  LocalScreen: (p: Props) => createElement("div", null, p.children),
+  LocalHeader: (p: Props) => createElement("div", null, p.children),
+  LocalIcon: () => null,
+  IconButton: (p: Props & { label: string }) =>
+    createElement(
+      "button",
+      { onClick: p.onPress, "aria-label": p.label },
+      p.label,
+    ),
+}));
+vi.mock("lucide-react-native", () => ({
+  Archive: () => null,
+  Bookmark: () => null,
+  ChevronRight: () => null,
+  ExternalLink: () => null,
+  Globe: () => null,
+  Info: () => null,
+  MoreVertical: () => null,
+  Share2: () => null,
+  Star: () => null,
+  StickyNote: () => null,
+  Trash2: () => null,
+  Type: () => null,
+}));
 vi.mock("@/components/ui/Button", () => ({
   Button: (p: Props) =>
     createElement(
@@ -127,7 +162,9 @@ vi.mock("@/lib/localFirst/store", () => ({
   useLocalSetting: () => mock.provider,
   localGeneration: () => mock.generation,
   localSetting: () => mock.position,
-  setLocalSetting: mock.savePosition,
+  setLocalSetting: (key: string, value: string) => {
+    if (key.startsWith("reading:")) mock.savePosition(key, value);
+  },
   editLocal: vi.fn(),
   deleteLocal: mock.remove,
 }));
@@ -183,7 +220,10 @@ it("offers AI selection with no translation request when unselected, while keepi
   expect(screen.getByText("번역 AI: 사용 안 함")).toBeTruthy();
   expect(screen.queryByText("한국어로 번역")).toBeNull();
   fireEvent.click(screen.getByText("번역 AI 선택"));
-  expect(mock.push).toHaveBeenCalledWith("/local/settings");
+  expect(mock.push).toHaveBeenCalledWith({
+    pathname: "/local/settings",
+    params: { section: "ai" },
+  });
   expect(mock.translate).not.toHaveBeenCalled();
   mock.record.translation = {
     title: "번역",
@@ -211,7 +251,7 @@ it("coalesces frame-rate scroll input into one idle save and keeps the initial o
   act(() => vi.advanceTimersByTime(1000));
   expect(mock.savePosition).toHaveBeenCalledTimes(1);
   expect(mock.savePosition).toHaveBeenLastCalledWith("reading:clip", "1200");
-  fireEvent.click(screen.getByText("더보기"));
+  fireEvent.click(screen.getByLabelText("더보기"));
   expect(mock.scroll.contentOffset).toBe(initial);
   expect(mock.scroll.contentOffset.y).toBe(40);
 });
@@ -317,6 +357,7 @@ it("keeps the original readable when translation fails and offers a visible dele
     expect(screen.getByText("번역 API를 확인해 주세요.")).toBeTruthy(),
   );
   expect(screen.getByTestId("body").textContent).toBe("Original saved prose");
+  fireEvent.click(screen.getByLabelText("더보기"));
   fireEvent.click(screen.getByLabelText("이 글 삭제"));
   const actions = mock.alert.mock.calls[0][2];
   expect(mock.remove).not.toHaveBeenCalled();
@@ -325,6 +366,7 @@ it("keeps the original readable when translation fails and offers a visible dele
 });
 it("does not delete into a switched account if the confirmation stays open", () => {
   render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("더보기"));
   fireEvent.click(screen.getByLabelText("이 글 삭제"));
   mock.generation = 2;
   mock.alert.mock.calls[0][2]
