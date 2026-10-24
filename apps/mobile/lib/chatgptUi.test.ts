@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatGptAccount } from "./localFirst/chatgpt";
+import { ChatGptError } from "./localFirst/chatgpt";
 
 const mock = vi.hoisted(() => ({
   accounts: [] as ChatGptAccount[],
@@ -22,6 +23,8 @@ const mock = vi.hoisted(() => ({
   setModel: vi.fn(),
   disconnect: vi.fn(),
   open: vi.fn(),
+  complete: vi.fn(),
+  check: vi.fn(),
 }));
 interface Props {
   children?: ReactNode;
@@ -69,6 +72,11 @@ vi.mock("@/lib/localFirst/chatgptNative", () => ({
     models: mock.models,
     setModel: mock.setModel,
     disconnect: mock.disconnect,
+    translator: async () => ({
+      model: "available",
+      complete: mock.complete,
+      check: mock.check,
+    }),
   }),
 }));
 import ChatGptSettings from "../components/ChatGptSettings";
@@ -96,9 +104,20 @@ beforeEach(() => {
     mock.accounts = mock.accounts.map((a) => ({ ...a, model }));
     mock.listener?.();
   });
+  mock.complete.mockImplementation(
+    async (_instructions: string, input: string) => {
+      const value = JSON.parse(input) as { segments: { id: number }[] };
+      return JSON.stringify({
+        segments: value.segments.map(({ id }) => ({
+          id,
+          text: "테스트 문장입니다.",
+        })),
+      });
+    },
+  );
 });
 afterEach(cleanup);
-it("requires account connection and a model before selecting ChatGPT translation; keeps custom API until explicitly selected", async () => {
+it("keeps the custom API after login and switches only when a model is explicitly chosen for translation", async () => {
   render(createElement(ChatGptSettings));
   expect(screen.queryByText("ChatGPT로 번역하기")).toBeNull();
   fireEvent.click(screen.getByText("Continue with ChatGPT"));
@@ -106,21 +125,30 @@ it("requires account connection and a model before selecting ChatGPT translation
     expect(screen.getByText("사용 가능한 모델 불러오기")).toBeTruthy(),
   );
   expect(mock.provider).toBe("custom");
+  expect(screen.getByText(/ChatGPT 로그인은 완료됐지만/)).toBeTruthy();
+  expect(screen.queryByText("ChatGPT 번역 테스트")).toBeNull();
   expect(
     screen.getByText("ChatGPT로 번역하기").closest("button")?.disabled,
   ).toBe(true);
   fireEvent.click(screen.getByText("사용 가능한 모델 불러오기"));
-  await waitFor(() => expect(screen.getByText("Available model")).toBeTruthy());
-  fireEvent.click(screen.getByText("Available model"));
+  await waitFor(() =>
+    expect(screen.getByText("Available model · 번역에 사용")).toBeTruthy(),
+  );
+  expect(mock.provider).toBe("custom");
+  fireEvent.click(screen.getByText("Available model · 번역에 사용"));
   await waitFor(() =>
     expect(
       screen.getByText("ChatGPT로 번역하기").closest("button")?.disabled,
     ).toBe(false),
   );
-  fireEvent.click(screen.getByText("ChatGPT로 번역하기"));
   expect(mock.provider).toBe("chatgpt");
+  expect(screen.getByText("사용 중: ChatGPT 구독")).toBeTruthy();
+  expect(mock.complete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("직접 설정한 API 사용"));
   expect(mock.provider).toBe("custom");
+  fireEvent.click(screen.getByText("ChatGPT로 번역하기"));
+  expect(mock.provider).toBe("chatgpt");
+  expect(mock.complete).not.toHaveBeenCalled();
 });
 it("shows identity-only consent separately and never enables translation", async () => {
   mock.active = "oaiapp_test";
@@ -150,5 +178,65 @@ it("does not expose raw network error text or auto-switch AI after failure", asy
     expect(screen.getByText(/인터넷 연결을 확인/)).toBeTruthy(),
   );
   expect(screen.queryByText(/sensitive provider/)).toBeNull();
+  expect(mock.provider).toBe("custom");
+});
+it("tests a saved model with the real article translation path only after a press, without changing the active provider", async () => {
+  mock.active = "oaiapp_test";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "test account",
+      connected: true,
+      planEnabled: true,
+      model: "available",
+    },
+  ];
+  render(createElement(ChatGptSettings));
+  await waitFor(() =>
+    expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
+  );
+  expect(screen.getByText(/ChatGPT 로그인은 완료됐지만/).textContent).toContain(
+    "ChatGPT로 번역하기",
+  );
+  expect(mock.complete).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("ChatGPT 번역 테스트"));
+  await waitFor(() =>
+    expect(
+      screen.getByText(/번역 연결을 확인했습니다: 테스트 문장입니다/),
+    ).toBeTruthy(),
+  );
+  expect(mock.complete).toHaveBeenCalledOnce();
+  expect(mock.complete.mock.calls[0][1]).toContain("This is a test.");
+  expect(mock.check).toHaveBeenCalledOnce();
+  expect(mock.provider).toBe("custom");
+});
+it("reports a test entitlement failure without reconnecting or switching providers", async () => {
+  mock.active = "oaiapp_test";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "test account",
+      connected: true,
+      planEnabled: true,
+      model: "available",
+    },
+  ];
+  mock.complete.mockRejectedValue(
+    new ChatGptError(
+      "이 계정이나 앱에서는 ChatGPT 구독 연결을 사용할 수 없습니다.",
+      403,
+      "subscription_sharing_user_not_eligible",
+    ),
+  );
+  render(createElement(ChatGptSettings));
+  await waitFor(() =>
+    expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByText("ChatGPT 번역 테스트"));
+  await waitFor(() =>
+    expect(screen.getByText(/이 계정이나 앱에서는/)).toBeTruthy(),
+  );
+  expect(mock.complete).toHaveBeenCalledOnce();
+  expect(mock.connect).not.toHaveBeenCalled();
   expect(mock.provider).toBe("custom");
 });

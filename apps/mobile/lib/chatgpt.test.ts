@@ -142,6 +142,164 @@ function setup() {
 }
 beforeEach(() => vi.restoreAllMocks());
 
+it("returns a completed translation without waiting for the SSE connection or cancellation to finish", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  const cancelled = vi.fn(() => new Promise<void>(() => undefined));
+  const original = f.provider.getMockImplementation()!;
+  f.provider.mockImplementation(async (url, init) => {
+    if (!url.endsWith("/responses")) return original(url, init);
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              event({
+                type: "response.output_text.delta",
+                delta: "완료된 번역",
+              }) +
+                event({
+                  type: "response.completed",
+                  response: { status: "completed" },
+                }),
+            ),
+          );
+        },
+        cancel: cancelled,
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  });
+  const translator = await f.client.translator();
+  let completed: string | undefined;
+  const pending = translator.complete("instruction", "input").then((text) => {
+    completed = text;
+  });
+  await vi.waitFor(() => expect(completed).toBe("완료된 번역"), {
+    timeout: 100,
+  });
+  expect(cancelled).toHaveBeenCalledOnce();
+  await pending;
+});
+it("reads canonical completed output if text delta events were not delivered", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          output: [
+            { type: "reasoning", summary: [] },
+            {
+              type: "message",
+              role: "assistant",
+              content: [{ type: "output_text", text: "완성된 번역" }],
+            },
+          ],
+        },
+      },
+    ]),
+  );
+  const translator = await f.client.translator();
+  expect(await translator.complete("instruction", "input")).toBe("완성된 번역");
+});
+it("preserves an SSE error code when optional error parameters are null", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      {
+        type: "error",
+        code: "subscription_sharing_user_not_eligible",
+        param: null,
+      },
+    ]),
+  );
+  const translator = await f.client.translator();
+  await expect(
+    translator.complete("instruction", "input"),
+  ).rejects.toMatchObject({ code: "subscription_sharing_user_not_eligible" });
+});
+it("uses canonical final text rather than an earlier partial delta", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      { type: "response.output_text.delta", delta: "부분 번역" },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          output: [
+            {
+              type: "message",
+              role: "assistant",
+              content: [{ type: "output_text", text: "최종 번역" }],
+            },
+          ],
+        },
+      },
+    ]),
+  );
+  const translator = await f.client.translator();
+  expect(await translator.complete("instruction", "input")).toBe("최종 번역");
+});
+it.each([
+  { status: "incomplete" },
+  { status: "completed", output: [] },
+  {
+    status: "completed",
+    output: [
+      {
+        type: "message",
+        role: "assistant",
+        content: [{ type: "refusal", refusal: "not translated" }],
+      },
+    ],
+  },
+])(
+  "rejects an invalid or empty final response even after text deltas: %j",
+  async (response) => {
+    const f = setup();
+    await f.client.connect();
+    await f.client.setModel("account-model");
+    f.provider.mockImplementationOnce(async () =>
+      stream([
+        { type: "response.output_text.delta", delta: "부분 번역" },
+        { type: "response.completed", response },
+      ]),
+    );
+    const translator = await f.client.translator();
+    await expect(translator.complete("instruction", "input")).rejects.toThrow(
+      ChatGptError,
+    );
+  },
+);
+it("ignores unrelated typed deltas and reports a transport failure without exposing raw payloads", async () => {
+  const f = setup();
+  await f.client.connect();
+  await f.client.setModel("account-model");
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      { type: "response.unrelated.delta", delta: { other: true } },
+      { type: "response.output_text.delta", delta: "번역" },
+      { type: "response.completed" },
+    ]),
+  );
+  const translator = await f.client.translator();
+  expect(await translator.complete("instruction", "input")).toBe("번역");
+  f.provider.mockRejectedValueOnce(new Error("sensitive provider payload"));
+  await expect(translator.complete("instruction", "input")).rejects.toThrow(
+    "인터넷 연결을 확인",
+  );
+});
+
 it("restarts an expired code once with the issued client ID and fresh PKCE, avoiding duplicate registration", async () => {
   const f = setup();
   f.authorize.mockImplementation(async (params) => {

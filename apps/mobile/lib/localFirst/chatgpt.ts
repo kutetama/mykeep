@@ -151,7 +151,8 @@ async function readText(response: Response, limit: number) {
       text += decoder.decode(part.value, { stream: true });
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    // Some native streams keep cancellation pending until the transport closes.
+    void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }
@@ -838,36 +839,82 @@ export class ChatGptClient {
               .map((s) => s.slice(5).trimStart())
               .join("\n");
             if (!data || data === "[DONE]") return;
-            const event = z
-              .object({
-                type: z.string(),
-                delta: z.string().optional(),
-                response: z
-                  .object({ error: z.unknown().optional() })
-                  .passthrough()
-                  .optional(),
-                code: z.string().optional(),
-                param: z.string().optional(),
-              })
-              .parse(json(data));
-            if (event.type === "response.failed")
+            const parsed = z
+              .object({ type: z.string() })
+              .passthrough()
+              .safeParse(json(data));
+            if (!parsed.success)
+              throw new ChatGptError(
+                "ChatGPT 번역 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+              );
+            const event = parsed.data;
+            if (event.type === "response.failed") {
+              const failed = z
+                .object({ error: z.unknown().optional() })
+                .safeParse(event.response);
               throw failure(
                 200,
-                { error: event.response?.error },
+                { error: failed.success ? failed.data.error : undefined },
                 requestId(response),
               );
+            }
             if (event.type === "error")
               throw failure(200, { error: event }, requestId(response));
             if (event.type === "response.incomplete")
               throw new ChatGptError(
                 "ChatGPT 번역이 끝까지 완료되지 않았습니다. 원문은 유지됩니다.",
               );
-            if (event.type === "response.output_text.delta")
-              output += event.delta ?? "";
-            if (event.type === "response.completed") completed = true;
+            if (event.type === "response.output_text.delta") {
+              if (typeof event.delta !== "string")
+                throw new ChatGptError(
+                  "ChatGPT 번역 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+                );
+              output += event.delta;
+            }
+            if (event.type === "response.completed") {
+              if (event.response !== undefined) {
+                const result = z
+                  .object({
+                    status: z.literal("completed").optional(),
+                    output: z
+                      .array(
+                        z.object({
+                          type: z.string(),
+                          role: z.string().optional(),
+                          content: z
+                            .array(
+                              z.object({
+                                type: z.string(),
+                                text: z.string().optional(),
+                              }),
+                            )
+                            .optional(),
+                        }),
+                      )
+                      .optional(),
+                  })
+                  .safeParse(event.response);
+                if (!result.success)
+                  throw new ChatGptError(
+                    "ChatGPT 번역 완료 응답이 올바르지 않습니다.",
+                  );
+                // The canonical response can arrive without earlier text deltas.
+                if (result.data.output !== undefined)
+                  output = result.data.output
+                    .filter(
+                      (item) =>
+                        item.type === "message" && item.role === "assistant",
+                    )
+                    .flatMap((item) => item.content ?? [])
+                    .filter((part) => part.type === "output_text")
+                    .map((part) => part.text ?? "")
+                    .join("");
+              }
+              completed = true;
+            }
           };
           try {
-            for (;;) {
+            while (!completed) {
               const part = await reader.read();
               this.requestCheck(epoch);
               if (part.done) {
@@ -879,22 +926,30 @@ export class ChatGptClient {
                 throw new ChatGptError("ChatGPT 번역 응답이 너무 큽니다.");
               buffer += decoder.decode(part.value, { stream: true });
               let match: RegExpMatchArray | null;
-              while ((match = buffer.match(/\r?\n\r?\n/))) {
+              while (!completed && (match = buffer.match(/\r?\n\r?\n/))) {
                 const index = match.index!;
                 consume(buffer.slice(0, index));
                 buffer = buffer.slice(index + match[0].length);
               }
             }
-            if (buffer.trim()) consume(buffer);
+            if (!completed && buffer.trim()) consume(buffer);
             if (!completed || !output.trim())
               throw new ChatGptError(
                 "ChatGPT 번역이 중단되었습니다. 완성본을 저장하지 않았습니다.",
               );
             return output;
           } finally {
-            await reader.cancel().catch(() => undefined);
+            // response.completed is terminal; transport cleanup must not delay it.
+            void reader.cancel().catch(() => undefined);
             reader.releaseLock();
           }
+        } catch (error) {
+          if (error instanceof ChatGptError) throw error;
+          throw new ChatGptError(
+            controller.signal.aborted
+              ? "ChatGPT 번역 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."
+              : "ChatGPT 번역 연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+          );
         } finally {
           controller.abort();
           clearTimeout(timer);

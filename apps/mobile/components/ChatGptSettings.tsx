@@ -4,8 +4,13 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { localSetting, setLocalSetting } from "@/lib/localFirst/store";
 import { getChatGptClient } from "@/lib/localFirst/chatgptNative";
-import { CHATGPT_USAGE, chatGptMessage } from "@/lib/localFirst/chatgpt";
+import {
+  CHATGPT_USAGE,
+  OPENAI_RESOURCE,
+  chatGptMessage,
+} from "@/lib/localFirst/chatgpt";
 import type { ChatGptAccount, ChatGptModel } from "@/lib/localFirst/chatgpt";
+import { translateSavedArticle } from "@/lib/localFirst/capture";
 
 export default function ChatGptSettings() {
   const [accounts, setAccounts] = useState<ChatGptAccount[]>([]);
@@ -60,6 +65,16 @@ export default function ChatGptSettings() {
         사용 중:{" "}
         {provider === "chatgpt" ? "ChatGPT 구독" : "직접 설정한 API · Qwen 등"}
       </Text>
+      {provider !== "chatgpt" &&
+        selected?.connected &&
+        selected.planEnabled && (
+          <Text accessibilityLiveRegion="polite">
+            ChatGPT 로그인은 완료됐지만 번역은 직접 설정한 API를 사용 중입니다.{" "}
+            {selected.model
+              ? "아래의 ‘ChatGPT로 번역하기’를 눌러 전환해 주세요."
+              : "아래에서 모델 목록을 불러오고 ‘번역에 사용’을 눌러 전환해 주세요."}
+          </Text>
+        )}
       <Button
         variant={provider === "custom" ? "primary" : "secondary"}
         disabled={busy}
@@ -90,7 +105,7 @@ export default function ChatGptSettings() {
             void run(async () => {
               const client = getChatGptClient();
               await client.connect();
-              return "ChatGPT 계정을 연결했습니다. 모델 목록을 불러와 번역 모델을 선택해 주세요.";
+              return "ChatGPT 계정을 연결했습니다. 모델 목록을 불러오고 ‘번역에 사용’을 눌러야 번역 AI가 바뀝니다.";
             })
           }
         >
@@ -176,11 +191,12 @@ export default function ChatGptSettings() {
                   onPress={() =>
                     void run(async () => {
                       await getChatGptClient().setModel(model.slug);
-                      return "ChatGPT 번역 모델을 저장했습니다.";
+                      setLocalSetting("aiProvider", "chatgpt");
+                      return "번역 AI를 ChatGPT로 바꿨습니다. 앞으로 번역 요청에 ChatGPT 구독을 사용합니다.";
                     })
                   }
                 >
-                  <Text>{model.display_name}</Text>
+                  <Text>{model.display_name} · 번역에 사용</Text>
                 </Button>
               ))}
               <Button
@@ -193,6 +209,40 @@ export default function ChatGptSettings() {
               >
                 <Text>ChatGPT로 번역하기</Text>
               </Button>
+              {!!selected.model && (
+                <>
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() =>
+                      void run(async () => {
+                        const translator =
+                          await getChatGptClient().translator();
+                        const result = await translateSavedArticle(
+                          "Translation test",
+                          "This is a test.",
+                          "https://mykeep.invalid/translation-test",
+                          {
+                            endpoint: OPENAI_RESOURCE,
+                            model: translator.model,
+                          },
+                          undefined,
+                          undefined,
+                          translator.complete,
+                        );
+                        translator.check();
+                        return `번역 연결을 확인했습니다: ${result.body}`;
+                      })
+                    }
+                  >
+                    <Text>ChatGPT 번역 테스트</Text>
+                  </Button>
+                  <Text>
+                    짧은 예문으로 번역을 확인하며 ChatGPT 구독 사용량을
+                    소모합니다.
+                  </Text>
+                </>
+              )}
             </>
           )}
           {selected.connected && (
