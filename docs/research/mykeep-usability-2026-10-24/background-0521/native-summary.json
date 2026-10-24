@@ -1,0 +1,214 @@
+{
+  "scope": "Synthetic emulator background lifecycle; not real AI latency or live account testing",
+  "requests": [
+    {
+      "time": 1792846850977,
+      "event": "request",
+      "id": 1,
+      "segments": 64,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792846850983,
+      "event": "request",
+      "id": 2,
+      "segments": 64,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792846863518,
+      "event": "request",
+      "id": 3,
+      "segments": 3,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792846875703,
+      "event": "request",
+      "id": 4,
+      "segments": 1,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792847005351,
+      "event": "request",
+      "id": 5,
+      "segments": 1,
+      "kind": "fail",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792847023226,
+      "event": "request",
+      "id": 6,
+      "segments": 1,
+      "kind": "kill",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792847083498,
+      "event": "request",
+      "id": 7,
+      "segments": 64,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792847083503,
+      "event": "request",
+      "id": 8,
+      "segments": 64,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    },
+    {
+      "time": 1792847095728,
+      "event": "request",
+      "id": 9,
+      "segments": 3,
+      "kind": "normal",
+      "model": "synthetic-background-0521",
+      "hasNontextMarker": false
+    }
+  ],
+  "screenOff": {
+    "screenOffAt": 1792847083912,
+    "phase": "fresh long article; notifications granted; Home then sleep"
+  },
+  "backgroundCompletion": {
+    "time": 1792847108195,
+    "event": "device",
+    "appState": "background",
+    "tasks": [
+      {
+        "id": "qa-bg-main",
+        "title": "배경 번역 검수 — 긴 글",
+        "provider": "custom",
+        "state": "completed",
+        "message": "번역을 저장했습니다. 눌러서 읽기"
+      }
+    ],
+    "records": [
+      {
+        "id": "qa-bg-kill",
+        "deleted": false,
+        "hasTranslation": false,
+        "bodyUnchanged": true
+      },
+      {
+        "id": "qa-bg-fail",
+        "deleted": false,
+        "hasTranslation": false,
+        "bodyUnchanged": true
+      },
+      {
+        "id": "qa-bg-second",
+        "deleted": false,
+        "hasTranslation": false,
+        "bodyUnchanged": true
+      },
+      {
+        "id": "qa-bg-main",
+        "deleted": false,
+        "hasTranslation": true,
+        "bodyUnchanged": true,
+        "codeKept": true,
+        "linkKept": true,
+        "stats": {
+          "requests": 3,
+          "repairs": 0,
+          "elapsedMs": 24483
+        }
+      }
+    ]
+  },
+  "interruptedAfterRestart": {
+    "time": 1792847049530,
+    "event": "device",
+    "appState": "active",
+    "tasks": [
+      {
+        "id": "qa-bg-kill",
+        "title": "배경 번역 검수 — 강제 종료",
+        "provider": "custom",
+        "state": "interrupted",
+        "message": "앱이 종료되어 번역이 중단됐습니다. 글을 열어 다시 시도해 주세요."
+      },
+      {
+        "id": "qa-bg-fail",
+        "title": "배경 번역 검수 — 실패",
+        "provider": "custom",
+        "state": "failed",
+        "message": "네트워크 요청을 완료하지 못했습니다."
+      },
+      {
+        "id": "qa-bg-second",
+        "title": "배경 번역 검수 — 두 번째 글",
+        "provider": "custom",
+        "state": "completed",
+        "message": "번역을 저장했습니다. 눌러서 읽기"
+      },
+      {
+        "id": "qa-bg-main",
+        "title": "배경 번역 검수 — 긴 글",
+        "provider": "custom",
+        "state": "completed",
+        "message": "번역을 저장했습니다. 눌러서 읽기"
+      }
+    ],
+    "records": [
+      {
+        "id": "qa-bg-kill",
+        "deleted": false,
+        "hasTranslation": false,
+        "bodyUnchanged": true
+      },
+      {
+        "id": "qa-bg-fail",
+        "deleted": false,
+        "hasTranslation": false,
+        "bodyUnchanged": true
+      },
+      {
+        "id": "qa-bg-second",
+        "deleted": false,
+        "hasTranslation": true,
+        "bodyUnchanged": true,
+        "codeKept": false,
+        "linkKept": false,
+        "stats": {
+          "requests": 1,
+          "repairs": 0,
+          "elapsedMs": 12277
+        }
+      },
+      {
+        "id": "qa-bg-main",
+        "deleted": false,
+        "hasTranslation": true,
+        "bodyUnchanged": true,
+        "codeKept": true,
+        "linkKept": true,
+        "stats": {
+          "requests": 3,
+          "repairs": 0,
+          "elapsedMs": 24745
+        }
+      }
+    ]
+  },
+  "queuedObserved": true,
+  "notificationDeniedBackgroundSamples": 32
+}

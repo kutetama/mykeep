@@ -9,6 +9,20 @@ const mock = vi.hoisted(() => ({
   capture: vi.fn(),
   translate: vi.fn(),
 }));
+vi.mock("react-native", () => ({
+  AppRegistry: { registerHeadlessTask: vi.fn() },
+  AppState: { currentState: "active" },
+  Platform: { OS: "android", Version: 32 },
+  PermissionsAndroid: {},
+}));
+vi.mock("expo", () => ({
+  requireOptionalNativeModule: () => ({
+    start: () => true,
+    running: () => true,
+    update: () => undefined,
+    finish: () => undefined,
+  }),
+}));
 vi.mock("react-native-mmkv", () => ({
   createMMKV: ({ id }: { id: string }) => ({
     getString: (key: string) => mock.values.get(`${id}/${key}`),

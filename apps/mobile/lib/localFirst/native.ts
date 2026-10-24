@@ -25,6 +25,7 @@ import {
   setLocalSetting,
 } from "./store";
 import { syncDeviceLibrary } from "./sync";
+import { translationQueue } from "./translationRuntime";
 
 const DEFAULT_AI = {
   endpoint: "http://10.50.0.172:11700/v1",
@@ -116,17 +117,24 @@ export function processLocalQueue(active: () => boolean = () => true) {
   return captureJob;
 }
 
-const translationJobs = new Map<string, Promise<void>>();
-export function translateLocalRecord(
+export async function translateLocalRecord(record: LocalRecord) {
+  const provider = translationProvider(localSetting("aiProvider"));
+  if (provider === "none") throw new Error("번역 AI를 선택해 주세요.");
+  return translationQueue().enqueue(
+    { id: record.id, title: record.title, provider },
+    (progress, check) =>
+      performLocalTranslation(record, provider, progress, check),
+  );
+}
+async function performLocalTranslation(
   record: LocalRecord,
-  progress: (s: string) => void = () => undefined,
+  provider: "custom" | "chatgpt",
+  progress: (s: string) => void,
+  checkRuntime: () => void,
 ) {
   const generation = localGeneration();
-  const provider = translationProvider(localSetting("aiProvider"));
-  const key = `${generation}/${record.id}/${record.revision}/${provider}`;
-  const running = translationJobs.get(key);
-  if (running) return running;
   const check = () => {
+    checkRuntime();
     if (!localAccount() || generation !== localGeneration())
       throw new Error("계정이 변경되어 번역을 중지했습니다.");
     if (provider !== translationProvider(localSetting("aiProvider")))
@@ -144,15 +152,11 @@ export function translateLocalRecord(
         r.title === record.title &&
         r.url === record.url,
     );
-  const job = (async () => {
+  {
     check();
     if (!record.url || !record.original || !matches().length)
       throw new Error("원문을 먼저 저장해 주세요.");
     if (matches().every((r) => !!r.translation)) return;
-    if (provider === "none")
-      throw new Error(
-        "번역 AI를 선택해 주세요. 현재 ‘사용 안 함’으로 설정되어 있습니다.",
-      );
     const chatGpt =
       provider === "chatgpt"
         ? await (
@@ -191,9 +195,7 @@ export function translateLocalRecord(
     if (!current.length)
       throw new Error("글이 변경되었거나 삭제되어 번역을 저장하지 않았습니다.");
     for (const r of current) editLocal(r, { translation });
-  })().finally(() => translationJobs.delete(key));
-  translationJobs.set(key, job);
-  return job;
+  }
 }
 
 let driveGeneration = 0;

@@ -4,10 +4,12 @@ import { AppState } from "react-native";
 import * as Network from "expo-network";
 import { localSetting } from "@/lib/localFirst/store";
 import { processLocalQueue, syncLocalDrive } from "@/lib/localFirst/native";
+import { reconcileTranslationAccount } from "@/lib/localFirst/translationRuntime";
 
 export default function LocalLibraryCoordinator() {
   const user = useGoogleSession();
   useEffect(() => {
+    reconcileTranslationAccount();
     if (!user) return;
     let mounted = true;
     const active = () => mounted && AppState.currentState === "active";

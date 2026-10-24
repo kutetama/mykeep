@@ -49,6 +49,9 @@ interface Props {
   accessibilityLabel?: string;
   visible?: boolean;
 }
+vi.mock("./localFirst/translationRuntime", () => ({
+  useTranslationTasks: () => [],
+}));
 vi.mock("react-native", () => ({
   View: (p: Props) => createElement("div", null, p.children),
   ScrollView: (p: Props) => createElement("div", null, p.children),

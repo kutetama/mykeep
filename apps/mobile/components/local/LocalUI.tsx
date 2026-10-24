@@ -15,6 +15,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import brandMark from "@/assets/mykeep-mark.png";
+import { TranslationTaskStatus } from "./TranslationTaskStatus";
 
 export function LocalIcon({
   icon: Icon,
@@ -150,6 +151,7 @@ export function LocalScreen({
   return (
     <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-background">
       <View className="flex-1">{children}</View>
+      <TranslationTaskStatus />
       {tab && <LocalNav selected={tab} />}
     </SafeAreaView>
   );

@@ -1,0 +1,80 @@
+{
+  "scope": "Emulator-only synthetic background lifecycle and production APK verification; no real account credentials or article bodies",
+  "files": [
+    {
+      "file": ".gitattributes",
+      "bytes": 68,
+      "sha256": "443b9ec8193a5309fd1412633056efdf2c3221b08df232d9aa37a66cf111176f"
+    },
+    {
+      "file": "verification.json",
+      "bytes": 1800,
+      "sha256": "a76566506d0da9114d0de68393e20d81ce737eefad097e670cb4ddfc9f2797cc"
+    },
+    {
+      "file": "mobile-tests.txt",
+      "bytes": 1161,
+      "sha256": "31f89cdf42e30124d6e79a4e50e9260acdc87c81f99c6df6ea9a07a171093c39"
+    },
+    {
+      "file": "native-summary.json",
+      "bytes": 5219,
+      "sha256": "a4861b8c4cee55f7333a80276f685e45071ff58ac2e39a559743ce684d5b5a7f"
+    },
+    {
+      "file": "running-library.png",
+      "bytes": 211162,
+      "sha256": "806b1acba98f5c42bca9394cd9eeef6f1e8bf36533fb8fd1327d74776bde58be"
+    },
+    {
+      "file": "completed-library.png",
+      "bytes": 209763,
+      "sha256": "25710dd0ba09612ffbda0e10e55a0e9e56d36aa0f1d20006f67b459f98b31fb7"
+    },
+    {
+      "file": "completed-library.xml",
+      "bytes": 41981,
+      "sha256": "84526c0b7cd96c0f4cebb5545db34eb2e63492deebd983d3ad1e08424c56474d"
+    },
+    {
+      "file": "completed-reader.png",
+      "bytes": 230886,
+      "sha256": "cfe5b514c6a3b95d3b8826983233d5910279dfb75657a263834bdff770bd6a43"
+    },
+    {
+      "file": "completed-reader.xml",
+      "bytes": 36784,
+      "sha256": "7c5478d7595e83d02563b3c2612116a0255a37de7d5b4bbbad2fb23f03935940"
+    },
+    {
+      "file": "interrupted-after-restart.png",
+      "bytes": 216885,
+      "sha256": "b34989762e23624013769ade2e9d59103192ddebda3e1dc0bbd2cdef0d6da66c"
+    },
+    {
+      "file": "interrupted-after-restart.xml",
+      "bytes": 42420,
+      "sha256": "749fde6f38821f122c942806c3d4eef38975f02461968a1826ec2a94c00bb8a7"
+    },
+    {
+      "file": "completed-library-dark-large.png",
+      "bytes": 225198,
+      "sha256": "b932cf96b373369cb8cf36b5486ffd65677c76183fb43e89f1e093e263a05618"
+    },
+    {
+      "file": "completed-library-dark-large.xml",
+      "bytes": 41989,
+      "sha256": "b35c7658fbde21391c4b644478d4be3bf774fbfb05a6ef81244d6d4c6cf85b41"
+    },
+    {
+      "file": "production-login.png",
+      "bytes": 126112,
+      "sha256": "1f64766a07f668fa080be73766b6619c9587545bc8f7c1c444c8df1a209c9b2c"
+    },
+    {
+      "file": "production-login.xml",
+      "bytes": 7679,
+      "sha256": "e6d01c9542752f9b3758f09c8fdff7058fa1167041cb18aa158526fd7d0a438d"
+    }
+  ]
+}

@@ -66,6 +66,7 @@ import {
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 import { TranslationReview } from "@/components/local/TranslationReview";
+import { useTranslationTasks } from "@/lib/localFirst/translationRuntime";
 const ACTION_ICONS = {
   tags: StickyNote,
   info: Info,
@@ -76,12 +77,20 @@ const ACTION_ICONS = {
   delete: Trash2,
   lists: Bookmark,
 };
-function Reader({ record }: { record: LocalRecord }) {
+function Reader({
+  record,
+  openTranslation,
+}: {
+  record: LocalRecord;
+  openTranslation: boolean;
+}) {
   const { settings } = useAppSettings();
   const provider = translationProvider(useLocalSetting("aiProvider"));
-  const [translated, setTranslated] = useState(false);
-  const [translating, setTranslating] = useState(false);
-  const [translationProgress, setTranslationProgress] = useState("");
+  const task = useTranslationTasks().find((item) => item.id === record.id);
+  const [chosenTranslation, setTranslated] = useState<boolean>();
+  const translated = chosenTranslation ?? openTranslation;
+  const translating = task?.state === "running" || task?.state === "queued";
+  const translationProgress = translating ? task.message : "";
   const displayed =
     translated && record.translation ? record.translation : record;
   const [more, setMore] = useState(false);
@@ -295,27 +304,30 @@ function Reader({ record }: { record: LocalRecord }) {
                 <Button
                   disabled={translating}
                   onPress={() => {
-                    setTranslating(true);
                     setError("");
-                    void translateLocalRecord(record, setTranslationProgress)
-                      .then(() => {
-                        router.setParams({ revision: undefined });
-                        setTranslated(true);
-                      })
-                      .catch((e: unknown) =>
-                        setError(
-                          e instanceof Error && /[가-힣]/.test(e.message)
-                            ? e.message
-                            : "번역하지 못했습니다. 원문은 그대로 보관 중입니다.",
-                        ),
-                      )
-                      .finally(() => {
-                        setTranslating(false);
-                        setTranslationProgress("");
-                      });
+                    setTranslated(true);
+                    router.setParams({ revision: undefined });
+                    const generation = localGeneration();
+                    void translateLocalRecord(record).catch(
+                      (error: unknown) => {
+                        if (generation === localGeneration())
+                          setError(
+                            error instanceof Error &&
+                              /[가-힣]/.test(error.message)
+                              ? error.message
+                              : "번역하지 못했습니다. 원문은 보관 중입니다.",
+                          );
+                      },
+                    );
                   }}
                 >
-                  <Text>{translating ? "번역 중…" : "한국어로 번역"}</Text>
+                  <Text>
+                    {task?.state === "queued"
+                      ? "번역 대기 중…"
+                      : translating
+                        ? "번역 중…"
+                        : "한국어로 번역"}
+                  </Text>
                 </Button>
               )}
             </View>
@@ -326,8 +338,16 @@ function Reader({ record }: { record: LocalRecord }) {
               <TranslationReview translation={record.translation} />
             )}
             {!!translationProgress && (
-              <Text accessibilityLiveRegion="polite">
-                {translationProgress}
+              <View className="gap-1">
+                <Text>{translationProgress}</Text>
+                <Text className="text-sm text-muted-foreground">
+                  다른 화면을 열어도 번역은 계속됩니다.
+                </Text>
+              </View>
+            )}
+            {(task?.state === "failed" || task?.state === "interrupted") && (
+              <Text className="text-destructive" selectable>
+                {task.message}
               </Text>
             )}
           </View>
@@ -371,7 +391,9 @@ function Reader({ record }: { record: LocalRecord }) {
             </Button>
           </>
         ) : null}
-        {!!error && <Text className="text-destructive">{error}</Text>}
+        {!!error && error !== task?.message && (
+          <Text className="text-destructive">{error}</Text>
+        )}
         {!!record.body && (
           <GroupMarkdown
             images={record.images}
@@ -585,9 +607,10 @@ function Reader({ record }: { record: LocalRecord }) {
   );
 }
 export default function LocalArticle() {
-  const { id, revision } = useLocalSearchParams<{
+  const { id, revision, translated } = useLocalSearchParams<{
     id: string;
     revision?: string;
+    translated?: string;
   }>();
   const record = useLocalRecord(id, revision);
   if (!record)
@@ -602,5 +625,11 @@ export default function LocalArticle() {
         </View>
       </LocalScreen>
     );
-  return <Reader key={`${localGeneration()}:${record.id}`} record={record} />;
+  return (
+    <Reader
+      key={`${localGeneration()}:${record.id}`}
+      record={record}
+      openTranslation={translated === "1"}
+    />
+  );
 }
