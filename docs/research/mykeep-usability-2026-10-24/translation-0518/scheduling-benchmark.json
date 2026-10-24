@@ -1,0 +1,95 @@
+{
+  "scope": "Scheduling benchmark only. Public saved article shape; synthetic untranslated replies with 50ms fixed delay, no provider request. Not actual translation speed or quality.",
+  "eligible": 222,
+  "delayPerRequestMs": 50,
+  "rows": [
+    {
+      "name": "0.5.17 serial 16",
+      "calls": 14,
+      "peak": 1,
+      "elapsedMs": 878,
+      "groups": [
+        {
+          "segments": 16,
+          "characters": 564
+        },
+        {
+          "segments": 16,
+          "characters": 493
+        },
+        {
+          "segments": 16,
+          "characters": 1687
+        },
+        {
+          "segments": 16,
+          "characters": 1550
+        },
+        {
+          "segments": 16,
+          "characters": 2290
+        },
+        {
+          "segments": 16,
+          "characters": 1933
+        },
+        {
+          "segments": 16,
+          "characters": 1897
+        },
+        {
+          "segments": 16,
+          "characters": 1806
+        },
+        {
+          "segments": 16,
+          "characters": 1308
+        },
+        {
+          "segments": 16,
+          "characters": 1163
+        },
+        {
+          "segments": 16,
+          "characters": 1444
+        },
+        {
+          "segments": 16,
+          "characters": 998
+        },
+        {
+          "segments": 16,
+          "characters": 1187
+        },
+        {
+          "segments": 14,
+          "characters": 1023
+        }
+      ]
+    },
+    {
+      "name": "0.5.18 bounded 64",
+      "calls": 4,
+      "peak": 2,
+      "elapsedMs": 137,
+      "groups": [
+        {
+          "segments": 64,
+          "characters": 4294
+        },
+        {
+          "segments": 47,
+          "characters": 5821
+        },
+        {
+          "segments": 64,
+          "characters": 5968
+        },
+        {
+          "segments": 47,
+          "characters": 3260
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "scope": "Manual visual inspection of the actual screenshot with view_image, after installing production APK. The earlier accessibility XML had no populated text and was not used as login proof.",
+  "version": "0.5.18",
+  "versionCode": 31,
+  "visibleGoogleLoginButton": true,
+  "signedOutGoogleLoginConfirmed": true,
+  "screenshotSha256": "29548de9dd85e190b703643a96d9b56f023eac2f734aea960f41de88cc7b3ddc"
+}
