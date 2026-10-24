@@ -293,7 +293,11 @@ export default function ChatGptSettings() {
           </Text>
         </View>
       )}
-      {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+      {!!notice && (
+        <Text selectable accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
+      )}
     </View>
   );
 }

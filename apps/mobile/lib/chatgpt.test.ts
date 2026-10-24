@@ -133,6 +133,279 @@ function setup() {
 }
 beforeEach(() => vi.restoreAllMocks());
 
+it.each(["text", "part", "item"])(
+  "keeps finalized %s content when the completed envelope has an empty output",
+  async (kind) => {
+    const f = setup();
+    await f.client.connect();
+    const text = "완성된 한국어 번역";
+    const content = { type: "output_text", text };
+    const done =
+      kind === "text"
+        ? { type: "response.output_text.done", text }
+        : kind === "part"
+          ? {
+              type: "response.content_part.done",
+              output_index: 0,
+              content_index: 0,
+              part: content,
+            }
+          : {
+              type: "response.output_item.done",
+              output_index: 0,
+              item: {
+                type: "message",
+                role: "assistant",
+                status: "completed",
+                content: [content],
+              },
+            };
+    f.provider.mockImplementationOnce(async () =>
+      stream([
+        { type: "response.output_text.delta", delta: "부분" },
+        done,
+        {
+          type: "response.completed",
+          response: { status: "completed", output: [] },
+        },
+      ]),
+    );
+    const translator = await f.client.translator();
+    expect(await translator.complete("instruction", "input")).toBe(text);
+  },
+);
+it.each(["part", "item"])(
+  "reads a finalized %s without deltas when the final envelope omits output",
+  async (kind) => {
+    const f = setup();
+    await f.client.connect();
+    const content = { type: "output_text", text: "완성된 번역" };
+    const done =
+      kind === "part"
+        ? {
+            type: "response.content_part.done",
+            output_index: 0,
+            content_index: 0,
+            part: content,
+          }
+        : {
+            type: "response.output_item.done",
+            output_index: 0,
+            item: {
+              type: "message",
+              role: "assistant",
+              status: "completed",
+              content: [content],
+            },
+          };
+    f.provider.mockImplementationOnce(async () =>
+      stream([
+        done,
+        { type: "response.completed", response: { status: "completed" } },
+      ]),
+    );
+    expect(
+      await (await f.client.translator()).complete("instruction", "input"),
+    ).toBe("완성된 번역");
+  },
+);
+it("does not replace an explicit final message with earlier finalized text", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      { type: "response.output_text.done", text: "이전 완성본" },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          output: [
+            {
+              type: "message",
+              role: "assistant",
+              content: [{ type: "output_text", text: "최종 완성본" }],
+            },
+          ],
+        },
+      },
+    ]),
+  );
+  expect(
+    await (await f.client.translator()).complete("instruction", "input"),
+  ).toBe("최종 완성본");
+});
+it.each([
+  "partial",
+  "mixed",
+  "refusal",
+  "reasoning",
+  "user-item",
+  "explicit-empty-message",
+])(
+  "never recovers invalid %s content from an empty completion",
+  async (kind) => {
+    const f = setup();
+    await f.client.connect();
+    const done = {
+      type: "response.output_text.done",
+      output_index: 0,
+      content_index: 0,
+      text: "비공개 번역",
+    };
+    const values =
+      kind === "partial"
+        ? [{ type: "response.output_text.delta", delta: "비공개 부분" }]
+        : kind === "mixed"
+          ? [
+              done,
+              {
+                type: "response.output_text.delta",
+                output_index: 1,
+                content_index: 0,
+                delta: "누락 가능",
+              },
+            ]
+          : kind === "refusal"
+            ? [
+                done,
+                { type: "response.refusal.done", refusal: "private refusal" },
+              ]
+            : kind === "reasoning"
+              ? [
+                  {
+                    type: "response.content_part.done",
+                    output_index: 0,
+                    content_index: 0,
+                    part: { type: "reasoning_text", text: "private reasoning" },
+                  },
+                ]
+              : kind === "user-item"
+                ? [
+                    {
+                      type: "response.output_item.done",
+                      output_index: 0,
+                      item: {
+                        type: "message",
+                        role: "user",
+                        status: "completed",
+                        content: [
+                          { type: "output_text", text: "private user text" },
+                        ],
+                      },
+                    },
+                  ]
+                : [done];
+    const output =
+      kind === "explicit-empty-message"
+        ? [{ type: "message", role: "assistant", content: [] }]
+        : [];
+    f.provider.mockImplementationOnce(async () =>
+      stream([
+        ...values,
+        {
+          type: "response.completed",
+          response: { status: "completed", output },
+        },
+      ]),
+    );
+    await expect(
+      (await f.client.translator()).complete("instruction", "input"),
+    ).rejects.toBeInstanceOf(ChatGptError);
+  },
+);
+it("keeps event text and final structure counts separate without exposing arbitrary provider fields", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockImplementationOnce(async () =>
+    stream([
+      { type: "response.output_text.delta", delta: "비공개 부분" },
+      { type: "private-token-event", secret: "sk-secret" },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          output: [
+            { type: "reasoning", encrypted_content: "private reasoning" },
+            {
+              type: "message",
+              content: [
+                { type: "output_text", text: "private roleless output" },
+              ],
+            },
+          ],
+        },
+      },
+    ]),
+  );
+  const error = await (
+    await f.client.translator()
+  )
+    .complete("instruction", "input")
+    .catch((e: unknown) => e);
+  expect(error).toMatchObject({
+    code: "output_empty",
+    diagnostic: {
+      streamTextCharacters: 6,
+      finalizedTextCharacters: 0,
+      finalOutput: "items",
+      finalItems: 2,
+      finalMessages: 1,
+      finalMissingRoles: 1,
+      finalReasoning: 1,
+      deltaEvents: 1,
+      otherEvents: 1,
+    },
+  });
+  expect((error as Error).message).toContain("진단 CG16");
+  expect((error as Error).message).not.toMatch(/비공개|private|sk-secret/);
+});
+it("translates a saved article through finalized item text plus an empty completion envelope", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockImplementationOnce(async (_url, init) => {
+    const request = JSON.parse(String(init.body));
+    const segments = JSON.parse(request.input[0].content).segments.map(
+      (s: { id: number }) => ({
+        id: s.id,
+        text: s.id === 0 ? "번역 테스트" : "테스트 문장입니다.",
+      }),
+    );
+    return stream([
+      {
+        type: "response.output_item.done",
+        output_index: 0,
+        item: {
+          type: "message",
+          role: "assistant",
+          status: "completed",
+          content: [
+            { type: "output_text", text: JSON.stringify({ segments }) },
+          ],
+        },
+      },
+      {
+        type: "response.completed",
+        response: { status: "completed", output: [] },
+      },
+    ]);
+  });
+  const t = await f.client.translator();
+  const result = await translateSavedArticle(
+    "Translation test",
+    "This is a test.",
+    "https://mykeep.invalid/translation-test",
+    { endpoint: OPENAI_RESOURCE, model: t.model },
+    undefined,
+    undefined,
+    t.complete,
+  );
+  expect(result.title).toBe("번역 테스트");
+  expect(result.body).toContain("테스트 문장입니다.");
+  expect(f.requests.filter((r) => r.url.endsWith("/responses"))).toHaveLength(
+    1,
+  );
+});
+
 it("reads finalized text before a completed response without text deltas", async () => {
   const f = setup();
   await f.client.connect();
@@ -290,7 +563,7 @@ it.each([
         textCharacters: test.text,
       },
     });
-    expect((error as Error).message).toContain("진단 CG15");
+    expect((error as Error).message).toContain("진단 CG16");
     expect((error as Error).message).not.toMatch(
       /비공개|private-provider|access-only|refresh-only/,
     );

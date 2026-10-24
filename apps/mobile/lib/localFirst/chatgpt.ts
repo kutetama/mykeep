@@ -62,12 +62,27 @@ export interface ChatGptStreamDiagnostic {
   events: number;
   completed: boolean;
   textCharacters: number;
+  streamTextCharacters: number;
+  finalizedTextCharacters: number;
+  finalOutput: "absent" | "empty" | "items";
+  finalItems: number;
+  finalMessages: number;
+  finalMissingRoles: number;
+  finalReasoning: number;
+  finalTextParts: number;
+  deltaEvents: number;
+  textDoneEvents: number;
+  partDoneEvents: number;
+  itemDoneEvents: number;
+  otherEvents: number;
   phase:
     | "none"
     | "created"
     | "in_progress"
     | "text"
     | "text_done"
+    | "part_done"
+    | "item_done"
     | "completed"
     | "other";
 }
@@ -833,23 +848,56 @@ export class ChatGptClient {
           let phase: ChatGptStreamDiagnostic["phase"] = "none";
           const parts = new Map<
             string,
-            { output: number; content: number; text: string }
+            {
+              output: number;
+              content: number;
+              text: string;
+              finalized: boolean;
+            }
           >();
           const textFromParts = () =>
             [...parts.values()]
               .sort((a, b) => a.output - b.output || a.content - b.content)
               .map((part) => part.text)
               .join("");
+          const finalizedText = () =>
+            parts.size && [...parts.values()].every((part) => part.finalized)
+              ? textFromParts()
+              : "";
+          let deltaEvents = 0,
+            textDoneEvents = 0,
+            partDoneEvents = 0,
+            itemDoneEvents = 0,
+            otherEvents = 0;
+          let finalOutput: ChatGptStreamDiagnostic["finalOutput"] = "absent";
+          let finalItems = 0,
+            finalMessages = 0,
+            finalMissingRoles = 0,
+            finalReasoning = 0,
+            finalTextParts = 0;
           const streamFailure = (message: string, code: string) => {
             const diagnostic: ChatGptStreamDiagnostic = {
               bytes: received,
               events,
               completed,
               textCharacters: output.length,
+              streamTextCharacters: textFromParts().length,
+              finalizedTextCharacters: finalizedText().length,
+              finalOutput,
+              finalItems,
+              finalMessages,
+              finalMissingRoles,
+              finalReasoning,
+              finalTextParts,
+              deltaEvents,
+              textDoneEvents,
+              partDoneEvents,
+              itemDoneEvents,
+              otherEvents,
               phase,
             };
             return new ChatGptError(
-              `${message}\n진단 CG15: HTTP ${response.status} · ${received}B · 이벤트 ${events} · 완료 ${completed ? "있음" : "없음"} · 본문 ${output.length}자 · ${phase}`,
+              `${message}\n진단 CG16: HTTP ${response.status} · ${received}B · 이벤트 ${events} · 완료 ${completed ? "있음" : "없음"} · 본문 ${output.length}자 · ${phase}\n수신 본문 ${diagnostic.streamTextCharacters}자 · 완성 본문 ${diagnostic.finalizedTextCharacters}자 · 출력 ${finalOutput}/${finalItems} · 메시지 ${finalMessages} · 역할 누락 ${finalMissingRoles} · 텍스트 ${finalTextParts} · 추론 ${finalReasoning} · d/t/p/i/o ${deltaEvents}/${textDoneEvents}/${partDoneEvents}/${itemDoneEvents}/${otherEvents}`,
               response.status,
               code,
               requestId(response),
@@ -881,9 +929,14 @@ export class ChatGptClient {
                     ? "text"
                     : event.type === "response.output_text.done"
                       ? "text_done"
-                      : event.type === "response.completed"
-                        ? "completed"
-                        : "other";
+                      : event.type === "response.content_part.done"
+                        ? "part_done"
+                        : event.type === "response.output_item.done"
+                          ? "item_done"
+                          : event.type === "response.completed"
+                            ? "completed"
+                            : "other";
+            if (phase === "other") otherEvents += 1;
             if (event.type === "response.failed") {
               const failed = z
                 .object({ error: z.unknown().optional() })
@@ -909,6 +962,9 @@ export class ChatGptClient {
               event.type === "response.output_text.delta" ||
               event.type === "response.output_text.done"
             ) {
+              if (event.type === "response.output_text.done")
+                textDoneEvents += 1;
+              else deltaEvents += 1;
               const text =
                 event.type === "response.output_text.done"
                   ? event.text
@@ -934,8 +990,102 @@ export class ChatGptClient {
                   event.type === "response.output_text.done"
                     ? text
                     : (parts.get(key)?.text ?? "") + text,
+                finalized: event.type === "response.output_text.done",
               });
               output = textFromParts();
+            }
+            if (event.type === "response.content_part.done") {
+              partDoneEvents += 1;
+              const done = z
+                .object({
+                  output_index: z.number().int().nonnegative(),
+                  content_index: z.number().int().nonnegative(),
+                  part: z.object({
+                    type: z.string(),
+                    text: z.string().optional(),
+                  }),
+                })
+                .safeParse(event);
+              if (!done.success)
+                throw streamFailure(
+                  "ChatGPT의 완료된 내용 형식을 읽지 못했습니다.",
+                  "stream_invalid_part",
+                );
+              if (done.data.part.type === "refusal") refused = true;
+              if (done.data.part.type === "output_text") {
+                if (done.data.part.text === undefined)
+                  throw streamFailure(
+                    "ChatGPT의 완료된 텍스트가 없습니다.",
+                    "stream_invalid_part",
+                  );
+                parts.set(
+                  `${done.data.output_index}/${done.data.content_index}`,
+                  {
+                    output: done.data.output_index,
+                    content: done.data.content_index,
+                    text: done.data.part.text,
+                    finalized: true,
+                  },
+                );
+                output = textFromParts();
+              }
+            }
+            if (event.type === "response.output_item.done") {
+              itemDoneEvents += 1;
+              const done = z
+                .object({
+                  output_index: z.number().int().nonnegative(),
+                  item: z.object({
+                    type: z.string(),
+                    role: z.string().optional(),
+                    status: z.string().optional(),
+                    content: z
+                      .array(
+                        z.object({
+                          type: z.string(),
+                          text: z.string().optional(),
+                        }),
+                      )
+                      .optional(),
+                  }),
+                })
+                .safeParse(event);
+              if (!done.success)
+                throw streamFailure(
+                  "ChatGPT의 완료된 출력 항목을 읽지 못했습니다.",
+                  "stream_invalid_item",
+                );
+              if (
+                done.data.item.type === "message" &&
+                done.data.item.role === "assistant"
+              ) {
+                if (done.data.item.status !== "completed")
+                  throw streamFailure(
+                    "ChatGPT 출력 항목이 완료되지 않았습니다.",
+                    "stream_invalid_item",
+                  );
+                for (const [key, part] of parts)
+                  if (part.output === done.data.output_index) parts.delete(key);
+                for (const [index, part] of (
+                  done.data.item.content ?? []
+                ).entries()) {
+                  if (part.type === "refusal") refused = true;
+                  if (part.type === "output_text") {
+                    if (part.text === undefined)
+                      throw streamFailure(
+                        "ChatGPT의 완료된 텍스트가 없습니다.",
+                        "stream_invalid_item",
+                      );
+                    parts.set(`${done.data.output_index}/${index}`, {
+                      output: done.data.output_index,
+                      content: index,
+                      text: part.text,
+                      finalized: true,
+                    });
+                  }
+                }
+                output = textFromParts();
+              }
             }
             if (event.type === "response.completed") {
               if (event.response !== undefined) {
@@ -967,7 +1117,22 @@ export class ChatGptClient {
                   );
                 // The canonical response can arrive without earlier text deltas.
                 if (result.data.output !== undefined) {
-                  refused = result.data.output.some(
+                  finalOutput = result.data.output.length ? "items" : "empty";
+                  finalItems = result.data.output.length;
+                  finalMessages = result.data.output.filter(
+                    (item) => item.type === "message",
+                  ).length;
+                  finalMissingRoles = result.data.output.filter(
+                    (item) =>
+                      item.type === "message" && item.role === undefined,
+                  ).length;
+                  finalReasoning = result.data.output.filter(
+                    (item) => item.type === "reasoning",
+                  ).length;
+                  finalTextParts = result.data.output
+                    .flatMap((item) => item.content ?? [])
+                    .filter((part) => part.type === "output_text").length;
+                  refused ||= result.data.output.some(
                     (item) =>
                       item.type === "message" &&
                       item.role === "assistant" &&
@@ -982,6 +1147,11 @@ export class ChatGptClient {
                     .filter((part) => part.type === "output_text")
                     .map((part) => part.text ?? "")
                     .join("");
+                  // A terminal envelope may omit streamed output. Recover only
+                  // fully finalized text, never earlier partial deltas. Explicit
+                  // final messages/refusals still override streamed snapshots.
+                  if (!result.data.output.length && !refused)
+                    output = finalizedText();
                 }
               }
               completed = true;
