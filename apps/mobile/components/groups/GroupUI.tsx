@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Linking, View } from "react-native";
 import Markdown, { renderRules } from "react-native-markdown-display";
 import { imageSource } from "@/lib/localFirst/images";
@@ -45,7 +46,7 @@ export function GroupError({ error }: { error?: { message: string } | null }) {
     </Text>
   ) : null;
 }
-export function GroupMarkdown({
+export const GroupMarkdown = memo(function GroupMarkdown({
   children,
   fontSize = 17,
   lineHeight = 28,
@@ -126,4 +127,4 @@ export function GroupMarkdown({
       </Markdown>
     </View>
   );
-}
+});

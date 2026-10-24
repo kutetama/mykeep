@@ -182,7 +182,7 @@ export default function LocalSettings() {
               model: model.trim(),
               key: key.trim(),
             });
-            return "번역 설정을 폰에 저장했습니다.";
+            return "API 설정을 폰에 저장했습니다. ‘직접 설정한 API 사용’을 선택하면 번역에 적용됩니다.";
           })
         }
       >

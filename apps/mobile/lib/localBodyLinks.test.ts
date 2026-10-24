@@ -1,16 +1,23 @@
-import type { ReactElement } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { createElement } from "react";
+import type { ReactNode } from "react";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createBodyMarkdown, resolveBodyLink } from "./localFirst/links";
 import { extractDocument, xDocument } from "./localFirst/extract";
 import { captureOnDevice, translateSavedArticle } from "./localFirst/capture";
 
-const mock = vi.hoisted(() => ({ open: vi.fn() }));
+const mock = vi.hoisted(() => ({ open: vi.fn(), markdown: vi.fn() }));
 vi.mock("react-native", () => ({
-  View: "view",
+  View: (props: { children?: ReactNode }) =>
+    createElement("div", null, props.children),
   Linking: { openURL: mock.open },
 }));
 vi.mock("react-native-markdown-display", () => ({
-  default: "markdown",
+  default: (props: unknown) => {
+    mock.markdown(props);
+    return null;
+  },
   renderRules: {},
 }));
 vi.mock("@/components/ui/Button", () => ({ Button: () => null }));
@@ -24,20 +31,18 @@ import { GroupMarkdown } from "../components/groups/GroupUI";
 
 beforeEach(() => {
   mock.open.mockReset().mockResolvedValue(undefined);
+  mock.markdown.mockClear();
 });
+afterEach(cleanup);
 function reader(body: string, sourceUrl?: string, error = vi.fn()) {
-  const element = GroupMarkdown({
-    children: body,
-    sourceUrl,
-    onLinkError: error,
-  }) as ReactElement<{
-    children: ReactElement<{
-      markdownit: ReturnType<typeof createBodyMarkdown>;
-      onLinkPress: (url: string) => boolean;
-      style: { link: { textDecorationLine: string } };
-    }>;
-  }>;
-  return { ...element.props.children.props, error };
+  const input = { children: body, sourceUrl, onLinkError: error };
+  render(createElement(GroupMarkdown, input));
+  const props = mock.markdown.mock.calls.at(-1)![0] as {
+    markdownit: ReturnType<typeof createBodyMarkdown>;
+    onLinkPress: (url: string) => boolean;
+    style: { link: { textDecorationLine: string } };
+  };
+  return { ...props, error };
 }
 
 it("makes previously saved plain URLs clickable while keeping code and filenames literal", () => {

@@ -9,7 +9,8 @@ import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
 import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
 import { optimizeImage } from "./imageNative";
 import { useSettings } from "../settings";
-import { captureOnDevice, translateSavedArticle } from "./capture";
+import { captureOnDevice, request, translateSavedArticle } from "./capture";
+import { translationProvider } from "./aiProvider";
 import type { AiSettings } from "./capture";
 import type { LocalRecord } from "./model";
 import {
@@ -120,12 +121,15 @@ export function translateLocalRecord(
   progress: (s: string) => void = () => undefined,
 ) {
   const generation = localGeneration();
-  const key = `${generation}/${record.id}/${record.revision}`;
+  const provider = translationProvider(localSetting("aiProvider"));
+  const key = `${generation}/${record.id}/${record.revision}/${provider}`;
   const running = translationJobs.get(key);
   if (running) return running;
   const check = () => {
     if (!localAccount() || generation !== localGeneration())
       throw new Error("계정이 변경되어 번역을 중지했습니다.");
+    if (provider !== translationProvider(localSetting("aiProvider")))
+      throw new Error("번역 AI 선택이 변경되어 번역을 중지했습니다.");
   };
   const matches = () =>
     localRecords().filter(
@@ -144,8 +148,12 @@ export function translateLocalRecord(
     if (!record.url || !record.original || !matches().length)
       throw new Error("원문을 먼저 저장해 주세요.");
     if (matches().every((r) => !!r.translation)) return;
+    if (provider === "none")
+      throw new Error(
+        "번역 AI를 선택해 주세요. 현재 ‘사용 안 함’으로 설정되어 있습니다.",
+      );
     const chatGpt =
-      localSetting("aiProvider") === "chatgpt"
+      provider === "chatgpt"
         ? await (
             await import("./chatgptNative")
           )
@@ -165,8 +173,16 @@ export function translateLocalRecord(
         check();
         progress(value);
       },
-      undefined,
-      chatGpt?.complete,
+      (...args: Parameters<typeof request>) => {
+        check();
+        return request(...args);
+      },
+      chatGpt
+        ? (instructions, input) => {
+            check();
+            return chatGpt.complete(instructions, input);
+          }
+        : undefined,
     );
     check();
     chatGpt?.check();

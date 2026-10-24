@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { localSetting, setLocalSetting } from "@/lib/localFirst/store";
+import { useLocalSetting, setLocalSetting } from "@/lib/localFirst/store";
+import {
+  TRANSLATION_PROVIDERS,
+  translationProvider,
+} from "@/lib/localFirst/aiProvider";
 import { getChatGptClient } from "@/lib/localFirst/chatgptNative";
 import {
   CHATGPT_USAGE,
@@ -23,7 +27,7 @@ export default function ChatGptSettings() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const selected = accounts.find((account) => account.clientId === active);
-  const provider = localSetting("aiProvider") ?? "custom";
+  const provider = translationProvider(useLocalSetting("aiProvider"));
   useEffect(() => {
     let mounted = true;
     const client = getChatGptClient();
@@ -61,22 +65,39 @@ export default function ChatGptSettings() {
   return (
     <View className="gap-3">
       <Text className="text-xl font-semibold">번역 AI</Text>
-      <Text>
-        사용 중:{" "}
-        {provider === "chatgpt" ? "ChatGPT 구독" : "직접 설정한 API · Qwen 등"}
-      </Text>
+      <Text>사용 중: {TRANSLATION_PROVIDERS[provider]}</Text>
+      <Button
+        variant={provider === "none" ? "primary" : "secondary"}
+        accessibilityState={{ selected: provider === "none" }}
+        disabled={busy}
+        onPress={() => {
+          setLocalSetting("aiProvider", "none");
+          setNotice(
+            "번역 AI를 사용하지 않습니다. 원문과 이미지는 계속 저장하고 읽을 수 있습니다.",
+          );
+        }}
+      >
+        <Text>번역 AI 사용 안 함</Text>
+      </Button>
+      {provider === "none" && (
+        <Text>
+          번역 AI가 선택되지 않았습니다. 원문을 보관하며 새 번역은 요청하지
+          않습니다.
+        </Text>
+      )}
       {provider !== "chatgpt" &&
         selected?.connected &&
         selected.planEnabled && (
           <Text accessibilityLiveRegion="polite">
-            ChatGPT 로그인은 완료됐지만 번역은 직접 설정한 API를 사용 중입니다.{" "}
+            ChatGPT 로그인은 완료됐지만 번역 AI로 선택되지 않았습니다.{" "}
             {selected.model
-              ? "아래의 ‘ChatGPT로 번역하기’를 눌러 전환해 주세요."
+              ? "‘ChatGPT로 번역하기’를 눌러 전환해 주세요."
               : "아래에서 모델 목록을 불러오고 ‘번역에 사용’을 눌러 전환해 주세요."}
           </Text>
         )}
       <Button
         variant={provider === "custom" ? "primary" : "secondary"}
+        accessibilityState={{ selected: provider === "custom" }}
         disabled={busy}
         onPress={() => {
           setLocalSetting("aiProvider", "custom");
@@ -84,6 +105,22 @@ export default function ChatGptSettings() {
         }}
       >
         <Text>직접 설정한 API 사용</Text>
+      </Button>
+      <Button
+        disabled={
+          busy ||
+          !selected?.connected ||
+          !selected.planEnabled ||
+          !selected.model
+        }
+        variant={provider === "chatgpt" ? "primary" : "secondary"}
+        accessibilityState={{ selected: provider === "chatgpt" }}
+        onPress={() => {
+          setLocalSetting("aiProvider", "chatgpt");
+          setNotice("앞으로 번역 요청에 ChatGPT 구독을 사용합니다.");
+        }}
+      >
+        <Text>ChatGPT로 번역하기</Text>
       </Button>
       <Text className="font-semibold">ChatGPT 연결 · 미리보기</Text>
       <Text>
@@ -186,7 +223,9 @@ export default function ChatGptSettings() {
                   key={model.slug}
                   disabled={busy}
                   variant={
-                    model.slug === selected.model ? "primary" : "secondary"
+                    provider === "chatgpt" && model.slug === selected.model
+                      ? "primary"
+                      : "secondary"
                   }
                   onPress={() =>
                     void run(async () => {
@@ -199,21 +238,11 @@ export default function ChatGptSettings() {
                   <Text>{model.display_name} · 번역에 사용</Text>
                 </Button>
               ))}
-              <Button
-                disabled={busy || !selected.model}
-                variant={provider === "chatgpt" ? "primary" : "secondary"}
-                onPress={() => {
-                  setLocalSetting("aiProvider", "chatgpt");
-                  setNotice("앞으로 번역 요청에 ChatGPT 구독을 사용합니다.");
-                }}
-              >
-                <Text>ChatGPT로 번역하기</Text>
-              </Button>
               {!!selected.model && (
                 <>
                   <Button
                     variant="secondary"
-                    disabled={busy}
+                    disabled={busy || provider !== "chatgpt"}
                     onPress={() =>
                       void run(async () => {
                         const translator =
@@ -238,6 +267,8 @@ export default function ChatGptSettings() {
                     <Text>ChatGPT 번역 테스트</Text>
                   </Button>
                   <Text>
+                    {provider !== "chatgpt" &&
+                      "번역 AI로 ChatGPT를 선택하면 테스트할 수 있습니다. "}
                     짧은 예문으로 번역을 확인하며 ChatGPT 구독 사용량을
                     소모합니다.
                   </Text>

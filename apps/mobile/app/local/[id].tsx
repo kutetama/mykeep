@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, View, Share } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
@@ -10,10 +10,14 @@ import {
   localGeneration,
   deleteLocal,
   editLocal,
-  localSetting,
-  setLocalSetting,
-  useLocalRecords,
+  useLocalRecord,
+  useLocalSetting,
 } from "@/lib/localFirst/store";
+import {
+  TRANSLATION_PROVIDERS,
+  translationProvider,
+} from "@/lib/localFirst/aiProvider";
+import { useLocalReaderPosition } from "@/lib/localFirst/readerPosition";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
 import {
   translateLocalRecord,
@@ -29,6 +33,7 @@ import {
 import type { ToolbarActionId } from "@/lib/settings";
 function Reader({ record }: { record: LocalRecord }) {
   const { settings } = useAppSettings();
+  const provider = translationProvider(useLocalSetting("aiProvider"));
   const [translated, setTranslated] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [translationProgress, setTranslationProgress] = useState("");
@@ -59,6 +64,11 @@ function Reader({ record }: { record: LocalRecord }) {
   const [editing, setEditing] = useState(false);
   const [editBase, setEditBase] = useState(record);
   const [error, setError] = useState("");
+  const position = useLocalReaderPosition(record.id);
+  const onLinkError = useCallback((message: string) => {
+    setError(message);
+    if (message) Alert.alert("본문 링크", message);
+  }, []);
   const progress = useLocalJobStatus();
   function update(patch: Partial<RecordFields>, base = record) {
     try {
@@ -128,17 +138,12 @@ function Reader({ record }: { record: LocalRecord }) {
     <KeyboardAwareScrollView
       className="flex-1 bg-background"
       contentContainerStyle={{ padding: 20, gap: 16 }}
-      contentOffset={{
-        x: 0,
-        y: Number(localSetting(`reading:${record.id}`) ?? 0),
-      }}
-      onScroll={(event) =>
-        setLocalSetting(
-          `reading:${record.id}`,
-          String(Math.max(0, event.nativeEvent.contentOffset.y)),
-        )
-      }
-      scrollEventThrottle={1000}
+      enabled={editing}
+      contentOffset={position.contentOffset}
+      onScrollBeginDrag={position.onScrollBeginDrag}
+      onScroll={position.onScroll}
+      onScrollEndDrag={position.onScrollEndDrag}
+      onMomentumScrollEnd={position.onMomentumScrollEnd}
       keyboardShouldPersistTaps="handled"
     >
       <Text className="text-2xl font-semibold" selectable>
@@ -182,6 +187,13 @@ function Reader({ record }: { record: LocalRecord }) {
               >
                 <Text>한국어 번역</Text>
               </Button>
+            ) : provider === "none" ? (
+              <Button
+                variant="secondary"
+                onPress={() => router.push("/local/settings")}
+              >
+                <Text>번역 AI 선택</Text>
+              </Button>
             ) : (
               <Button
                 disabled={translating}
@@ -210,6 +222,9 @@ function Reader({ record }: { record: LocalRecord }) {
               </Button>
             )}
           </View>
+          <Text className="text-muted-foreground">
+            번역 AI: {TRANSLATION_PROVIDERS[provider]}
+          </Text>
           {!!translationProgress && (
             <Text accessibilityLiveRegion="polite">{translationProgress}</Text>
           )}
@@ -293,10 +308,7 @@ function Reader({ record }: { record: LocalRecord }) {
         <GroupMarkdown
           images={record.images}
           sourceUrl={record.url}
-          onLinkError={(message) => {
-            setError(message);
-            if (message) Alert.alert("본문 링크", message);
-          }}
+          onLinkError={onLinkError}
           fontSize={settings.readerFontSize ?? 17}
           lineHeight={
             (settings.readerFontSize ?? 17) *
@@ -330,12 +342,7 @@ export default function LocalArticle() {
     id: string;
     revision?: string;
   }>();
-  const records = useLocalRecords();
-  const record =
-    records.find(
-      (r) =>
-        r.id === id && !r.deleted && (!revision || r.revision === revision),
-    ) ?? records.find((r) => r.id === id && !r.deleted);
+  const record = useLocalRecord(id, revision);
   if (!record)
     return (
       <View className="flex-1 bg-background p-6">
@@ -345,5 +352,5 @@ export default function LocalArticle() {
         </Button>
       </View>
     );
-  return <Reader key={record.id} record={record} />;
+  return <Reader key={`${localGeneration()}:${record.id}`} record={record} />;
 }

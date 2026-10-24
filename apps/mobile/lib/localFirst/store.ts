@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { createMMKV } from "react-native-mmkv";
 import { randomUUID } from "expo-crypto";
 import { deletionRevision } from "./deletion";
@@ -148,9 +148,53 @@ export function useLocalRecords() {
   );
   return localRecords();
 }
+export function useLocalRecord(id: string, revision?: string) {
+  const snapshot = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => {
+      const prefix = `record:${id}:`;
+      // Revisions are immutable UUIDs. Unrelated settings/articles must not
+      // deserialize large image attachments or rerender the open article.
+      return JSON.stringify([
+        generation,
+        account
+          ? keys().filter(
+              (key) =>
+                key.startsWith(prefix) && key.length === prefix.length + 36,
+            )
+          : [],
+      ]);
+    },
+  );
+  return useMemo(() => {
+    const [epoch, recordKeys] = JSON.parse(snapshot) as [number, string[]];
+    if (epoch !== generation || !account) return undefined;
+    const records = recordKeys.map((key) =>
+      localRecordSchema.parse(JSON.parse(storage.getString(key) ?? "null")),
+    );
+    return (
+      records.find(
+        (record) =>
+          !record.deleted && (!revision || record.revision === revision),
+      ) ?? records.find((record) => !record.deleted)
+    );
+  }, [snapshot, revision]);
+}
 export function localSetting(key: string) {
   if (!account) return undefined;
   return storage.getString(`setting:${key}`);
+}
+export function useLocalSetting(key: string) {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => localSetting(key),
+  );
 }
 export function setLocalSetting(key: string, value: string) {
   if (!account) throw new Error("Google 로그인이 필요합니다.");

@@ -19,6 +19,27 @@ const mock = vi.hoisted(() => ({
   params: vi.fn(),
   generation: 1,
   markdown: vi.fn(),
+  scroll: {} as {
+    contentOffset: { x: number; y: number };
+    onScroll: (event: {
+      nativeEvent: { contentOffset: { y: number } };
+    }) => void;
+    onScrollBeginDrag?: (event: {
+      nativeEvent: { contentOffset: { y: number } };
+    }) => void;
+    onScrollEndDrag?: (event: {
+      nativeEvent: { contentOffset: { y: number } };
+    }) => void;
+    onMomentumScrollEnd?: (event: {
+      nativeEvent: { contentOffset: { y: number } };
+    }) => void;
+  },
+  position: "40",
+  savePosition: vi.fn(),
+  appState: undefined as ((state: string) => void) | undefined,
+  blur: undefined as (() => void) | undefined,
+  provider: "custom" as string | undefined,
+  push: vi.fn(),
 }));
 interface Props {
   children?: ReactNode;
@@ -31,14 +52,36 @@ vi.mock("react-native", () => ({
   Alert: { alert: mock.alert },
   Linking: { openURL: async () => undefined },
   Share: { share: async () => undefined },
+  AppState: {
+    addEventListener: (_type: string, listener: (state: string) => void) => {
+      mock.appState = listener;
+      return {
+        remove: () => {
+          mock.appState = undefined;
+        },
+      };
+    },
+  },
 }));
 vi.mock("react-native-keyboard-controller", () => ({
-  KeyboardAwareScrollView: (p: Props) => createElement("div", null, p.children),
+  KeyboardAwareScrollView: (p: Props) => {
+    mock.scroll = p as unknown as typeof mock.scroll;
+    return createElement("div", null, p.children);
+  },
 }));
-vi.mock("expo-router", () => ({
-  router: { setParams: mock.params, replace: vi.fn() },
-  useLocalSearchParams: () => ({ id: "clip" }),
-}));
+vi.mock("expo-router", async () => {
+  const { useEffect } = await import("react");
+  return {
+    router: { setParams: mock.params, replace: vi.fn(), push: mock.push },
+    useLocalSearchParams: () => ({ id: "clip" }),
+    useFocusEffect: (effect: () => (() => void) | void) =>
+      useEffect(() => {
+        const cleanup = effect();
+        mock.blur = cleanup || undefined;
+        return cleanup;
+      }, [effect]),
+  };
+});
 vi.mock("expo-keep-awake", () => ({
   activateKeepAwakeAsync: async () => undefined,
   deactivateKeepAwake: async () => undefined,
@@ -80,9 +123,11 @@ vi.mock("@/lib/settings", () => ({
 }));
 vi.mock("@/lib/localFirst/store", () => ({
   useLocalRecords: () => [mock.record],
+  useLocalRecord: () => mock.record,
+  useLocalSetting: () => mock.provider,
   localGeneration: () => mock.generation,
-  localSetting: () => undefined,
-  setLocalSetting: vi.fn(),
+  localSetting: () => mock.position,
+  setLocalSetting: mock.savePosition,
   editLocal: vi.fn(),
   deleteLocal: mock.remove,
 }));
@@ -118,8 +163,107 @@ beforeEach(() => {
   mock.alert.mockReset();
   mock.markdown.mockClear();
   mock.generation = 1;
+  mock.provider = "custom";
+  mock.push.mockClear();
+  mock.position = "40";
+  mock.savePosition
+    .mockReset()
+    .mockImplementation((_key: string, value: string) => {
+      mock.position = value;
+    });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+const scrollEvent = (y: number) => ({ nativeEvent: { contentOffset: { y } } });
+it("offers AI selection with no translation request when unselected, while keeping saved translations readable", () => {
+  mock.provider = undefined;
+  const view = render(createElement(Reader));
+  expect(screen.getByText("번역 AI: 사용 안 함")).toBeTruthy();
+  expect(screen.queryByText("한국어로 번역")).toBeNull();
+  fireEvent.click(screen.getByText("번역 AI 선택"));
+  expect(mock.push).toHaveBeenCalledWith("/local/settings");
+  expect(mock.translate).not.toHaveBeenCalled();
+  mock.record.translation = {
+    title: "번역",
+    body: "기존 번역문",
+    model: "test",
+    translatedAt: 1,
+  };
+  view.rerender(createElement(Reader));
+  fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByTestId("body").textContent).toBe("기존 번역문");
+  expect(mock.translate).not.toHaveBeenCalled();
+});
+it("coalesces frame-rate scroll input into one idle save and keeps the initial offset stable across toolbar renders", () => {
+  vi.useFakeTimers();
+  render(createElement(Reader));
+  const initial = mock.scroll.contentOffset;
+  act(() => {
+    mock.scroll.onScrollBeginDrag?.(scrollEvent(40));
+    for (let i = 1; i <= 120; i++) {
+      mock.scroll.onScroll(scrollEvent(i * 10));
+      vi.advanceTimersByTime(16);
+    }
+  });
+  expect(mock.savePosition).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(mock.savePosition).toHaveBeenCalledTimes(1);
+  expect(mock.savePosition).toHaveBeenLastCalledWith("reading:clip", "1200");
+  fireEvent.click(screen.getByText("더보기"));
+  expect(mock.scroll.contentOffset).toBe(initial);
+  expect(mock.scroll.contentOffset.y).toBe(40);
+});
+it("does not overwrite a restored position from layout events before a user gesture", () => {
+  vi.useFakeTimers();
+  render(createElement(Reader));
+  act(() => {
+    mock.scroll.onScroll(scrollEvent(0));
+    vi.advanceTimersByTime(1000);
+  });
+  expect(mock.savePosition).not.toHaveBeenCalled();
+});
+it.each(["background", "blur", "unmount"])(
+  "flushes the final position on %s without a later duplicate write",
+  (boundary) => {
+    vi.useFakeTimers();
+    const view = render(createElement(Reader));
+    act(() => {
+      mock.scroll.onScrollBeginDrag?.(scrollEvent(40));
+      mock.scroll.onScroll(scrollEvent(320));
+      if (boundary === "background") mock.appState?.("background");
+      else if (boundary === "blur") mock.blur?.();
+      else view.unmount();
+      vi.advanceTimersByTime(1000);
+    });
+    expect(mock.savePosition).toHaveBeenCalledExactlyOnceWith(
+      "reading:clip",
+      "320",
+    );
+  },
+);
+it("saves the release and final momentum offsets and refuses delayed writes after an account change", () => {
+  vi.useFakeTimers();
+  const view = render(createElement(Reader));
+  act(() => {
+    mock.scroll.onScrollBeginDrag?.(scrollEvent(40));
+    mock.scroll.onScrollEndDrag?.(scrollEvent(200));
+    mock.scroll.onMomentumScrollEnd?.(scrollEvent(600));
+  });
+  expect(mock.savePosition.mock.calls).toEqual([
+    ["reading:clip", "200"],
+    ["reading:clip", "600"],
+  ]);
+  mock.savePosition.mockClear();
+  act(() => {
+    mock.scroll.onScroll(scrollEvent(900));
+    mock.generation++;
+    vi.advanceTimersByTime(1000);
+    view.unmount();
+  });
+  expect(mock.savePosition).not.toHaveBeenCalled();
+});
 it("uses the saved source URL for both original and translated body links and shows link failures immediately", () => {
   mock.record.url = "https://example.com/articles/source";
   mock.record.translation = {

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   failIndex: false,
   capture: vi.fn(),
   translate: vi.fn(),
+  request: vi.fn(),
 }));
 vi.mock("react-native-mmkv", () => ({
   createMMKV: ({ id }: { id: string }) => ({
@@ -39,6 +40,7 @@ vi.mock("./secureStorage", () => ({
 vi.mock("./localFirst/capture", () => ({
   captureOnDevice: (...args: unknown[]) => mocks.capture(...args),
   translateSavedArticle: (...args: unknown[]) => mocks.translate(...args),
+  request: (...args: unknown[]) => mocks.request(...args),
 }));
 import {
   deleteLocal,
@@ -57,6 +59,7 @@ beforeEach(() => {
   mocks.failIndex = false;
   mocks.capture.mockReset();
   mocks.translate.mockReset();
+  mocks.request.mockReset();
   activateLocalAccount("account-a");
 });
 
@@ -225,6 +228,7 @@ it("retires pre-reset clips once but preserves new clips and settings across log
   expect(localRecords().find((r) => r.id === fresh.id)).toEqual(fresh);
 });
 it("keeps the original readable after translation failure and preserves concurrent note edits on success", async () => {
+  setLocalSetting("aiProvider", "custom");
   const a = createLocal("https://example.com/a");
   const original = editLocal(a, {
     title: "Source",
@@ -248,6 +252,7 @@ it("keeps the original readable after translation failure and preserves concurre
   });
 });
 it("discards translation when the clip is deleted or the account changes during the request", async () => {
+  setLocalSetting("aiProvider", "custom");
   const a = createLocal("https://example.com/a");
   const original = editLocal(a, {
     body: "Original",
@@ -274,4 +279,40 @@ it("discards translation when the clip is deleted or the account changes during 
   });
   await expect(translateLocalRecord(b)).rejects.toThrow("계정");
   expect(localRecords()).toEqual([]);
+});
+it.each([undefined, "none", "invalid"])(
+  "makes no translation call for unselected or unknown AI: %s",
+  async (provider) => {
+    if (provider !== undefined) setLocalSetting("aiProvider", provider);
+    const original = editLocal(createLocal("https://example.com/no-ai"), {
+      original: true,
+      state: "ready",
+      body: "Saved original",
+    });
+    await expect(translateLocalRecord(original)).rejects.toThrow(
+      "번역 AI를 선택",
+    );
+    expect(mocks.translate).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(localRecords()[0]).toEqual(original);
+  },
+);
+it("blocks further API calls and result persistence after the user turns translation off", async () => {
+  setLocalSetting("aiProvider", "custom");
+  const original = editLocal(createLocal("https://example.com/stop"), {
+    original: true,
+    state: "ready",
+    body: "Saved original",
+  });
+  mocks.translate.mockImplementation(async (...args: unknown[]) => {
+    setLocalSetting("aiProvider", "none");
+    const transport = args[5] as (url: string) => Promise<unknown>;
+    expect(() => transport("https://example.com/chat/completions")).toThrow(
+      "선택이 변경",
+    );
+    return { title: "제목", body: "번역", model: "test", translatedAt: 1 };
+  });
+  await expect(translateLocalRecord(original)).rejects.toThrow("선택이 변경");
+  expect(mocks.request).not.toHaveBeenCalled();
+  expect(localRecords()[0]).toEqual(original);
 });
