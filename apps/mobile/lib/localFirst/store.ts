@@ -62,9 +62,7 @@ export function activateLocalAccount(id: string | null) {
 }
 const INDEX = "heads";
 const listeners = new Set<() => void>();
-let tick = 0;
 function notify() {
-  tick++;
   listeners.forEach((f) => f());
 }
 function keys(): string[] {
@@ -138,15 +136,22 @@ export function editLocal(record: LocalRecord, patch: Partial<RecordFields>) {
   return next;
 }
 export function useLocalRecords() {
-  useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     (f) => {
       listeners.add(f);
       return () => listeners.delete(f);
     },
-    () => tick,
-    () => tick,
+    () => JSON.stringify([generation, account ? keys() : []]),
   );
-  return localRecords();
+  // Derive the list from the subscribed version. An independent external read
+  // can otherwise be cached forever by React Compiler in release builds.
+  return useMemo(() => {
+    const [epoch, recordKeys] = JSON.parse(snapshot) as [number, string[]];
+    if (epoch !== generation || !account) return [];
+    return recordKeys.map((key) =>
+      localRecordSchema.parse(JSON.parse(storage.getString(key) ?? "null")),
+    );
+  }, [snapshot]);
 }
 export function useLocalRecord(id: string, revision?: string) {
   const snapshot = useSyncExternalStore(

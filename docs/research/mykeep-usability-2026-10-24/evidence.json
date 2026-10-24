@@ -1,0 +1,298 @@
+{
+  "date": "2026-10-24",
+  "product": "mykeep Android 0.5.11",
+  "localHead": "938a848ae682a6db846bc3c6215883adaf07c109",
+  "runtime": "Android emulator; actual product components with synthetic local profile except production login captures",
+  "participants": 0,
+  "productionApkSha256": "f624dd94e6a22850a2c9e9517a1988bc7ddaa2b1874ca0d100e84402ca810edf",
+  "screenshots": [
+    {
+      "file": "screenshots/01-production-login.png",
+      "step": 1,
+      "note": "실제 배포 APK 로그인 화면. 실제 인증은 진행하지 않음.",
+      "inspected": true,
+      "bytes": 127566,
+      "sha256": "c1d19344b679d19aa9907d53a31c33afb962930ca97cb7bcaa5ae6ecd4c9589d",
+      "uiHierarchy": "screenshots/01-production-login.xml"
+    },
+    {
+      "file": "screenshots/02-library.png",
+      "step": 3,
+      "note": "초기 예시 보관함. 실패 상태를 문구로 구분함.",
+      "inspected": true,
+      "bytes": 276395,
+      "sha256": "12965d173b76be94838f720baba67f0ccc0479d914b38de056bbdaa67945fdfd",
+      "uiHierarchy": "screenshots/02-library.xml"
+    },
+    {
+      "file": "screenshots/03-capture-entry.png",
+      "step": 2,
+      "note": "메모만 담을 수 있지만 화면 이름은 링크 저장.",
+      "inspected": true,
+      "bytes": 116411,
+      "sha256": "bbb29f7d7a239b7a84fc8360bf374d7b196ada09cdc4dd737314f3ef9c251854",
+      "uiHierarchy": "screenshots/03-capture-entry.xml"
+    },
+    {
+      "file": "screenshots/04-note-keyboard.png",
+      "step": 2,
+      "note": "키보드가 열린 상태에서도 폰에 저장 버튼이 보임.",
+      "inspected": true,
+      "bytes": 189187,
+      "sha256": "aa52d41d18f1f7daea5984930146d5db2ad3e84aae080db3ac37ef86545e58ba",
+      "uiHierarchy": "screenshots/04-note-keyboard.xml"
+    },
+    {
+      "file": "screenshots/05-note-saved.png",
+      "step": 2,
+      "note": "첫 메모 저장 결과. 제목은 새 메모.",
+      "inspected": true,
+      "bytes": 76983,
+      "sha256": "59361714798b7ab2685c3d58b85f2918a4833502c5a094d372b8a2d0ba4689fc",
+      "uiHierarchy": "screenshots/05-note-saved.xml"
+    },
+    {
+      "file": "screenshots/06-reader-menu.png",
+      "step": 2,
+      "note": "더보기의 편집·읽음·삭제 진입.",
+      "inspected": true,
+      "bytes": 92073,
+      "sha256": "92af6f1c1c117d7c5811b94158f7daf8011b710b0fa5a2dc6e3a5b55e45e2747",
+      "uiHierarchy": "screenshots/06-reader-menu.xml"
+    },
+    {
+      "file": "screenshots/07-note-edit.png",
+      "step": 2,
+      "note": "제목 수정은 가능하나 진입 이름은 태그·메모 수정.",
+      "inspected": true,
+      "bytes": 107961,
+      "sha256": "4f3b6d0d2e88fed435384f0e64c2068a3bdb7a89f2e18602dc535a3a3bd9e300",
+      "uiHierarchy": "screenshots/07-note-edit.xml"
+    },
+    {
+      "file": "screenshots/08-note-repeat-saved.png",
+      "step": 2,
+      "note": "두 번째 메모 실제 저장 결과.",
+      "inspected": true,
+      "bytes": 75946,
+      "sha256": "de639b6d2f8852c935cff85db85d6f5d2b7fee39b0a183011ad985f0b19e5bca",
+      "uiHierarchy": "screenshots/08-note-repeat-saved.xml"
+    },
+    {
+      "file": "screenshots/09-note-library.png",
+      "step": 3,
+      "note": "저장 후 복귀해도 기존 5건 표시.",
+      "inspected": true,
+      "bytes": 284996,
+      "sha256": "6888e4581c6bacce49a5f8ae2c1a1da64012daa1e04828db9bda8b36bc3a8e15",
+      "uiHierarchy": "screenshots/09-note-library.xml"
+    },
+    {
+      "file": "screenshots/10-note-search.png",
+      "step": 5,
+      "note": "동일한 Audit 메모는 검색에서 발견됨.",
+      "inspected": true,
+      "bytes": 91392,
+      "sha256": "156cba04a1e5558fdbcbad0a4644950ef80998fb9af3814c08bc14610b3495f3",
+      "uiHierarchy": "screenshots/10-note-search.xml"
+    },
+    {
+      "file": "screenshots/11-read-filter.png",
+      "step": 3,
+      "note": "읽은 글 필터는 0건. 새 메모가 읽음 처리된 것은 아님.",
+      "inspected": true,
+      "bytes": 98520,
+      "sha256": "e06ee893e2eb61ee43731f86967e616ce1c643ed677dd04a85abd56776eaa35f",
+      "uiHierarchy": "screenshots/11-read-filter.xml"
+    },
+    {
+      "file": "screenshots/12-library-refresh.png",
+      "step": 3,
+      "note": "필터를 바꾸자 7건과 새 메모 2개가 표시됨.",
+      "inspected": true,
+      "bytes": 198463,
+      "sha256": "f558f617dfadc82f22b1e004dcb0ec0eed9193828274ac1a323bbdc7c517f2fa",
+      "uiHierarchy": "screenshots/12-library-refresh.xml"
+    },
+    {
+      "file": "screenshots/13-capture-failed.png",
+      "step": 4,
+      "note": "예시 실패 URL의 링크·메모 저장과 본문 실패를 구분.",
+      "inspected": true,
+      "bytes": 121653,
+      "sha256": "cf9e914e24c0c8457180c3013744a3e59f0dfa2714015526c9a2944f600c408a",
+      "uiHierarchy": "screenshots/13-capture-failed.xml"
+    },
+    {
+      "file": "screenshots/14-retry-result.png",
+      "step": 4,
+      "note": "재시도 실패 후 안내·메모·재시도 버튼 유지.",
+      "inspected": true,
+      "bytes": 127720,
+      "sha256": "14c671921ba8bf8a65850b6c99076d6bb8481b55f1e2672c6e5da77843fa5ffb",
+      "uiHierarchy": "screenshots/14-retry-result.xml"
+    },
+    {
+      "file": "screenshots/15-code-search.png",
+      "step": 5,
+      "note": "saved 검색과 코드 필터로 본문 일치를 확인.",
+      "inspected": true,
+      "bytes": 123932,
+      "sha256": "810fb7c98982ffaa950de64fafcc5be42c7710ff56e82031e1fc33a05ad0435f",
+      "uiHierarchy": "screenshots/15-code-search.xml"
+    },
+    {
+      "file": "screenshots/16-offline-code-image.png",
+      "step": 6,
+      "note": "기본 네트워크 없는 상태에서 예시 코드와 로컬 이미지 표시.",
+      "inspected": true,
+      "bytes": 158397,
+      "sha256": "3d0ccd4dd261ea18fc556b0eac5d870753306bf47a02cdbe87a2d51d3e3c7525",
+      "uiHierarchy": "screenshots/16-offline-code-image.xml"
+    },
+    {
+      "file": "screenshots/17-ai-settings.png",
+      "step": 7,
+      "note": "사용 안 함과 GPT-6 Luna 고정 표시. 실제 번역은 미검증.",
+      "inspected": true,
+      "bytes": 206319,
+      "sha256": "a77927b0d01283fd2d4e47b0df88aa1a7331d0a4d87a16c49db216e70adec831",
+      "uiHierarchy": "screenshots/17-ai-settings.xml"
+    },
+    {
+      "file": "screenshots/18-settings-overview.png",
+      "step": 7,
+      "note": "Google·Drive와 화면·읽기·화질 설정 묶음.",
+      "inspected": true,
+      "bytes": 164998,
+      "sha256": "cceb4b12b8fdb89d2f5f746ce68d4d51aacf5d88b431024329cc5200957f2305",
+      "uiHierarchy": "screenshots/18-settings-overview.xml"
+    },
+    {
+      "file": "screenshots/19-delete-confirm.png",
+      "step": 8,
+      "note": "삭제 범위와 Drive 삭제 상태 설명.",
+      "inspected": true,
+      "bytes": 113534,
+      "sha256": "531044d7711ed125fe3957189477e7af5539c52fefda7fc58b26c93c569e62d5",
+      "uiHierarchy": "screenshots/19-delete-confirm.xml"
+    },
+    {
+      "file": "screenshots/20-after-delete.png",
+      "step": 8,
+      "note": "검수용 새 메모 삭제 뒤 보관 자료가 6건으로 감소.",
+      "inspected": true,
+      "bytes": 260601,
+      "sha256": "b383951cfa529081fb5dccddfa164ad07f5393921ab0e47f492d36dcb520d131",
+      "uiHierarchy": "screenshots/20-after-delete.xml"
+    },
+    {
+      "file": "screenshots/21-data-management.png",
+      "step": 8,
+      "note": "대기·실패 건수는 있으나 실제 사용 바이트와 복구 진입은 없음.",
+      "inspected": true,
+      "bytes": 235948,
+      "sha256": "43ab8a1b34060ec4f294ba8735046f87ffd323207338c26804ad46498e06f4c8",
+      "uiHierarchy": "screenshots/21-data-management.xml"
+    },
+    {
+      "file": "screenshots/22-all-excludes-read.png",
+      "step": 7,
+      "note": "읽음 처리 후 전체 목록은 5건.",
+      "inspected": true,
+      "bytes": 271096,
+      "sha256": "54657b99fe124d64c362c675aebb29d615b6a503c25a2e3f4c614adabfb74d34",
+      "uiHierarchy": "screenshots/22-all-excludes-read.xml"
+    },
+    {
+      "file": "screenshots/23-read-item.png",
+      "step": 7,
+      "note": "제외된 자료는 읽은 글 1건에 존재.",
+      "inspected": true,
+      "bytes": 129119,
+      "sha256": "4eeeed6ccbd7d2e3e4451e21e1d58938547e7b7d9ceabafae1dd4e58e81ed605",
+      "uiHierarchy": "screenshots/23-read-item.xml"
+    },
+    {
+      "file": "screenshots/24-reading-position.png",
+      "step": 6,
+      "note": "기본 화면 코드 부근 시작 스와이프는 이동을 확인하지 못함. 통과 근거로 쓰지 않음.",
+      "inspected": true,
+      "bytes": 307630,
+      "sha256": "7b1fc078ba9c2fcb27024cdcc271597cbc725ab89f4952a1a440fb65562ff1c0",
+      "uiHierarchy": "screenshots/24-reading-position.xml"
+    },
+    {
+      "file": "screenshots/25-reading-restored.png",
+      "step": 6,
+      "note": "기본 화면은 여전히 글 상단. 위치 복원 통과 근거로 쓰지 않음.",
+      "inspected": true,
+      "bytes": 307226,
+      "sha256": "3ea3e3e0725ba8f7079b65f474cd216aac48640bcdd1365197758ddfd5b92670",
+      "uiHierarchy": "screenshots/25-reading-restored.xml"
+    },
+    {
+      "file": "screenshots/26-library-small-large-type.png",
+      "step": 6,
+      "note": "320dp·글자 1.3배의 보관함. 설정 변경 후 앱 재생성으로 보관함이 표시됨.",
+      "inspected": true,
+      "bytes": 192286,
+      "sha256": "b9315519781763b3cf2b2baacf3d9d7d438cbf4d0af29d376a9ad5fd382f2042",
+      "uiHierarchy": "screenshots/26-library-small-large-type.xml"
+    },
+    {
+      "file": "screenshots/27-reader-small-scrolled.png",
+      "step": 6,
+      "note": "320dp·글자 1.3배에서 본문을 실제 스크롤한 위치.",
+      "inspected": true,
+      "bytes": 224134,
+      "sha256": "a0ff1a14037deebaa774b3bbe3b0f8332c35d5da646a58b98b2dd035ffdbd38f",
+      "uiHierarchy": "screenshots/27-reader-small-scrolled.xml"
+    },
+    {
+      "file": "screenshots/28-reader-resume.png",
+      "step": 6,
+      "note": "나갔다가 이어서 읽기로 복귀. 화면 27과 동일한 위치.",
+      "inspected": true,
+      "bytes": 224134,
+      "sha256": "a0ff1a14037deebaa774b3bbe3b0f8332c35d5da646a58b98b2dd035ffdbd38f",
+      "uiHierarchy": "screenshots/28-reader-resume.xml"
+    },
+    {
+      "file": "screenshots/29-production-restored.png",
+      "step": 1,
+      "note": "검수 계정 로그아웃 후 실제 배포 APK 0.5.11 복원 확인.",
+      "inspected": true,
+      "bytes": 127587,
+      "sha256": "76fb31605f3634163a864e213fbf0b13dacae722ffc32d7b1b909987855e3bb7",
+      "uiHierarchy": "screenshots/29-production-restored.xml"
+    },
+    {
+      "file": "screenshots/bench-karakeep-library.png",
+      "step": 0,
+      "note": "Karakeep 공개 웹 데모. 수정 비활성. 표시 버전 v0.34.1.",
+      "inspected": true,
+      "bytes": 128216,
+      "sha256": "1fe653abf8ee6c0a1c03a29add9c2ec08af8de6011d76fdeb783cd03fb48f395",
+      "uiHierarchy": null
+    },
+    {
+      "file": "screenshots/bench-karakeep-reader.png",
+      "step": 0,
+      "note": "공개 샘플 읽기. 한 이미지가 깨져 보임. 서비스 전체 결함으로 확대하지 않음.",
+      "inspected": true,
+      "bytes": 107201,
+      "sha256": "a3006aab4ef4a05dcd4baf76da9265727d7bdced4d3fcabe0029cf83b39f7036",
+      "uiHierarchy": null
+    },
+    {
+      "file": "screenshots/bench-karakeep-formats.png",
+      "step": 0,
+      "note": "Reader View·Screenshot과 비활성 보관 형식 구분.",
+      "inspected": true,
+      "bytes": 110825,
+      "sha256": "4af27f51e7f3163a2798e5280e2270b6ae862ae6f3244785b0bfa148b1e497bc",
+      "uiHierarchy": null
+    }
+  ]
+}

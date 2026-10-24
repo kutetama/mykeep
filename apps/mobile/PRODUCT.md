@@ -38,7 +38,9 @@ Android 공유 메뉴 또는 앱의 링크·메모 입력에서 시작한다. �
 
 ## Evidence on Hand
 
-현재 후보는 Android 0.5.11 / versionCode24이다. ChatGPT 번역 모델을 GPT-6 Luna로 고정하고 모델 목록 조회와 선택 단계를 제거했다. AI 미선택과 직접 설정 API는 유지한다. 261개 자동 테스트와 TypeScript·변경 소스 lint/format을 통과했다. 실제 사용자 계정의 Luna 사용 가능 여부·번역 성공을 확인한 것으로 확대 해석하지 않는다. 기능 근거는 `app/local/`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다.
+현재 후보는 Android 0.5.12 / versionCode25이다. 저장소의 계정 세대·수정본 목록을 구독해 React Compiler 빌드에서도 저장 후 보관함이 즉시 갱신된다. 컴파일한 실제 저장소의 회귀 검사 3개를 포함해 자동 테스트 264개와 TypeScript·변경 소스 lint/format을 통과했다. 네트워크를 끈 Android 에뮬레이터에서 예시 계정으로 메모·링크 저장, 뒤로·탭 복귀, 앱 재시작, 삭제 뒤 목록과 개수를 확인한 8개 점검을 통과했다. Google 로그인 화면 외의 내부 점검은 검수 전용 번들을 사용했고 종료 전에 실제 배포 APK로 복원했다.
+
+0.5.11에서 적용한 ChatGPT 번역 모델 GPT-6 Luna 고정과 모델 목록 조회 제거, AI 미선택과 직접 설정 API는 유지한다. 실제 사용자 계정의 Google/Drive/ChatGPT 연결이나 Luna 번역 성공을 확인한 것으로 확대 해석하지 않는다. 기능 근거는 `app/local/`, `lib/localFirst/store.ts`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다.
 
 0.5.9에서는 X 아티클 안의 첨부 글 수집을 추가했으며, 실제 공개 글의 문단 101개·코드 블록 12개·첨부 글 3개·이미지와 영상 미리보기 11장을 확인했다. 동영상 파일은 저장하지 않고 온라인 재생 링크와 안내를 남긴다.
 

@@ -1,0 +1,76 @@
+{
+  "version": "0.5.12",
+  "syntheticProfile": "library-fix-0512",
+  "network": "none",
+  "physicalDeviceTouched": false,
+  "cases": [
+    {
+      "name": "01-before",
+      "count": 2,
+      "texts": [
+        "검증용 기존 메모",
+        "검증용 기존 링크"
+      ],
+      "passed": true
+    },
+    {
+      "name": "02-note-system-back",
+      "count": 3,
+      "texts": [
+        "Native note one"
+      ],
+      "passed": true
+    },
+    {
+      "name": "03-note-header-back",
+      "count": 4,
+      "texts": [
+        "Native note two"
+      ],
+      "passed": true
+    },
+    {
+      "name": "04-url-system-back",
+      "count": 5,
+      "texts": [
+        "Native URL memo",
+        "Native note one",
+        "Native note two"
+      ],
+      "passed": true
+    },
+    {
+      "name": "05-search",
+      "passed": true
+    },
+    {
+      "name": "06-tab-return",
+      "count": 5,
+      "texts": [
+        "Native note one",
+        "Native note two",
+        "Native URL memo"
+      ],
+      "passed": true
+    },
+    {
+      "name": "07-cold-restart",
+      "count": 5,
+      "texts": [
+        "Native note one",
+        "Native note two",
+        "Native URL memo"
+      ],
+      "passed": true
+    },
+    {
+      "name": "08-delete-return",
+      "count": 4,
+      "texts": [
+        "Native note one",
+        "Native URL memo"
+      ],
+      "passed": true
+    }
+  ]
+}

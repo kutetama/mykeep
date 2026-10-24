@@ -1,0 +1,69 @@
+{
+  "version": "0.5.12",
+  "versionCode": 25,
+  "sourceCommit": "635a050ceeca2561330a401e40b3318affd2ce23",
+  "sha256": "22bd330a905966287e0f7cf513217afb83db5941785eb1040c8775830e7b21a1",
+  "bytes": 49970809,
+  "sameSigningCertificate": true,
+  "signatureV2V3": true,
+  "storeSourceMatchesBundle": true,
+  "qaMarkersAbsent": true,
+  "fixedChatGptModel": "gpt-6-luna",
+  "mobileTests": 264,
+  "testSuites": 39,
+  "compilerRegressionTests": 3,
+  "physicalDeviceTouched": false,
+  "googleLiveOAuthTested": false,
+  "chatGptLiveInferenceTested": false,
+  "nativeEmulatorChecks": 8,
+  "syntheticProfileOnly": true,
+  "productionApkRestoredInEmulator": true,
+  "emulatorStopped": true,
+  "screenshots": [
+    {
+      "file": "01-before.png",
+      "sha256": "67a33e64a53e09b37bcb6cfbf64928f173edbc6425b0c5af9ffbe6e6991cd328",
+      "inspected": true
+    },
+    {
+      "file": "02-note-system-back.png",
+      "sha256": "2364b006e79ca8ced548e8dc61dd1e34c06e210674e8a20aef2a312f33a4ec55",
+      "inspected": true
+    },
+    {
+      "file": "03-note-header-back.png",
+      "sha256": "7829a0ef7f927c2757646c1b452fb401b3ce782cbdc458903a83589b4cd2bdb9",
+      "inspected": true
+    },
+    {
+      "file": "04-url-system-back.png",
+      "sha256": "a455e0c78e64b605f96b80dfa229a8cb94e588886341ebf13d80ccace0463a42",
+      "inspected": true
+    },
+    {
+      "file": "05-search.png",
+      "sha256": "56c4d79c7e289fc46e2c248510bf95fba12ebb65d039cf3e783cebc46fdefd71",
+      "inspected": true
+    },
+    {
+      "file": "06-tab-return.png",
+      "sha256": "91d64dee1b6e21b3479f8405a76132167869ce3761a89fbe57234aa014210a89",
+      "inspected": true
+    },
+    {
+      "file": "07-cold-restart.png",
+      "sha256": "91d64dee1b6e21b3479f8405a76132167869ce3761a89fbe57234aa014210a89",
+      "inspected": true
+    },
+    {
+      "file": "08-delete-return.png",
+      "sha256": "8d1cfcc9cf79955d8151a7b846b887d1d525a09eaedd0a3a9128c18112521df4",
+      "inspected": true
+    },
+    {
+      "file": "09-production-login.png",
+      "sha256": "c4530d5cd76e4f5f91e214f2db162f7a90c52436a46b4df6df64246d7dda7853",
+      "inspected": true
+    }
+  ]
+}

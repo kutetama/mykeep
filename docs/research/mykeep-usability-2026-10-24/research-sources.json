@@ -1,0 +1,209 @@
+{
+  "date": "2026-10-24",
+  "engine": "Exa",
+  "workstreams": [
+    "저장·정리",
+    "읽기·오프라인",
+    "실패·재활용"
+  ],
+  "searchCalls": 8,
+  "requestedResults": 30,
+  "returnedResultEntries": 30,
+  "uniqueSearchUrls": 25,
+  "directlyReadOfficialPages": [
+    {
+      "title": "Karakeep 기능",
+      "url": "https://docs.karakeep.app/",
+      "quality": "primary"
+    },
+    {
+      "title": "Karakeep 모바일 오프라인 기능 릴리스",
+      "url": "https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1",
+      "quality": "primary"
+    },
+    {
+      "title": "Raindrop 웹 아카이브",
+      "url": "https://help.raindrop.io/web-archive",
+      "quality": "primary"
+    },
+    {
+      "title": "Raindrop 북마크",
+      "url": "https://help.raindrop.io/bookmarks",
+      "quality": "primary"
+    },
+    {
+      "title": "Reader 저장",
+      "url": "https://docs.readwise.io/reader/docs/saving-content",
+      "quality": "primary"
+    },
+    {
+      "title": "Reader 오프라인 FAQ",
+      "url": "https://docs.readwise.io/reader/docs/faqs",
+      "quality": "primary"
+    },
+    {
+      "title": "Obsidian Web Clipper 개요",
+      "url": "https://obsidian.md/help/web-clipper",
+      "quality": "primary"
+    },
+    {
+      "title": "Obsidian 추출 문제 해결",
+      "url": "https://obsidian.md/help/web-clipper/troubleshoot",
+      "quality": "primary"
+    },
+    {
+      "title": "Raindrop 모바일",
+      "url": "https://help.raindrop.io/mobile-app",
+      "quality": "primary"
+    },
+    {
+      "title": "Obsidian 캡처와 이미지",
+      "url": "https://obsidian.md/help/web-clipper/capture",
+      "quality": "primary"
+    },
+    {
+      "title": "Reader 파싱",
+      "url": "https://docs.readwise.io/reader/docs/faqs/parsing",
+      "quality": "primary"
+    },
+    {
+      "title": "Raindrop 검색",
+      "url": "https://help.raindrop.io/using-search",
+      "quality": "primary"
+    }
+  ],
+  "directUiObservation": {
+    "product": "Karakeep",
+    "url": "https://try.karakeep.app",
+    "displayedVersion": "0.34.1",
+    "scope": "공개 읽기 전용 웹 데모: 목록·읽기·형식 선택",
+    "modifications": false
+  },
+  "searchResults": [
+    {
+      "title": "Introduction | Karakeep",
+      "url": "https://docs.karakeep.app/"
+    },
+    {
+      "title": "0.33.1",
+      "url": "https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1"
+    },
+    {
+      "title": "Karakeep - Apps on Google Play",
+      "url": "https://play.google.com/store/apps/details?hl=en_US&id=app.hoarder.hoardermobile"
+    },
+    {
+      "title": "Apps & Extensions | Karakeep",
+      "url": "https://karakeep.app/apps/"
+    },
+    {
+      "title": "Web archive - Raindrop.io Help",
+      "url": "https://help.raindrop.io/web-archive"
+    },
+    {
+      "title": "N/A",
+      "url": "https://help.raindrop.io/using-search"
+    },
+    {
+      "title": "Android",
+      "url": "https://help.raindrop.io/changelog/android"
+    },
+    {
+      "title": "Bookmarks - Raindrop.io Help",
+      "url": "https://help.raindrop.io/bookmarks"
+    },
+    {
+      "title": "Basics - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/faqs"
+    },
+    {
+      "title": "Highlights, Tags, and Notes - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/faqs/highlights-tags-notes"
+    },
+    {
+      "title": "N/A",
+      "url": "https://docs.readwise.io/reader/llms.txt"
+    },
+    {
+      "title": "Saving Content to Reader - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/saving-content"
+    },
+    {
+      "title": "Introduction to Obsidian Web Clipper - Obsidian Help",
+      "url": "https://obsidian.md/help/web-clipper"
+    },
+    {
+      "title": "Obsidian Web Clipper",
+      "url": "https://obsidian.md/clipper"
+    },
+    {
+      "title": "Troubleshoot Web Clipper - Obsidian Help",
+      "url": "https://obsidian.md/help/web-clipper/troubleshoot"
+    },
+    {
+      "title": "Sync settings across browsers (for highlights, etc) · Issue #174 · obsidianmd/obsidian-clipper",
+      "url": "https://github.com/obsidianmd/obsidian-clipper/issues/174"
+    },
+    {
+      "title": "Karakeep docs",
+      "url": "https://docs.karakeep.app/"
+    },
+    {
+      "title": "Integrate SingleFile CLI for server-side archiving?",
+      "url": "https://github.com/karakeep-app/karakeep/issues/2362"
+    },
+    {
+      "title": "Feature: view cached text/archive/screenshot in mobile app · Issue #536 · karakeep-app/karakeep",
+      "url": "https://github.com/karakeep-app/karakeep/issues/536"
+    },
+    {
+      "title": "X posts not working",
+      "url": "https://github.com/karakeep-app/karakeep/issues/1992"
+    },
+    {
+      "title": "Basics - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/faqs"
+    },
+    {
+      "title": "Saving Content to Reader - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/saving-content"
+    },
+    {
+      "title": "Import from Twitter/X - Readwise Docs",
+      "url": "https://docs.readwise.io/readwise/docs/importing-highlights/twitter"
+    },
+    {
+      "title": "Parsing - Readwise Docs",
+      "url": "https://docs.readwise.io/reader/docs/faqs/parsing"
+    },
+    {
+      "title": "N/A",
+      "url": "https://help.raindrop.io/mobile-app"
+    },
+    {
+      "title": "N/A",
+      "url": "https://help.raindrop.io/web-archive"
+    },
+    {
+      "title": "N/A",
+      "url": "https://help.raindrop.io/broken-links"
+    },
+    {
+      "title": "Clip web pages - Obsidian Help",
+      "url": "https://obsidian.md/help/web-clipper/capture"
+    },
+    {
+      "title": "en/Obsidian%20Web%20Clipper/Clip%20web%20pages.md at 2427eace · victor-software-house/obsidian-help",
+      "url": "https://github.com/victor-software-house/obsidian-help/blob/2427eace/en/Obsidian%20Web%20Clipper/Clip%20web%20pages.md"
+    },
+    {
+      "title": "Troubleshoot Web Clipper - Obsidian Help",
+      "url": "https://obsidian.md/help/web-clipper/troubleshoot"
+    }
+  ],
+  "excludedEvidence": [
+    "비공식 복사 문서",
+    "오래된 이슈를 현재 활성 결함으로 간주하는 해석",
+    "비교 서비스 Android 앱을 직접 시험했다는 주장"
+  ]
+}
