@@ -44,33 +44,35 @@ it.each([
   expect(() => validateTranslated(source, value)).toThrow();
 });
 
-it("repairs only a bad numeric segment and keeps successful segments in memory", async () => {
-  const complete = vi.fn(async (instructions: string, input: string) => {
-    const batch = read(input);
-    if (complete.mock.calls.length === 1)
-      return response([
-        { id: 0, text: "개요" },
-        { id: 1, text: "노트가 21개 있습니다." },
-        { id: 2, text: "링크 18개를 저장합니다." },
-      ]);
-    expect(batch.map((x) => x.id)).toEqual([1]);
-    expect(instructions).toContain('"reason":"numbers"');
-    expect(instructions).toContain("12");
-    return response([{ id: 1, text: "노트가 12개 있습니다." }]);
-  });
-  const output = await translateSegments(
-    ["Overview", "There are 12 notes.", "Save 18 links."],
-    ai,
-    undefined,
-    undefined,
-    complete,
+it("keeps numeric mismatches as reviewable translations without a retry", async () => {
+  const complete = vi.fn(async () =>
+    response([
+      { id: 0, text: "개요" },
+      { id: 1, text: "노트 21개" },
+      { id: 2, text: "링크 18개" },
+    ]),
   );
-  expect(output).toEqual([
-    "개요",
-    "노트가 12개 있습니다.",
-    "링크 18개를 저장합니다.",
-  ]);
-  expect(complete).toHaveBeenCalledTimes(2);
+  const report = vi.fn();
+  expect(
+    await translateSegments(
+      ["Overview", "There are 12 notes.", "Save 18 links."],
+      ai,
+      undefined,
+      undefined,
+      complete,
+      report,
+    ),
+  ).toEqual(["개요", "노트 21개", "링크 18개"]);
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({
+      review: {
+        count: 1,
+        examples: [{ id: 1, source: "There are 12 notes.", text: "노트 21개" }],
+      },
+      stats: expect.objectContaining({ requests: 1, repairs: 0 }),
+    }),
+  );
 });
 it("keeps valid returned IDs and requests only an omitted ID", async () => {
   const complete = vi.fn(async (_instruction: string, input: string) => {
@@ -92,30 +94,23 @@ it("keeps valid returned IDs and requests only an omitted ID", async () => {
     ),
   ).toEqual(["개요", "노트 12개", "링크 18개"]);
 });
-it("reports persistent numeric failure with safe counts rather than a generic validation error", async () => {
-  const complete = vi.fn(async (_instruction: string, input: string) =>
-    response(
-      read(input).map((s) => ({
-        id: s.id,
-        text: s.id === 0 ? "개요" : "비공개 결과 21개",
-      })),
-    ),
+it("reports all five numeric warnings and keeps the whole result", async () => {
+  const complete = vi.fn(async (_i: string, input: string) =>
+    response(read(input).map((s) => ({ id: s.id, text: "노트 21개" }))),
   );
-  const error = await translateSegments(
-    ["Overview", "12 notes"],
+  const report = vi.fn();
+  const output = await translateSegments(
+    Array.from({ length: 5 }, () => "12 notes"),
     ai,
     undefined,
     undefined,
     complete,
-  ).catch((e: unknown) => e);
-  expect(error).toMatchObject({
-    code: "translation_validation_failed",
-    diagnostic: { failed: 1, reasons: { numbers: 1 }, ids: [1] },
-  });
-  expect((error as Error).message).toContain("숫자");
-  expect((error as Error).message).toContain("T17");
-  expect((error as Error).message).not.toContain("비공개 결과");
-  expect(read(complete.mock.calls[1][1]).map((x) => x.id)).toEqual([1]);
+    report,
+  );
+  expect(output).toEqual(Array.from({ length: 5 }, () => "노트 21개"));
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(report.mock.calls[0][0].review.count).toBe(5);
+  expect(report.mock.calls[0][0].stats.repairs).toBe(0);
 });
 it.each([
   "not JSON private token",
@@ -139,7 +134,7 @@ it.each([
     expect(complete).toHaveBeenCalledTimes(2);
   },
 );
-it("repairs language and number failures together without resending a good title", async () => {
+it("repairs structural language failures while retaining numeric review warnings", async () => {
   const complete = vi.fn(async (instructions: string, input: string) => {
     if (complete.mock.calls.length === 1)
       return response([
@@ -147,13 +142,9 @@ it("repairs language and number failures together without resending a good title
         { id: 1, text: "Claude Code" },
         { id: 2, text: "항목 4개" },
       ]);
-    expect(read(input).map((x) => x.id)).toEqual([1, 2]);
+    expect(read(input).map((x) => x.id)).toEqual([1]);
     expect(instructions).toContain('"reason":"language"');
-    expect(instructions).toContain('"reason":"numbers"');
-    return response([
-      { id: 1, text: "Claude Code(클로드 코드)" },
-      { id: 2, text: "항목 3개" },
-    ]);
+    return response([{ id: 1, text: "Claude Code(클로드 코드)" }]);
   });
   expect(
     await translateSegments(
@@ -163,13 +154,15 @@ it("repairs language and number failures together without resending a good title
       undefined,
       complete,
     ),
-  ).toEqual(["제목", "Claude Code(클로드 코드)", "항목 3개"]);
+  ).toEqual(["제목", "Claude Code(클로드 코드)", "항목 4개"]);
 });
 it("bounds repair requests to smaller groups without repeating successful groups", async () => {
   const complete = vi.fn(async (_instructions: string, input: string) => {
     const batch = read(input);
     if (complete.mock.calls.length === 1)
-      return response(batch.map((s) => ({ id: s.id, text: "항목 999개" })));
+      return response(
+        batch.map((s) => ({ id: s.id, text: "English response" })),
+      );
     expect(batch.length).toBeLessThanOrEqual(8);
     return response(
       batch.map((s) => ({ id: s.id, text: `항목 ${s.id + 1}개` })),
@@ -218,7 +211,7 @@ it("identifies a custom API output token limit instead of treating it as malform
   expect((error as Error).message).toContain("응답 길이 한도");
   expect(transport).toHaveBeenCalledTimes(2);
 });
-it("preserves original Markdown, code, images and link targets while repairing an article segment", async () => {
+it("preserves original Markdown, code, images and link targets with a persisted numeric warning", async () => {
   const body =
     "Published Oct 15, 2026.\n\nThere are 12 notes.\n\n[Read more](https://example.com/doc?x=123#part)\n\n```js\nconst n = 987;\n```\n\n![image](https://mykeep.invalid/images/image_0)";
   const original = body;
@@ -247,12 +240,13 @@ it("preserves original Markdown, code, images and link targets while repairing a
   );
   expect(body).toBe(original);
   expect(result.body).toContain("2026년 10월 15일");
-  expect(result.body).toContain("노트 12개");
+  expect(result.body).toContain("노트 21개");
+  expect(result.review?.count).toBe(1);
   expect(result.body).toContain("const n = 987;");
   expect(result.body).toContain("https://mykeep.invalid/images/image_0");
   expect(result.body).toContain("https://example.com/doc?x=123#part");
   expect(complete.mock.calls.map((x) => x[1]).join()).not.toMatch(
     /987|image_0|x=123/,
   );
-  expect(complete).toHaveBeenCalledTimes(2);
+  expect(complete).toHaveBeenCalledTimes(1);
 });

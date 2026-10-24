@@ -29,6 +29,28 @@ export const localRecordSchema = z.object({
       body: z.string().max(2_000_000),
       model: z.string().max(500),
       translatedAt: z.number().finite(),
+      review: z
+        .object({
+          count: z.number().int().positive().max(1_000_000),
+          examples: z
+            .array(
+              z.object({
+                id: z.number().int().nonnegative(),
+                source: z.string().max(1500),
+                text: z.string().max(9000),
+              }),
+            )
+            .max(10),
+        })
+        .optional(),
+      stats: z
+        .object({
+          requests: z.number().int().nonnegative(),
+          repairs: z.number().int().nonnegative(),
+          elapsedMs: z.number().finite().nonnegative(),
+          firstTextMs: z.number().finite().nonnegative().optional(),
+        })
+        .optional(),
     })
     .optional(),
   summary: z.string().max(200000).default(""),

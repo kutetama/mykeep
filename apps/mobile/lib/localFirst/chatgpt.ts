@@ -764,7 +764,11 @@ export class ChatGptClient {
     return {
       model: CHATGPT_TRANSLATION_MODEL,
       check: () => this.requestCheck(epoch),
-      complete: async (instructions: string, input: string) => {
+      complete: async (
+        instructions: string,
+        input: string,
+        onText?: () => void,
+      ) => {
         this.requestCheck(epoch);
         const credential = await this.credential();
         this.requestCheck(epoch);
@@ -785,6 +789,7 @@ export class ChatGptClient {
               },
               body: JSON.stringify({
                 model: CHATGPT_TRANSLATION_MODEL,
+                reasoning: { effort: "none" },
                 instructions,
                 input: [{ role: "user", content: input }],
                 store: false,
@@ -846,6 +851,13 @@ export class ChatGptClient {
             events = 0,
             refused = false;
           let phase: ChatGptStreamDiagnostic["phase"] = "none";
+          let notifiedText = false;
+          const notifyText = () => {
+            if (!notifiedText && output.length) {
+              notifiedText = true;
+              onText?.();
+            }
+          };
           const parts = new Map<
             string,
             {
@@ -1214,6 +1226,7 @@ export class ChatGptClient {
               }
               if (format !== "sse") continue;
               drain();
+              notifyText();
             }
             if (format === "json") {
               const data = json(buffer);
@@ -1227,6 +1240,7 @@ export class ChatGptClient {
               throw unexpected("json");
             }
             if (!completed) drain(true);
+            notifyText();
             if (!completed)
               throw streamFailure(
                 received === 0

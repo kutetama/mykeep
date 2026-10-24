@@ -1,0 +1,798 @@
+{
+  "scope": "synthetic article validation/repair through real Android expo/fetch and ChatGptClient; no live account",
+  "cases": 14,
+  "passed": 14,
+  "summary": "TRANSLATION QA 14/14",
+  "network": "Wi-Fi/mobile data off; ADB reverse localhost only",
+  "results": [
+    {
+      "case": "date",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 176,
+        "firstTextMs": 146
+      },
+      "outputVerified": true,
+      "elapsedMs": 347,
+      "peak": 1
+    },
+    {
+      "case": "repair",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 2,
+        "repairs": 1,
+        "elapsedMs": 169,
+        "firstTextMs": 46
+      },
+      "outputVerified": true,
+      "elapsedMs": 185,
+      "peak": 1
+    },
+    {
+      "case": "missing",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 2,
+        "repairs": 1,
+        "elapsedMs": 139,
+        "firstTextMs": 62
+      },
+      "outputVerified": true,
+      "elapsedMs": 154,
+      "peak": 1
+    },
+    {
+      "case": "format",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 2,
+        "repairs": 1,
+        "elapsedMs": 124,
+        "firstTextMs": 30
+      },
+      "outputVerified": true,
+      "elapsedMs": 137,
+      "peak": 1
+    },
+    {
+      "case": "stubborn",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 84,
+        "firstTextMs": 63
+      },
+      "outputVerified": true,
+      "elapsedMs": 97,
+      "peak": 1
+    },
+    {
+      "case": "datewrong",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 88,
+        "firstTextMs": 57
+      },
+      "outputVerified": true,
+      "elapsedMs": 102,
+      "peak": 1
+    },
+    {
+      "case": "empty",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          1
+        ],
+        "reasons": {
+          "empty": 1
+        }
+      },
+      "message": "번역 결과의 빈 번역 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · empty=1",
+      "elapsedMs": 168,
+      "peak": 1
+    },
+    {
+      "case": "identifier",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "code": "translation_validation_failed",
+      "diagnostic": {
+        "failed": 1,
+        "ids": [
+          1
+        ],
+        "reasons": {
+          "identifiers": 1
+        }
+      },
+      "message": "번역 결과의 문단 번호 누락·중복 1개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 1개 부분 · identifiers=1",
+      "elapsedMs": 155,
+      "peak": 1
+    },
+    {
+      "case": "transport401",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "status": 401,
+      "code": "subscription_sharing_invalid_user",
+      "elapsedMs": 32,
+      "peak": 1
+    },
+    {
+      "case": "article",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            179,
+            180,
+            181,
+            182,
+            183,
+            184,
+            185,
+            186,
+            187,
+            188,
+            189,
+            190,
+            191,
+            192
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            193,
+            194,
+            195,
+            196,
+            197,
+            198,
+            199,
+            200,
+            201,
+            202,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 4,
+        "repairs": 0,
+        "elapsedMs": 3361,
+        "firstTextMs": 1544
+      },
+      "outputVerified": true,
+      "elapsedMs": 3513,
+      "peak": 2
+    },
+    {
+      "case": "quantities",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 165,
+        "firstTextMs": 134
+      },
+      "outputVerified": true,
+      "elapsedMs": 184,
+      "peak": 1
+    },
+    {
+      "case": "unitwrong",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 54,
+        "firstTextMs": 35
+      },
+      "outputVerified": true,
+      "elapsedMs": 65,
+      "peak": 1
+    },
+    {
+      "case": "parallel401",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        },
+        {
+          "ids": [
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "status": 401,
+      "code": "subscription_sharing_invalid_user",
+      "elapsedMs": 99,
+      "peak": 2
+    },
+    {
+      "case": "fivewarnings",
+      "pass": true,
+      "requests": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "model": "gpt-6-luna",
+          "stream": true,
+          "store": false,
+          "reasoning": "none"
+        }
+      ],
+      "sourceUnchanged": true,
+      "stats": {
+        "requests": 1,
+        "repairs": 0,
+        "elapsedMs": 92,
+        "firstTextMs": 69
+      },
+      "outputVerified": true,
+      "elapsedMs": 104,
+      "peak": 1
+    }
+  ]
+}

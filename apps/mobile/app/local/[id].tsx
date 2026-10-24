@@ -65,6 +65,7 @@ import {
 } from "@/components/local/LocalUI";
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
+import { TranslationReview } from "@/components/local/TranslationReview";
 const ACTION_ICONS = {
   tags: StickyNote,
   info: Info,
@@ -321,6 +322,9 @@ function Reader({ record }: { record: LocalRecord }) {
             <Text className="text-xs text-muted-foreground">
               번역 AI: {TRANSLATION_PROVIDERS[provider]}
             </Text>
+            {translated && record.translation && (
+              <TranslationReview translation={record.translation} />
+            )}
             {!!translationProgress && (
               <Text accessibilityLiveRegion="polite">
                 {translationProgress}

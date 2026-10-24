@@ -32,7 +32,20 @@ export interface AiSettings {
 export type TextCompletion = (
   instructions: string,
   input: string,
+  onText?: () => void,
 ) => Promise<string>;
+export interface TranslationReport {
+  review?: {
+    count: number;
+    examples: { id: number; source: string; text: string }[];
+  };
+  stats: {
+    requests: number;
+    repairs: number;
+    elapsedMs: number;
+    firstTextMs?: number;
+  };
+}
 export async function request(
   url: string,
   init: RequestInit = {},
@@ -73,7 +86,17 @@ export async function translateSegments(
   transport = request,
   progress: (message: string) => void = () => undefined,
   complete?: TextCompletion,
+  onReport?: (report: TranslationReport) => void,
 ) {
+  const started = Date.now();
+  let requests = 0,
+    repairs = 0,
+    firstTextMs: number | undefined;
+  const receiving = new Set<number>();
+  const review = new Map<
+    number,
+    { id: number; source: string; text: string }
+  >();
   const output = [...texts];
   const pending = texts
     .map((text, id) => ({ id, text }))
@@ -118,8 +141,13 @@ export async function translateSegments(
             )
           : "");
       const input = JSON.stringify({ segments: batch });
+      const requestId = ++requests;
+      if (repair) repairs++;
       const directContent = complete
-        ? await complete(instructions, input)
+        ? await complete(instructions, input, () => {
+            firstTextMs ??= Date.now() - started;
+            receiving.add(requestId);
+          }).finally(() => receiving.delete(requestId))
         : undefined;
       const result = complete
         ? undefined
@@ -197,9 +225,21 @@ export async function translateSegments(
         const reason = value
           ? translatedFailure(item.text, value.text)
           : "identifiers";
-        if (reason) failures.set(item.id, reason);
+        // Numeric matching is a heuristic. Preserve the completed translation
+        // with a visible, persisted source comparison instead of retrying it
+        // and discarding the whole article when notation cannot be matched.
+        if (reason === "numbers") {
+          output[item.id] = value!.text;
+          review.set(item.id, {
+            id: item.id,
+            source: item.text,
+            text: value!.text,
+          });
+          failures.delete(item.id);
+        } else if (reason) failures.set(item.id, reason);
         else {
           output[item.id] = value!.text;
+          review.delete(item.id);
           failures.delete(item.id);
         }
       }
@@ -229,21 +269,55 @@ export async function translateSegments(
   const batches = groups(pending, 64, 6000);
   let next = 0,
     failure: unknown;
-  progress(`한국어로 번역 중 · 0/${pending.length}`);
-  await Promise.all(
-    Array.from({ length: Math.min(2, batches.length) }, async () => {
-      while (!stopped && next < batches.length) {
-        const batch = batches[next++];
-        try {
-          await processBatch(batch);
-        } catch (error) {
-          if (!stopped) failure = error;
-          stopped = true;
+  const showProgress = () =>
+    progress(
+      `${receiving.size ? "응답 받는 중" : "AI 응답 기다리는 중"} · ${processed}/${pending.length}부분 · ${Math.floor((Date.now() - started) / 1000)}초 · ${requests}회 요청`,
+    );
+  showProgress();
+  const ticker = setInterval(() => {
+    try {
+      if (!stopped) showProgress();
+    } catch (error) {
+      if (!stopped) failure = error;
+      stopped = true;
+    }
+  }, 1000);
+  try {
+    await Promise.all(
+      Array.from({ length: Math.min(2, batches.length) }, async () => {
+        while (!stopped && next < batches.length) {
+          const batch = batches[next++];
+          try {
+            await processBatch(batch);
+          } catch (error) {
+            if (!stopped) failure = error;
+            stopped = true;
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
+  } finally {
+    clearInterval(ticker);
+  }
   if (stopped) throw failure;
+  onReport?.({
+    ...(review.size
+      ? {
+          review: {
+            count: review.size,
+            examples: [...review.values()]
+              .sort((a, b) => a.id - b.id)
+              .slice(0, 10),
+          },
+        }
+      : {}),
+    stats: {
+      requests,
+      repairs,
+      elapsedMs: Date.now() - started,
+      ...(firstTextMs === undefined ? {} : { firstTextMs }),
+    },
+  });
   return output;
 }
 function base64(bytes: Uint8Array) {
@@ -407,12 +481,16 @@ export async function translateSavedArticle(
     counts.push(pieces.length);
     chunks.push(...pieces);
   }
+  let report: TranslationReport | undefined;
   const translated = await translateSegments(
     chunks,
     ai,
     transport,
     progress,
     complete,
+    (value) => {
+      report = value;
+    },
   );
   let offset = 0;
   document.segments.forEach((segment, i) => {
@@ -422,7 +500,7 @@ export async function translateSavedArticle(
   const translatedBody = document.markdown();
   if (translatedBody.length > 2_000_000)
     throw new Error("번역문이 저장 한도를 넘었습니다. 원문은 유지됩니다.");
-  if (JSON.stringify({ body, translatedBody }).length > 3_650_000)
+  if (JSON.stringify({ body, translatedBody, ...report }).length > 3_650_000)
     throw new Error(
       "원문과 번역문 합계가 동기화 한도를 넘었습니다. 원문은 유지됩니다.",
     );
@@ -431,5 +509,6 @@ export async function translateSavedArticle(
     body: translatedBody,
     model: ai.model.slice(0, 500),
     translatedAt: Date.now(),
+    ...report,
   };
 }

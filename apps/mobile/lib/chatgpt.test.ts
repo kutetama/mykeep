@@ -1082,13 +1082,16 @@ it("uses fixed GPT-6 Luna without a catalog and parses split UTF-8 SSE to comple
   const f = setup();
   await f.client.connect();
   const translate = await f.client.translator();
-  expect(await translate.complete("instructions", "input-data")).toBe(
+  const onText = vi.fn();
+  expect(await translate.complete("instructions", "input-data", onText)).toBe(
     "번역 결과",
   );
+  expect(onText).toHaveBeenCalledTimes(1);
   const r = f.requests.find((r) => r.url.endsWith("/responses"))!;
   expect(JSON.parse(r.init.body as string)).toEqual({
     model: "gpt-6-luna",
     instructions: "instructions",
+    reasoning: { effort: "none" },
     input: [{ role: "user", content: "input-data" }],
     store: false,
     stream: true,

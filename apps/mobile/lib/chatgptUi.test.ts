@@ -257,7 +257,7 @@ it("reports a test entitlement failure without reconnecting or switching provide
   expect(mock.connect).not.toHaveBeenCalled();
   expect(mock.provider).toBe("chatgpt");
 });
-it("shows a translation validation failure as a numeric problem instead of a connection failure", async () => {
+it("shows a completed test with numeric review warnings without reporting a connection failure", async () => {
   mock.provider = "chatgpt";
   mock.active = "oaiapp_test";
   mock.accounts = [
@@ -283,8 +283,9 @@ it("shows a translation validation failure as a numeric problem instead of a con
     expect(screen.getByText("ChatGPT 번역 테스트")).toBeTruthy(),
   );
   fireEvent.click(screen.getByText("ChatGPT 번역 테스트"));
-  await waitFor(() => expect(screen.getByText(/진단 T17/)).toBeTruthy());
-  expect(screen.getByText(/숫자·날짜 불일치/)).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByText(/숫자·날짜 2부분 확인/)).toBeTruthy(),
+  );
   expect(screen.queryByText(/인터넷 연결을 확인/)).toBeNull();
   expect(mock.connect).not.toHaveBeenCalled();
   expect(mock.provider).toBe("chatgpt");

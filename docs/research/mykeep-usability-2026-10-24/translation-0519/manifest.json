@@ -1,0 +1,55 @@
+{
+  "scope": "synthetic Android transport, no real account inference",
+  "files": [
+    {
+      "file": ".gitattributes",
+      "bytes": 68,
+      "sha256": "443b9ec8193a5309fd1412633056efdf2c3221b08df232d9aa37a66cf111176f"
+    },
+    {
+      "file": "native-results.json",
+      "bytes": 14990,
+      "sha256": "574085fa93784c5dc24368b92411d114ea0f7774f4e433b005c9339933304a33"
+    },
+    {
+      "file": "apk-verification.json",
+      "bytes": 1758,
+      "sha256": "e5120690d413cbc2502ee5314c46002a00c962bdfcd3f604941f6a9bcd3c0072"
+    },
+    {
+      "file": "mobile-tests.txt",
+      "bytes": 1081,
+      "sha256": "6a6a7f8515ed7a55fa72523bda63b6b05be2e61e784df954bb81ffb29272ffb2"
+    },
+    {
+      "file": "numeric-review-summary.png",
+      "bytes": 229192,
+      "sha256": "6b43625fdbcaab317c23a28bfa8e734db8539f8cc9eaf76bf6db7347584a8b6c"
+    },
+    {
+      "file": "numeric-review-summary.xml",
+      "bytes": 8189,
+      "sha256": "77fe56966ad7a261f0ad591cbfacea854ea6e4d4a988ad4202b5c0f9456ef910"
+    },
+    {
+      "file": "numeric-review-expanded.png",
+      "bytes": 156258,
+      "sha256": "60add44a084ee5993f104ef35f8ae3a5db2236ede2ec1d198669637c7dd9a645"
+    },
+    {
+      "file": "numeric-review-expanded.xml",
+      "bytes": 13008,
+      "sha256": "7c1e30ef9a4d65a3b6a1a4526280b9987e7575aa44d5b9874eb654d8943ac890"
+    },
+    {
+      "file": "production-login.png",
+      "bytes": 126104,
+      "sha256": "3e1c527c7f6b6e0b3220191b6e39c69551f6c0302faffe7f0886190b2e8727f2"
+    },
+    {
+      "file": "production-login.xml",
+      "bytes": 7679,
+      "sha256": "e6d01c9542752f9b3758f09c8fdff7058fa1167041cb18aa158526fd7d0a438d"
+    }
+  ]
+}

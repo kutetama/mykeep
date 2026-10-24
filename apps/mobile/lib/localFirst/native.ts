@@ -179,9 +179,9 @@ export function translateLocalRecord(
         return request(...args);
       },
       chatGpt
-        ? (instructions, input) => {
+        ? (instructions, input, onText) => {
             check();
-            return chatGpt.complete(instructions, input);
+            return chatGpt.complete(instructions, input, onText);
           }
         : undefined,
     );
