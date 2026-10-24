@@ -32,6 +32,8 @@ class MykeepChatGptModule : Module() {
     AsyncFunction("verifySignature") { input: String, signature: String, n: String, e: String ->
       RsaSignature.verify(input, signature, n, e)
     }
-    OnDestroy { callback?.close(); callback = null }
+    OnDestroy {
+      synchronized(this@MykeepChatGptModule) { callback?.close(); callback = null }
+    }
   }
 }

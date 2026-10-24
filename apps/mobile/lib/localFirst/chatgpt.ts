@@ -5,7 +5,12 @@ export const OPENAI_RESOURCE = "https://api.openai.com/v1";
 export const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
 const SCOPES =
   "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
-const issuedId = z.string().regex(/^oaiapp_[a-zA-Z0-9_-]+$/);
+const issuedId = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(/^[a-zA-Z0-9_-]+$/)
+  .refine((value) => value !== "dynamic_agent_client");
 const registration = z.object({
   clientId: issuedId,
   subject: z.string().min(1),
@@ -168,7 +173,10 @@ const tokenSchema = z.object({
   token_type: z.literal("Bearer").optional(),
   expires_in: z.number().positive().max(86400).optional(),
   scope: z.string().optional(),
-  earliest_refresh_at: z.number().optional(),
+  earliest_refresh_at: z
+    .number()
+    .nullish()
+    .transform((value) => value ?? undefined),
 });
 
 export class ChatGptClient {
@@ -231,9 +239,15 @@ export class ChatGptClient {
       })),
     };
   }
-  private async http(url: string, init: RequestInit = {}, limit = 500_000) {
+  private async http(
+    url: string,
+    init: RequestInit = {},
+    limit = 500_000,
+    timeout = 30000,
+  ) {
+    this.check();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
+    const timer = setTimeout(() => controller.abort(), timeout);
     try {
       const response = await this.deps.fetch(url, {
         ...init,
@@ -551,34 +565,54 @@ export class ChatGptClient {
       if (!selected) return true;
       let revoked = !selected.refreshToken;
       if (selected.refreshToken) {
-        try {
-          // The published discovery endpoint is the source of the revocation URL.
-          const discovery = z
-            .object({ revocation_endpoint: z.string().url() })
-            .parse(
-              await this.http(
-                `${OPENAI_ISSUER}/.well-known/openid-configuration`,
-              ),
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            // The published discovery endpoint is the source of the revocation URL.
+            const discovery = z
+              .object({ revocation_endpoint: z.string().url() })
+              .parse(
+                await this.http(
+                  `${OPENAI_ISSUER}/.well-known/openid-configuration`,
+                  {},
+                  500_000,
+                  5000,
+                ),
+              );
+            const target = new URL(discovery.revocation_endpoint);
+            if (
+              target.origin !== OPENAI_ISSUER ||
+              target.username ||
+              target.password
+            )
+              throw new Error();
+            await this.http(
+              target.href,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body: new URLSearchParams({
+                  token: selected.refreshToken,
+                  token_type_hint: "refresh_token",
+                  client_id: clientId,
+                }).toString(),
+              },
+              500_000,
+              5000,
             );
-          const target = new URL(discovery.revocation_endpoint);
-          if (
-            target.origin !== OPENAI_ISSUER ||
-            target.username ||
-            target.password
-          )
-            throw new Error();
-          await this.http(target.href, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              token: selected.refreshToken,
-              token_type_hint: "refresh_token",
-              client_id: clientId,
-            }).toString(),
-          });
-          revoked = true;
-        } catch {
-          /* Clear locally even when remote revocation cannot be confirmed. */
+            revoked = true;
+            break;
+          } catch (error) {
+            if (
+              error instanceof ChatGptError &&
+              error.status &&
+              error.status < 500
+            )
+              break;
+            if (attempt === 0)
+              await new Promise((resolve) => setTimeout(resolve, 250));
+          }
         }
       }
       await this.save(
@@ -719,6 +753,7 @@ export class ChatGptClient {
   async models(): Promise<ChatGptModel[]> {
     const epoch = this.epoch,
       credential = await this.credential();
+    this.requestCheck(epoch);
     const data = z
       .object({
         models: z.array(

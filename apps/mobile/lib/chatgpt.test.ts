@@ -468,8 +468,19 @@ it("disconnects locally, revokes the renewable session, retains registration and
 it("reports failed remote revocation and still clears local tokens", async () => {
   const f = setup();
   await f.client.connect();
-  f.provider.mockRejectedValueOnce(new Error("offline"));
+  f.provider.mockRejectedValue(new Error("offline"));
   expect(await f.client.disconnect(clientId)).toBe(false);
+  expect(f.vault.registrations[0].refreshToken).toBeUndefined();
+});
+it("retries temporary remote sign-out failure with backoff before clearing the local token", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.requests.length = 0;
+  f.provider.mockRejectedValueOnce(new Error("temporary outage"));
+  expect(await f.client.disconnect(clientId)).toBe(true);
+  expect(
+    f.requests.filter((r) => r.url.endsWith("openid-configuration")),
+  ).toHaveLength(2);
   expect(f.vault.registrations[0].refreshToken).toBeUndefined();
 });
 it("checks local Google-account generation before saving a delayed result", async () => {
