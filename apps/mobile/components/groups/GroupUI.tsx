@@ -5,7 +5,9 @@ import type { ImageLibrary } from "@/lib/localFirst/images";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
-import { normalizeCaptureUrl } from "@karakeep/shared/discovery";
+import { createBodyMarkdown, resolveBodyLink } from "@/lib/localFirst/links";
+
+const bodyMarkdown = createBodyMarkdown();
 export const roles = { admin: "관리자", editor: "편집자", viewer: "읽기 전용" };
 export function Action({
   title,
@@ -49,17 +51,22 @@ export function GroupMarkdown({
   lineHeight = 28,
   fontFamily,
   images,
+  sourceUrl,
+  onLinkError,
 }: {
   children: string;
   fontSize?: number;
   lineHeight?: number;
   fontFamily?: string;
   images?: ImageLibrary;
+  sourceUrl?: string | null;
+  onLinkError?: (message: string) => void;
 }) {
   const { colors } = useColorScheme();
   return (
     <View>
       <Markdown
+        markdownit={bodyMarkdown}
         rules={
           images
             ? {
@@ -83,7 +90,7 @@ export function GroupMarkdown({
         }
         style={{
           body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
-          link: { color: colors.primary },
+          link: { color: colors.primary, textDecorationLine: "underline" },
           fence: { color: colors.foreground, backgroundColor: colors.grey6 },
           code_block: {
             color: colors.foreground,
@@ -102,8 +109,16 @@ export function GroupMarkdown({
         ]}
         defaultImageHandler={null}
         onLinkPress={(url) => {
-          const safe = normalizeCaptureUrl(url);
-          if (safe) void Linking.openURL(safe);
+          const safe = resolveBodyLink(url, sourceUrl ?? undefined);
+          if (!safe) onLinkError?.("열 수 없는 본문 링크입니다.");
+          else {
+            onLinkError?.("");
+            void Linking.openURL(safe).catch(() =>
+              onLinkError?.(
+                "본문 링크를 열지 못했습니다. 연결과 브라우저를 확인해 주세요.",
+              ),
+            );
+          }
           return false;
         }}
       >

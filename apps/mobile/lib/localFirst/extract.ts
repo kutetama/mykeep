@@ -2,6 +2,7 @@ import { parseDocument } from "htmlparser2";
 import { isTag, Text as TextNode } from "domhandler";
 import type { AnyNode, Element } from "domhandler";
 import { findAll, textContent, removeElement } from "domutils";
+import { createBodyMarkdown } from "./links";
 
 const ignored = new Set([
   "script",
@@ -41,6 +42,13 @@ export function extractDocument(
 ) {
   if (html.length > 4_000_000) throw new Error("페이지가 너무 큽니다.");
   const doc = parseDocument(html);
+  const declaredBase = findAll(
+    (n) => n.name === "base" && !!n.attribs.href,
+    doc.children,
+  )[0];
+  const documentBase = declaredBase
+    ? (safeUrl(declaredBase.attribs.href, url) ?? url)
+    : url;
   const all = findAll(() => true, doc.children);
   const titleNode = all.find((n) => n.name === "title");
   if (
@@ -80,7 +88,10 @@ export function extractDocument(
   const images: Element[] = [];
   function collect(node: AnyNode, code = false) {
     if (node.type === "text") {
-      if (!code && node.data.trim()) segments.push(node);
+      // Visible URL labels are addresses too. Keep them out of translation so
+      // a bare URL remains readable/clickable and its numeric literals survive.
+      if (!code && node.data.trim() && !safeUrl(node.data.trim()))
+        segments.push(node);
       return;
     }
     if (isTag(node)) {
@@ -97,13 +108,17 @@ export function extractDocument(
             src,
           )
             ? src
-            : (safeUrl(src, url) ?? ""),
+            : (safeUrl(src, documentBase) ?? ""),
         };
         images.push(node);
         return;
       }
       if (node.name === "a")
-        node.attribs = { href: safeUrl(node.attribs.href ?? "", url) ?? "" };
+        node.attribs = {
+          href: node.attribs.href?.trim()
+            ? (safeUrl(node.attribs.href, documentBase) ?? "")
+            : "",
+        };
       code ||= node.name === "pre" || node.name === "code";
     }
     if ("children" in node)
@@ -179,7 +194,7 @@ const esc = (s: string) =>
     .replace(/"/g, "&quot;");
 // Only known Draft blocks are accepted; an unsupported attachment is an error,
 // never silently turned into a complete article.
-export function xDocument(input: unknown): string {
+export function xDocument(input: unknown, sourceUrl?: string): string {
   const data = input as {
     tweet?: {
       text?: string;
@@ -250,7 +265,7 @@ export function xDocument(input: unknown): string {
           );
           html += code
             ? `<pre><code>${esc(code[1])}</code></pre>`
-            : `<p>${esc(entity.data.markdown)}</p>`;
+            : createBodyMarkdown().render(entity.data.markdown);
         } else if (
           entity?.type === "MEDIA" &&
           Array.isArray(entity.data.mediaItems)
@@ -330,7 +345,9 @@ export function xDocument(input: unknown): string {
         if (e?.type !== "LINK")
           throw new Error("X 인라인 첨부를 확인하지 못했습니다.");
         const href =
-          typeof e.data.url === "string" ? safeUrl(e.data.url) : null;
+          typeof e.data.url === "string"
+            ? safeUrl(e.data.url, sourceUrl)
+            : null;
         if (href) piece = `<a href="${esc(href)}">${piece}</a>`;
       }
       body += piece;

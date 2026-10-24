@@ -292,6 +292,11 @@ function Reader({ record }: { record: LocalRecord }) {
       {!!record.body && (
         <GroupMarkdown
           images={record.images}
+          sourceUrl={record.url}
+          onLinkError={(message) => {
+            setError(message);
+            if (message) Alert.alert("본문 링크", message);
+          }}
           fontSize={settings.readerFontSize ?? 17}
           lineHeight={
             (settings.readerFontSize ?? 17) *

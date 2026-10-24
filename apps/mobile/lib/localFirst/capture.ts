@@ -7,7 +7,7 @@ import {
   storedImageSchema,
 } from "./images";
 import type { ImageLibrary, ImageOptimizer } from "./images";
-import MarkdownIt from "markdown-it";
+import { createBodyMarkdown } from "./links";
 import { z } from "zod";
 import { extractDocument, safeUrl, xDocument } from "./extract";
 
@@ -246,9 +246,12 @@ export async function captureOnDevice(
       "현재 폰 수집은 HTML 웹 본문을 지원합니다. PDF·영상은 출처 링크로 보관합니다.",
     );
   const html = xId
-    ? xDocument(JSON.parse(decoder(response.bytes)))
+    ? xDocument(JSON.parse(decoder(response.bytes)), normalized)
     : decoder(response.bytes);
-  const document = extractDocument(html, safeUrl(response.url) ?? normalized);
+  const document = extractDocument(
+    html,
+    xId ? normalized : (safeUrl(response.url) ?? normalized),
+  );
   let bytes = 0,
     downloaded = 0;
   const images: ImageLibrary = {};
@@ -310,7 +313,7 @@ export async function translateSavedArticle(
 ) {
   const escape = (text: string) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const markdown = new MarkdownIt({ html: false });
+  const markdown = createBodyMarkdown();
   const document = extractDocument(
     `<title>${escape(title)}</title>${markdown.render(body)}`,
     url,

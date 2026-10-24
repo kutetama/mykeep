@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  act,
 } from "@testing-library/react";
 import type { LocalRecord } from "./localFirst/model";
 const mock = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const mock = vi.hoisted(() => ({
   alert: vi.fn(),
   params: vi.fn(),
   generation: 1,
+  markdown: vi.fn(),
 }));
 interface Props {
   children?: ReactNode;
@@ -58,8 +60,14 @@ vi.mock("@/components/ui/Button", () => ({
     ),
 }));
 vi.mock("@/components/groups/GroupUI", () => ({
-  GroupMarkdown: ({ children }: { children: string }) =>
-    createElement("div", { "data-testid": "body" }, children),
+  GroupMarkdown: (props: {
+    children: string;
+    sourceUrl?: string;
+    onLinkError?: (message: string) => void;
+  }) => {
+    mock.markdown(props);
+    return createElement("div", { "data-testid": "body" }, props.children);
+  },
 }));
 vi.mock("@/lib/settings", () => ({
   default: () => ({
@@ -108,9 +116,33 @@ beforeEach(() => {
   mock.translate.mockReset();
   mock.remove.mockReset();
   mock.alert.mockReset();
+  mock.markdown.mockClear();
   mock.generation = 1;
 });
 afterEach(cleanup);
+it("uses the saved source URL for both original and translated body links and shows link failures immediately", () => {
+  mock.record.url = "https://example.com/articles/source";
+  mock.record.translation = {
+    title: "번역",
+    body: "[전체 문서](../next?q=2#part)",
+    model: "test",
+    translatedAt: 1,
+  };
+  render(createElement(Reader));
+  expect(mock.markdown.mock.calls.at(-1)?.[0].sourceUrl).toBe(mock.record.url);
+  fireEvent.click(screen.getByText("한국어 번역"));
+  const props = mock.markdown.mock.calls.at(-1)?.[0];
+  expect(props).toMatchObject({
+    sourceUrl: mock.record.url,
+    children: mock.record.translation.body,
+  });
+  act(() => props.onLinkError("본문 링크를 열지 못했습니다."));
+  expect(screen.getByText("본문 링크를 열지 못했습니다.")).toBeTruthy();
+  expect(mock.alert).toHaveBeenCalledWith(
+    "본문 링크",
+    "본문 링크를 열지 못했습니다.",
+  );
+});
 it("opens the saved original and only translates when requested, then switches between saved versions", async () => {
   mock.translate.mockImplementation(async () => {
     mock.record.translation = {
