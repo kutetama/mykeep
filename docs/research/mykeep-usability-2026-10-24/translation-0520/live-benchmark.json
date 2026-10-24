@@ -1,0 +1,800 @@
+{
+  "recordedAt": "2026-10-24T12:41:43.534Z",
+  "scope": "Real Qwen HTTP inference on Windows over LAN; ChatGPT data is a user screenshot, not a controlled comparison.",
+  "model": "Qwen3.8-27B",
+  "serverObserved": "vLLM",
+  "sourceUrl": "https://claude.dev/blog/solving-code-review-at-anthropic/",
+  "sourceSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+  "sourceCharacters": 22985,
+  "translatableSegments": 222,
+  "translatableCharacters": 19361,
+  "parameters": {
+    "temperature": 0.1,
+    "max_tokens": 12000,
+    "batchSegments": 64,
+    "batchCharacters": 6000,
+    "productionConcurrency": 2,
+    "thinkingOffOverlay": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    }
+  },
+  "userObservedChatGpt": {
+    "elapsedSeconds": 92,
+    "requests": 6,
+    "repairs": 2,
+    "firstTextSeconds": 3,
+    "source": "7768.jpg",
+    "device": "user Android; input equality not established"
+  },
+  "shortSamples": [
+    {
+      "label": "default",
+      "status": 200,
+      "elapsedMs": 2308,
+      "firstTextMs": 73,
+      "characters": 414,
+      "reasoningCharacters": 0,
+      "usage": {
+        "prompt_tokens": 185,
+        "total_tokens": 375,
+        "completion_tokens": 190
+      },
+      "events": 192,
+      "finish": "stop",
+      "validSegments": 3,
+      "inputSha256": "1e4645c20165d60d4f0cacaefd8381eaa74bdbe8688bb821e336787e159bdb33"
+    },
+    {
+      "label": "thinking-off",
+      "status": 200,
+      "elapsedMs": 2258,
+      "firstTextMs": 37,
+      "characters": 407,
+      "reasoningCharacters": 0,
+      "usage": {
+        "prompt_tokens": 185,
+        "total_tokens": 374,
+        "completion_tokens": 189
+      },
+      "events": 191,
+      "finish": "stop",
+      "validSegments": 3,
+      "inputSha256": "1e4645c20165d60d4f0cacaefd8381eaa74bdbe8688bb821e336787e159bdb33"
+    },
+    {
+      "label": "thinking-off-repeat",
+      "status": 200,
+      "elapsedMs": 2258,
+      "firstTextMs": 37,
+      "characters": 411,
+      "reasoningCharacters": 0,
+      "usage": {
+        "prompt_tokens": 185,
+        "total_tokens": 374,
+        "completion_tokens": 189
+      },
+      "events": 191,
+      "finish": "stop",
+      "validSegments": 3,
+      "inputSha256": "1e4645c20165d60d4f0cacaefd8381eaa74bdbe8688bb821e336787e159bdb33"
+    }
+  ],
+  "baselineRuns": [
+    {
+      "label": "qwen-current",
+      "live": true,
+      "device": "Windows laptop over LAN",
+      "model": "Qwen3.8-27B",
+      "inputSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+      "sourceCharacters": 22985,
+      "elapsedMs": 67101,
+      "peak": 2,
+      "reviewCount": 0,
+      "success": false,
+      "error": {
+        "code": "translation_validation_failed",
+        "message": "번역 결과의 한국어 누락 2개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 2개 부분 · language=2"
+      },
+      "calls": [
+        {
+          "id": 1,
+          "repair": false,
+          "elapsedMs": 30711,
+          "segments": 64,
+          "inputChars": 4312,
+          "outputChars": 5419,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1676,
+            "total_tokens": 4213,
+            "completion_tokens": 2537,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "language": 3,
+            "numbers": 3
+          }
+        },
+        {
+          "id": 2,
+          "repair": false,
+          "elapsedMs": 30722,
+          "segments": 47,
+          "inputChars": 5821,
+          "outputChars": 5530,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1855,
+            "total_tokens": 4396,
+            "completion_tokens": 2541,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 3,
+          "repair": true,
+          "elapsedMs": 1302,
+          "segments": 3,
+          "inputChars": 60,
+          "outputChars": 196,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 347,
+            "total_tokens": 445,
+            "completion_tokens": 98,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "language": 2
+          }
+        },
+        {
+          "id": 4,
+          "repair": false,
+          "elapsedMs": 36318,
+          "segments": 64,
+          "inputChars": 5968,
+          "outputChars": 6510,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 2027,
+            "total_tokens": 5075,
+            "completion_tokens": 3048,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        }
+      ]
+    },
+    {
+      "label": "qwen-thinking-off",
+      "live": true,
+      "device": "Windows laptop over LAN",
+      "model": "Qwen3.8-27B",
+      "inputSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+      "sourceCharacters": 22985,
+      "elapsedMs": 67041,
+      "peak": 2,
+      "reviewCount": 0,
+      "success": false,
+      "error": {
+        "code": "translation_validation_failed",
+        "message": "번역 결과의 한국어 누락 2개 검사를 통과하지 못했습니다. 저장한 원문은 유지됩니다.\n진단 T17: 실패 2개 부분 · language=2"
+      },
+      "calls": [
+        {
+          "id": 1,
+          "repair": false,
+          "elapsedMs": 30696,
+          "segments": 64,
+          "inputChars": 4312,
+          "outputChars": 5447,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1676,
+            "total_tokens": 4214,
+            "completion_tokens": 2538,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "language": 4,
+            "numbers": 3
+          }
+        },
+        {
+          "id": 2,
+          "repair": false,
+          "elapsedMs": 30648,
+          "segments": 47,
+          "inputChars": 5821,
+          "outputChars": 5530,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1855,
+            "total_tokens": 4389,
+            "completion_tokens": 2534,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 3,
+          "repair": false,
+          "elapsedMs": 36371,
+          "segments": 64,
+          "inputChars": 5968,
+          "outputChars": 6517,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 2027,
+            "total_tokens": 5076,
+            "completion_tokens": 3049,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 4,
+          "repair": true,
+          "elapsedMs": 1584,
+          "segments": 4,
+          "inputChars": 71,
+          "outputChars": 245,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 372,
+            "total_tokens": 494,
+            "completion_tokens": 122,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "language": 2
+          }
+        }
+      ]
+    }
+  ],
+  "correctedLabelRuns": [
+    {
+      "label": "qwen-label-fix-default",
+      "live": true,
+      "device": "Windows laptop over LAN",
+      "model": "Qwen3.8-27B",
+      "inputSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+      "sourceCharacters": 22985,
+      "elapsedMs": 67728,
+      "peak": 2,
+      "stats": {
+        "requests": 6,
+        "repairs": 2,
+        "elapsedMs": 67706
+      },
+      "reviewCount": 10,
+      "outputCharacters": 14702,
+      "success": true,
+      "calls": [
+        {
+          "id": 1,
+          "repair": false,
+          "elapsedMs": 30564,
+          "segments": 64,
+          "inputChars": 4312,
+          "outputChars": 5432,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1676,
+            "total_tokens": 4201,
+            "completion_tokens": 2525,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 3,
+            "language": 1
+          }
+        },
+        {
+          "id": 2,
+          "repair": false,
+          "elapsedMs": 30735,
+          "segments": 47,
+          "inputChars": 5821,
+          "outputChars": 5532,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1855,
+            "total_tokens": 4396,
+            "completion_tokens": 2541,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 3,
+          "repair": true,
+          "elapsedMs": 328,
+          "segments": 1,
+          "inputChars": 11,
+          "outputChars": 37,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 291,
+            "total_tokens": 307,
+            "completion_tokens": 16,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 4,
+          "repair": false,
+          "elapsedMs": 36934,
+          "segments": 64,
+          "inputChars": 5968,
+          "outputChars": 6552,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 2027,
+            "total_tokens": 5096,
+            "completion_tokens": 3069,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 5,
+          "repair": false,
+          "elapsedMs": 24111,
+          "segments": 47,
+          "inputChars": 3260,
+          "outputChars": 4175,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1380,
+            "total_tokens": 3379,
+            "completion_tokens": 1999,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 7,
+            "length": 1,
+            "identifiers": 1
+          }
+        },
+        {
+          "id": 6,
+          "repair": true,
+          "elapsedMs": 808,
+          "segments": 2,
+          "inputChars": 21,
+          "outputChars": 124,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 318,
+            "total_tokens": 381,
+            "completion_tokens": 63,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        }
+      ]
+    },
+    {
+      "label": "qwen-label-fix-off",
+      "live": true,
+      "device": "Windows laptop over LAN",
+      "model": "Qwen3.8-27B",
+      "inputSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+      "sourceCharacters": 22985,
+      "elapsedMs": 67847,
+      "peak": 2,
+      "stats": {
+        "requests": 5,
+        "repairs": 1,
+        "elapsedMs": 67833
+      },
+      "reviewCount": 8,
+      "outputCharacters": 14779,
+      "success": true,
+      "calls": [
+        {
+          "id": 1,
+          "repair": false,
+          "elapsedMs": 30850,
+          "segments": 64,
+          "inputChars": 4312,
+          "outputChars": 5458,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1676,
+            "total_tokens": 4219,
+            "completion_tokens": 2543,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 1
+          }
+        },
+        {
+          "id": 2,
+          "repair": false,
+          "elapsedMs": 30677,
+          "segments": 47,
+          "inputChars": 5821,
+          "outputChars": 5525,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1855,
+            "total_tokens": 4391,
+            "completion_tokens": 2536,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 3,
+          "repair": false,
+          "elapsedMs": 37142,
+          "segments": 64,
+          "inputChars": 5968,
+          "outputChars": 6598,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 2027,
+            "total_tokens": 5111,
+            "completion_tokens": 3084,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 4,
+          "repair": false,
+          "elapsedMs": 24153,
+          "segments": 47,
+          "inputChars": 3260,
+          "outputChars": 4191,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1380,
+            "total_tokens": 3381,
+            "completion_tokens": 2001,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 7,
+            "length": 1,
+            "identifiers": 1
+          }
+        },
+        {
+          "id": 5,
+          "repair": true,
+          "elapsedMs": 813,
+          "segments": 2,
+          "inputChars": 21,
+          "outputChars": 124,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 318,
+            "total_tokens": 381,
+            "completion_tokens": 63,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        }
+      ]
+    }
+  ],
+  "experimentalFourRuns": [
+    {
+      "label": "qwen-experiment-four",
+      "live": true,
+      "device": "Windows laptop over LAN",
+      "model": "Qwen3.8-27B",
+      "inputSha256": "1d3a5fab3837b32e9d72b90ae139507cb5e4fe3504585bfe7a03c863cbaa3c74",
+      "sourceCharacters": 22985,
+      "elapsedMs": 63322,
+      "peak": 4,
+      "stats": {
+        "requests": 13,
+        "repairs": 9,
+        "elapsedMs": 63304
+      },
+      "reviewCount": 8,
+      "outputCharacters": 14798,
+      "success": true,
+      "calls": [
+        {
+          "id": 1,
+          "repair": false,
+          "elapsedMs": 31573,
+          "segments": 64,
+          "inputChars": 4312,
+          "outputChars": 5454,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1676,
+            "total_tokens": 4211,
+            "completion_tokens": 2535,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": false,
+          "reasons": {}
+        },
+        {
+          "id": 2,
+          "repair": false,
+          "elapsedMs": 31635,
+          "segments": 47,
+          "inputChars": 5821,
+          "outputChars": 5522,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1855,
+            "total_tokens": 4392,
+            "completion_tokens": 2537,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 3,
+          "repair": false,
+          "elapsedMs": 38140,
+          "segments": 64,
+          "inputChars": 5968,
+          "outputChars": 6565,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 2027,
+            "total_tokens": 5102,
+            "completion_tokens": 3075,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 4,
+          "repair": false,
+          "elapsedMs": 25347,
+          "segments": 47,
+          "inputChars": 3260,
+          "outputChars": 4253,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 1380,
+            "total_tokens": 3409,
+            "completion_tokens": 2029,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 7,
+            "length": 1,
+            "identifiers": 1
+          }
+        },
+        {
+          "id": 5,
+          "repair": true,
+          "elapsedMs": 819,
+          "segments": 2,
+          "inputChars": 21,
+          "outputChars": 124,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 318,
+            "total_tokens": 381,
+            "completion_tokens": 63,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 6,
+          "repair": true,
+          "elapsedMs": 3378,
+          "segments": 8,
+          "inputChars": 414,
+          "outputChars": 621,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 513,
+            "total_tokens": 788,
+            "completion_tokens": 275,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 7,
+          "repair": true,
+          "elapsedMs": 2907,
+          "segments": 8,
+          "inputChars": 168,
+          "outputChars": 474,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 501,
+            "total_tokens": 739,
+            "completion_tokens": 238,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 8,
+          "repair": true,
+          "elapsedMs": 3060,
+          "segments": 8,
+          "inputChars": 212,
+          "outputChars": 500,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 502,
+            "total_tokens": 756,
+            "completion_tokens": 254,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 9,
+          "repair": true,
+          "elapsedMs": 3269,
+          "segments": 8,
+          "inputChars": 281,
+          "outputChars": 575,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 517,
+            "total_tokens": 789,
+            "completion_tokens": 272,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 10,
+          "repair": true,
+          "elapsedMs": 4924,
+          "segments": 8,
+          "inputChars": 884,
+          "outputChars": 877,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 679,
+            "total_tokens": 1090,
+            "completion_tokens": 411,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {
+            "numbers": 1
+          }
+        },
+        {
+          "id": 11,
+          "repair": true,
+          "elapsedMs": 4945,
+          "segments": 8,
+          "inputChars": 803,
+          "outputChars": 890,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 614,
+            "total_tokens": 1024,
+            "completion_tokens": 410,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 12,
+          "repair": true,
+          "elapsedMs": 5895,
+          "segments": 8,
+          "inputChars": 1227,
+          "outputChars": 1092,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 716,
+            "total_tokens": 1209,
+            "completion_tokens": 493,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        },
+        {
+          "id": 13,
+          "repair": true,
+          "elapsedMs": 3319,
+          "segments": 8,
+          "inputChars": 323,
+          "outputChars": 574,
+          "reasoningChars": 0,
+          "usage": {
+            "prompt_tokens": 516,
+            "total_tokens": 792,
+            "completion_tokens": 276,
+            "prompt_tokens_details": null
+          },
+          "finish": "stop",
+          "formatValid": true,
+          "reasons": {}
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "One full article per setting; no statistical latency estimate.",
+    "Qwen variants share the same cached input hash. Phone input equality is not established.",
+    "Qwen full-article requests are non-streaming; first-text timing is available only for the separate short streaming probes.",
+    "Review counts are numeric/date heuristic warnings, not a measured translation error rate.",
+    "No ChatGPT OAuth credentials were available for a controlled live run on this PC.",
+    "No physical phone, host power/network settings, Google sign-in, Drive upload, paid API tier or provider auto-switch was used.",
+    "Four workers were applied only to an in-memory experimental copy; shipping code retains two."
+  ]
+}

@@ -364,7 +364,8 @@ export function translatedFailure(
     (source.length > 100 && value.length < source.length * 0.15)
   )
     return "length";
-  if (!/[가-힣]/.test(value)) return "language";
+  if (!/[가-힣]/.test(value) && !preservedLabel(source, value))
+    return "language";
   const wordValues: string[] = [];
   const actual = translationNumbers(value, wordValues);
   for (const expected of translationNumbers(source)) {
@@ -384,6 +385,35 @@ export function translatedFailure(
     if (index < 0) return "numbers";
     allowed.splice(index, 1);
   }
+}
+// Exact technical/social labels and lists of full names can correctly remain
+// in their original spelling. Do not require invented Korean readings, and do
+// not extend this exception to unchanged ordinary sentences or headings.
+function preservedLabel(source: string, value: string) {
+  const original = source.trim(),
+    translated = value.trim();
+  const identifier =
+    /^(?:[A-Za-z0-9_-]+\.[A-Za-z][A-Za-z0-9_.-]*|[A-Za-z0-9_]*[a-z][A-Z][A-Za-z0-9_]*)$/;
+  const acronym =
+    /^(?:AI|API|CLI|CPU|CSS|GPU|HTML|HTTP|HTTPS|JSON|LLM|PR|RAM|SDK|SQL|UI|URL|UTF-?8|UX|XML)$/;
+  if (
+    original.length <= 100 &&
+    (identifier.test(original) || acronym.test(original))
+  )
+    return original === translated;
+  const name = "[A-Z][a-z]+(?:[ '-][A-Z][a-z]+){1,4}";
+  if (
+    !new RegExp(`^${name}(?:(?:,\\s*(?:and\\s+)?|\\s+and\\s+)${name})+$`).test(
+      original,
+    )
+  )
+    return false;
+  const names = (text: string) =>
+    text
+      .replace(/\band\b|,/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return names(original) === names(translated);
 }
 export function validateTranslated(source: string, value: string) {
   const reason = translatedFailure(source, value);
