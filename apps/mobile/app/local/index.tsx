@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { useState } from "react";
+import { FlatList, Pressable, View, Linking } from "react-native";
 import { router } from "expo-router";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -7,27 +7,27 @@ import { Button } from "@/components/ui/Button";
 import { useLocalRecords, localSetting } from "@/lib/localFirst/store";
 import { searchLocal } from "@/lib/localFirst/model";
 import { useLocalJobStatus } from "@/lib/localFirst/native";
-import { importCopiesOnce } from "@/lib/localFirst/import";
+import useAppSettings from "@/lib/settings";
+import * as WebBrowser from "expo-web-browser";
 export default function DeviceLibrary() {
   const records = useLocalRecords();
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState("");
+  const { settings } = useAppSettings();
   const [filter, setFilter] = useState<"all" | "favourite" | "archived">("all");
   const progress = useLocalJobStatus();
-  useEffect(() => {
-    void importCopiesOnce().catch(() =>
-      setNotice(
-        "기존 오프라인 자료 일부를 가져오지 못했습니다. 설정에서 다시 가져올 수 있습니다.",
-      ),
+  const articles = searchLocal(records, query)
+    .filter((r) =>
+      filter === "favourite"
+        ? r.favourite
+        : filter === "archived"
+          ? r.archived
+          : !r.archived,
+    )
+    .sort((a, b) =>
+      settings.bookmarkSortOrder === "asc"
+        ? a.createdAt - b.createdAt
+        : b.createdAt - a.createdAt,
     );
-  }, []);
-  const articles = searchLocal(records, query).filter((r) =>
-    filter === "favourite"
-      ? r.favourite
-      : filter === "archived"
-        ? r.archived
-        : !r.archived,
-  );
   return (
     <View className="flex-1 bg-background px-4">
       <View className="gap-3 py-4">
@@ -73,7 +73,7 @@ export default function DeviceLibrary() {
           <Text>링크 또는 메모 저장</Text>
         </Button>
         {!!progress && <Text accessibilityLiveRegion="polite">{progress}</Text>}
-        {!!notice && <Text>{notice}</Text>}
+
         {!!localSetting("driveSyncError") && (
           <Text className="text-destructive">
             {localSetting("driveSyncError")}
@@ -88,19 +88,36 @@ export default function DeviceLibrary() {
           <Text className="py-12 text-center text-muted-foreground">
             {query
               ? "검색 결과가 없습니다."
-              : "웹이나 X에서 링크를 공유해 보세요.\n기존 자료는 설정에서 가져올 수 있습니다."}
+              : "웹이나 X에서 링크를 공유해 보세요.\n링크와 메모를 폰에 먼저 저장합니다."}
           </Text>
         }
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
+            onPress={() => {
+              if (item.url && settings.defaultBookmarkView !== "reader") {
+                const open =
+                  settings.defaultBookmarkView === "browser"
+                    ? WebBrowser.openBrowserAsync(item.url)
+                    : Linking.openURL(item.url);
+                void open.catch(() =>
+                  router.push({
+                    pathname: "/local/[id]",
+                    params: { id: item.id },
+                  }),
+                );
+                return;
+              }
               router.push({
                 pathname: "/local/[id]",
                 params: { id: item.id, revision: item.revision },
-              })
+              });
+            }}
+            className={
+              settings.bookmarkLayout === "card"
+                ? "mb-3 gap-3 rounded-xl border border-border bg-muted p-5"
+                : "gap-2 border-b border-border py-3"
             }
-            className="mb-3 gap-2 rounded-xl border border-border p-4"
           >
             <Text className="text-lg font-semibold" numberOfLines={3}>
               {item.favourite ? "★ " : ""}
@@ -116,7 +133,12 @@ export default function DeviceLibrary() {
                 ? " · 다른 수정본 있음"
                 : ""}
             </Text>
-            {!!item.note && <Text numberOfLines={2}>{item.note}</Text>}
+            {settings.bookmarkLayout === "card" && !!item.summary && (
+              <Text numberOfLines={3}>{item.summary}</Text>
+            )}
+            {settings.showNotes && !!item.note && (
+              <Text numberOfLines={2}>{item.note}</Text>
+            )}
             {!!item.tags.length && (
               <Text className="text-muted-foreground">
                 {item.tags.map((t) => `#${t}`).join(" ")}

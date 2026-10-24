@@ -41,13 +41,23 @@ export function GroupError({ error }: { error?: { message: string } | null }) {
     </Text>
   ) : null;
 }
-export function GroupMarkdown({ children }: { children: string }) {
+export function GroupMarkdown({
+  children,
+  fontSize = 17,
+  lineHeight = 28,
+  fontFamily,
+}: {
+  children: string;
+  fontSize?: number;
+  lineHeight?: number;
+  fontFamily?: string;
+}) {
   const { colors } = useColorScheme();
   return (
     <View>
       <Markdown
         style={{
-          body: { color: colors.foreground, fontSize: 17, lineHeight: 28 },
+          body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
           link: { color: colors.primary },
           fence: { color: colors.foreground, backgroundColor: colors.grey6 },
           code_block: {

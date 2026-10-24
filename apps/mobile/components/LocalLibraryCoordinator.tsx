@@ -1,3 +1,4 @@
+import { useGoogleSession } from "@/lib/localFirst/auth";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import * as Network from "expo-network";
@@ -5,7 +6,9 @@ import { localSetting } from "@/lib/localFirst/store";
 import { processLocalQueue, syncLocalDrive } from "@/lib/localFirst/native";
 
 export default function LocalLibraryCoordinator() {
+  const user = useGoogleSession();
   useEffect(() => {
+    if (!user) return;
     let mounted = true;
     const active = () => mounted && AppState.currentState === "active";
     let lastSync = 0;
@@ -32,6 +35,6 @@ export default function LocalLibraryCoordinator() {
       state.remove();
       network.remove();
     };
-  }, []);
+  }, [user?.id]);
   return null;
 }

@@ -6,13 +6,13 @@ const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
 }));
 vi.mock("react-native-mmkv", () => ({
-  createMMKV: () => ({
-    getString: (key: string) => mocks.values.get(key),
+  createMMKV: ({ id }: { id: string }) => ({
+    getString: (key: string) => mocks.values.get(`${id}/${key}`),
     set: (key: string, value: string) => {
       if (key === "heads" && mocks.failIndex) throw new Error("disk full");
-      mocks.values.set(key, value);
+      mocks.values.set(`${id}/${key}`, value);
     },
-    remove: (key: string) => mocks.values.delete(key),
+    remove: (key: string) => mocks.values.delete(`${id}/${key}`),
   }),
 }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => randomUUID() }));
@@ -28,6 +28,9 @@ vi.mock("./localFirst/capture", () => ({
   captureOnDevice: (...args: unknown[]) => mocks.capture(...args),
 }));
 import {
+  activateLocalAccount,
+  setLocalSetting,
+  localSetting,
   createLocal,
   editLocal,
   localRecords,
@@ -38,6 +41,7 @@ beforeEach(() => {
   mocks.values.clear();
   mocks.failIndex = false;
   mocks.capture.mockReset();
+  activateLocalAccount("account-a");
 });
 
 it("saves URL and note durably before any capture call and deduplicates retries", () => {
@@ -100,4 +104,52 @@ it("rejects stale edits and duplicate immutable revisions with different content
   expect(() => commitLocal([{ ...a, note: "변조" }])).toThrow();
   editLocal(a, { note: "새 메모" });
   expect(() => editLocal(a, { note: "오래된 화면" })).toThrow();
+});
+
+it("locks storage at logout and isolates records and sync settings between Google accounts", () => {
+  const a = createLocal(null, "A private note");
+  setLocalSetting("driveEnabled", "true");
+  activateLocalAccount(null);
+  expect(localRecords()).toEqual([]);
+  expect(() => createLocal(null, "blocked")).toThrow("Google");
+  activateLocalAccount("account-b");
+  expect(localRecords()).toEqual([]);
+  expect(localSetting("driveEnabled")).toBeUndefined();
+  createLocal(null, "B private note");
+  activateLocalAccount("account-a");
+  expect(localRecords()).toEqual([a]);
+  expect(localSetting("driveEnabled")).toBe("true");
+});
+it("discards an in-flight capture result after account switch, even for the same record id", async () => {
+  const a = createLocal("https://example.com/a");
+  mocks.capture.mockImplementation(async () => {
+    activateLocalAccount("account-b");
+    createLocal(a.url, "B note", a.id);
+    return { title: "A title", body: "A private result" };
+  });
+  await processLocalQueue();
+  expect(localRecords()[0]).toMatchObject({
+    note: "B note",
+    body: "",
+    state: "pending",
+  });
+  activateLocalAccount("account-a");
+  expect(localRecords()[0].body).toBe("");
+});
+it("claims the previous phone library only for its known Drive owner and preserves reading position", () => {
+  const existing = createLocal(null, "previous phone note");
+  const prefix = "mykeep-device-library-v1/";
+  const recordKey = `record:${existing.id}:${existing.revision}`;
+  mocks.values.delete(prefix + "claimedBy");
+  mocks.values.set(prefix + "setting:driveUser", "old-owner");
+  mocks.values.set(prefix + "heads", JSON.stringify([recordKey]));
+  mocks.values.set(prefix + recordKey, JSON.stringify(existing));
+  mocks.values.set(prefix + `setting:reading:${existing.id}`, "120");
+  activateLocalAccount("another-owner");
+  expect(localRecords()).toEqual([]);
+  activateLocalAccount("old-owner");
+  expect(localRecords()).toEqual([existing]);
+  expect(localSetting(`reading:${existing.id}`)).toBe("120");
+  activateLocalAccount("another-owner");
+  expect(localRecords()).toEqual([]);
 });

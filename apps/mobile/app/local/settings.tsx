@@ -4,7 +4,10 @@ import { router } from "expo-router";
 import { Text } from "@/components/ui/Text";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import useAppSettings from "@/lib/settings";
+import { Alert } from "react-native";
+import Constants from "expo-constants";
+import LocalPreferences from "@/components/LocalPreferences";
+import { logoutGoogle, useGoogleSession } from "@/lib/localFirst/auth";
 import { localSetting, useLocalRecords } from "@/lib/localFirst/store";
 import {
   connectLocalDrive,
@@ -13,24 +16,26 @@ import {
   getLocalAi,
   setLocalAi,
 } from "@/lib/localFirst/native";
-import {
-  importDeviceCopies,
-  importServerLibrary,
-} from "@/lib/localFirst/import";
 export default function LocalSettings() {
-  useLocalRecords();
-  const { settings } = useAppSettings();
+  const records = useLocalRecords();
+  const user = useGoogleSession();
   const [endpoint, setEndpoint] = useState("");
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
-    void getLocalAi().then((value) => {
-      setEndpoint(value.endpoint);
-      setModel(value.model);
-      setKey(value.key ?? "");
-    });
+    void getLocalAi()
+      .then((value) => {
+        setEndpoint(value.endpoint);
+        setModel(value.model);
+        setKey(value.key ?? "");
+      })
+      .catch(() =>
+        setNotice(
+          "번역 설정을 읽지 못했습니다. 주소와 모델을 다시 저장해 주세요.",
+        ),
+      );
   }, []);
   async function run(fn: () => Promise<string>) {
     setBusy(true);
@@ -53,6 +58,34 @@ export default function LocalSettings() {
       contentContainerStyle={{ padding: 20, gap: 16 }}
       keyboardShouldPersistTaps="handled"
     >
+      <Text className="text-xl font-semibold">내 계정</Text>
+      <Text>
+        {user?.name || "Google 계정"} · {user?.email}
+      </Text>
+      <Button
+        variant="secondary"
+        disabled={busy}
+        onPress={() =>
+          Alert.alert(
+            "로그아웃할까요?",
+            "폰에 저장한 글은 유지되며 같은 계정으로 로그인하면 다시 볼 수 있습니다.",
+            [
+              { text: "취소", style: "cancel" },
+              {
+                text: "로그아웃",
+                onPress: () =>
+                  void run(async () => {
+                    await logoutGoogle();
+                    return "로그아웃했습니다.";
+                  }),
+              },
+            ],
+          )
+        }
+      >
+        <Text>로그아웃 · 계정 변경</Text>
+      </Button>
+      <LocalPreferences />
       <Text className="text-xl font-semibold">Google Drive · 선택 사항</Text>
       <Text>
         내 폰에 먼저 저장하고, 연결하면 앱을 사용하는 동안 Drive와 동기화합니다.
@@ -75,7 +108,7 @@ export default function LocalSettings() {
           )
         }
       >
-        <Text>Google 계정 연결</Text>
+        <Text>Drive 동기화 연결</Text>
       </Button>
       {localSetting("driveEnabled") === "true" && (
         <>
@@ -146,42 +179,20 @@ export default function LocalSettings() {
       >
         <Text>번역 설정 저장</Text>
       </Button>
-      <Text className="text-xl font-semibold">기존 자료 가져오기</Text>
+      <Text className="text-xl font-semibold">저장 공간 · 사용 현황</Text>
       <Text>
-        기존 서버의 글·코드·이미지·메모·태그를 폰에 복사합니다. 기존 자료를
-        삭제하거나 폰에서 수정한 내용을 덮어쓰지 않습니다.
-        그룹·노트북·하이라이트는 기존 화면에서 사용합니다.
+        {records.filter((r) => !r.deleted).length}개 보관 ·{" "}
+        {records.filter((r) => !r.deleted && r.state === "pending").length}개
+        수집 대기 ·{" "}
+        {records.filter((r) => !r.deleted && r.state === "error").length}개 다시
+        시도 필요
       </Text>
-      <Button
-        disabled={busy}
-        onPress={() =>
-          void run(
-            async () =>
-              `기존 오프라인 사본 ${await importDeviceCopies()}개를 가져왔습니다.`,
-          )
-        }
-      >
-        <Text>폰의 기존 오프라인 사본 가져오기</Text>
-      </Button>
-      <Button
-        disabled={busy}
-        onPress={() =>
-          void run(async () => {
-            const result = await importServerLibrary((n) =>
-              setNotice(`${n}개를 폰에 가져왔습니다.`),
-            );
-            return `${result.count}개 가져옴 · ${result.skipped}개는 이미 있거나 아직 가져올 수 없는 항목입니다.`;
-          })
-        }
-      >
-        <Text>기존 서버에서 자료 가져오기</Text>
-      </Button>
-      <Button
-        variant="secondary"
-        onPress={() => router.push(settings.apiKey ? "/dashboard" : "/signin")}
-      >
-        <Text>기존 서버·그룹 화면 열기</Text>
-      </Button>
+      <Text>
+        본문·코드·이미지는 폰에 함께 저장됩니다. 별도의 오프라인 다운로드는
+        필요하지 않습니다. 이미지는 사이트가 제공한 파일로 저장하며, 서버에
+        이미지를 올리던 품질 설정은 사용하지 않습니다.
+      </Text>
+      <Text>앱 버전 {Constants.expoConfig?.version}</Text>
       <Text accessibilityLiveRegion="polite">{notice}</Text>
       <Text className="text-muted-foreground">
         본문 수집과 동기화는 앱이 열린 동안 진행합니다. 앱을 지우면 폰 자료도

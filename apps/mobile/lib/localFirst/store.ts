@@ -5,7 +5,51 @@ import { localRecordSchema, mergeHeads, nextRecord } from "./model";
 import type { LocalRecord, RecordFields } from "./model";
 
 // Authoritative device library. Never cleared by server logout/cache eviction.
-const storage = createMMKV({ id: "mykeep-device-library-v1" });
+const legacyStorage = createMMKV({ id: "mykeep-device-library-v1" });
+let storage = createMMKV({ id: "mykeep-device-locked" });
+let account: string | null = null;
+let generation = 0;
+export const localGeneration = () => generation;
+export const localAccount = () => account;
+export const legacyAccount = () => legacyStorage.getString("claimedBy");
+export function activateLocalAccount(id: string | null) {
+  generation++;
+  account = id;
+  storage = createMMKV({
+    id: id ? `mykeep-account-${id}` : "mykeep-device-locked",
+  });
+  if (id && !legacyStorage.getString("claimedBy")) {
+    const owner = legacyStorage.getString("setting:driveUser");
+    // Claim the old device library once, and never into another known owner.
+    if (!owner || owner === id) {
+      const previous: string[] = JSON.parse(
+        legacyStorage.getString("heads") ?? "[]",
+      );
+      const records = previous.map((key) =>
+        localRecordSchema.parse(
+          JSON.parse(legacyStorage.getString(key) ?? "null"),
+        ),
+      );
+      commitLocal(records);
+      for (const key of [
+        "driveUser",
+        "driveEmail",
+        "driveEnabled",
+        "driveLastSync",
+        ...records.map((record) => `reading:${record.id}`),
+      ]) {
+        const value = legacyStorage.getString(`setting:${key}`);
+        if (
+          value !== undefined &&
+          storage.getString(`setting:${key}`) === undefined
+        )
+          storage.set(`setting:${key}`, value);
+      }
+      legacyStorage.set("claimedBy", id);
+    }
+  }
+  notify();
+}
 const INDEX = "heads";
 const listeners = new Set<() => void>();
 let tick = 0;
@@ -17,11 +61,13 @@ function keys(): string[] {
   return JSON.parse(storage.getString(INDEX) ?? "[]");
 }
 export function localRecords(): LocalRecord[] {
+  if (!account) return [];
   return keys().map((key) =>
     localRecordSchema.parse(JSON.parse(storage.getString(key) ?? "null")),
   );
 }
 export function commitLocal(incoming: LocalRecord[]) {
+  if (!account) throw new Error("Google 로그인이 필요합니다.");
   const oldKeys = keys();
   const heads = mergeHeads([...localRecords(), ...incoming]);
   const nextKeys = heads.map((r) => {
@@ -89,9 +135,11 @@ export function useLocalRecords() {
   return localRecords();
 }
 export function localSetting(key: string) {
+  if (!account) return undefined;
   return storage.getString(`setting:${key}`);
 }
 export function setLocalSetting(key: string, value: string) {
+  if (!account) throw new Error("Google 로그인이 필요합니다.");
   storage.set(`setting:${key}`, value);
   if (!key.startsWith("reading:")) notify();
 }

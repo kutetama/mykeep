@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Linking, View, Share } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
 import { GroupMarkdown } from "@/components/groups/GroupUI";
@@ -14,7 +14,34 @@ import {
 } from "@/lib/localFirst/store";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
 import { useLocalJobStatus, processLocalQueue } from "@/lib/localFirst/native";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import useAppSettings from "@/lib/settings";
+import {
+  LOCAL_ACTION_LABELS,
+  localToolbar,
+} from "@/lib/localFirst/preferences";
+import type { ToolbarActionId } from "@/lib/settings";
 function Reader({ record }: { record: LocalRecord }) {
+  const { settings } = useAppSettings();
+  const [more, setMore] = useState(false);
+  const toolbar = localToolbar(
+    settings.toolbarActions,
+    settings.overflowActions,
+  );
+  useEffect(() => {
+    let cancelled = false;
+    if (settings.keepScreenOnWhileReading)
+      void activateKeepAwakeAsync("mykeep-reader")
+        .then(() => {
+          if (cancelled)
+            void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
+        })
+        .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
+    };
+  }, [settings.keepScreenOnWhileReading]);
   const [note, setNote] = useState(record.note);
   const [title, setTitle] = useState(record.title);
   const [tags, setTags] = useState(record.tags.join(", "));
@@ -30,6 +57,54 @@ function Reader({ record }: { record: LocalRecord }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
     }
+  }
+  function action(id: ToolbarActionId) {
+    if (id === "favourite") update({ favourite: !record.favourite });
+    else if (id === "archive") update({ archived: !record.archived });
+    else if (id === "tags") {
+      setEditBase(record);
+      setNote(record.note);
+      setTitle(record.title);
+      setTags(record.tags.join(", "));
+      setEditing(!editing);
+    } else if (id === "info")
+      Alert.alert(
+        "글 정보",
+        [
+          record.url || "내 메모",
+          new Date(record.createdAt).toLocaleString(),
+          record.tags.map((t) => "#" + t).join(" "),
+        ].join("\n"),
+      );
+    else if (id === "browser") {
+      if (record.url)
+        void Linking.openURL(record.url).catch(() =>
+          setError("출처를 열지 못했습니다."),
+        );
+      else setError("이 메모에는 출처 링크가 없습니다.");
+    } else if (id === "share")
+      void Share.share({
+        title: record.title,
+        message: [record.title, record.url || record.note]
+          .filter(Boolean)
+          .join("\n"),
+      }).catch(() => setError("공유하지 못했습니다."));
+    else if (id === "delete")
+      Alert.alert(
+        "이 수정본을 삭제할까요?",
+        "다른 기기에서 따로 수정한 내용은 보존됩니다.",
+        [
+          { text: "취소", style: "cancel" },
+          {
+            text: "삭제",
+            style: "destructive",
+            onPress: () => {
+              update({ deleted: true });
+              router.replace("/local");
+            },
+          },
+        ],
+      );
   }
   return (
     <KeyboardAwareScrollView
@@ -72,40 +147,22 @@ function Reader({ record }: { record: LocalRecord }) {
         </>
       )}
       <View className="flex-row flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          onPress={() => update({ favourite: !record.favourite })}
-        >
-          <Text>{record.favourite ? "★ 즐겨찾기" : "☆ 즐겨찾기"}</Text>
-        </Button>
-        <Button
-          variant="secondary"
-          onPress={() => update({ archived: !record.archived })}
-        >
-          <Text>{record.archived ? "안 읽음으로" : "읽음으로"}</Text>
-        </Button>
-        <Button
-          variant="secondary"
-          onPress={() => {
-            if (!editing) {
-              setEditBase(record);
-              setNote(record.note);
-              setTitle(record.title);
-              setTags(record.tags.join(", "));
-            }
-            setEditing(!editing);
-          }}
-        >
-          <Text>메모·제목 수정</Text>
-        </Button>
-        {!!record.url && (
-          <Button
-            variant="secondary"
-            onPress={() => void Linking.openURL(record.url!)}
-          >
-            <Text>출처 열기</Text>
+        {[...toolbar.visible, ...(more ? toolbar.hidden : [])].map((id) => (
+          <Button key={id} variant="secondary" onPress={() => action(id)}>
+            <Text>
+              {id === "favourite" && record.favourite
+                ? "★ 즐겨찾기"
+                : id === "archive"
+                  ? record.archived
+                    ? "안 읽음으로"
+                    : "읽음으로"
+                  : LOCAL_ACTION_LABELS[id]}
+            </Text>
           </Button>
-        )}
+        ))}
+        <Button variant="secondary" onPress={() => setMore(!more)}>
+          <Text>{more ? "접기" : "더보기"}</Text>
+        </Button>
       </View>
       {editing ? (
         <>
@@ -154,35 +211,30 @@ function Reader({ record }: { record: LocalRecord }) {
         )
       )}
       {!!error && <Text className="text-destructive">{error}</Text>}
-      {!!record.body && <GroupMarkdown>{record.body}</GroupMarkdown>}
+      {!!record.body && (
+        <GroupMarkdown
+          fontSize={settings.readerFontSize ?? 17}
+          lineHeight={
+            (settings.readerFontSize ?? 17) *
+            (settings.readerLineHeight ?? 1.65)
+          }
+          fontFamily={
+            settings.readerFontFamily === "mono"
+              ? "monospace"
+              : settings.readerFontFamily === "serif"
+                ? "serif"
+                : undefined
+          }
+        >
+          {record.body}
+        </GroupMarkdown>
+      )}
       {!!record.summary && (
         <View className="rounded-xl bg-muted p-4">
           <Text className="font-semibold">핵심 요약</Text>
           <Text selectable>{record.summary}</Text>
         </View>
       )}
-      <Button
-        variant="secondary"
-        onPress={() =>
-          Alert.alert(
-            "이 수정본을 삭제할까요?",
-            "다른 기기에서 따로 수정한 내용은 보존됩니다.",
-            [
-              { text: "취소", style: "cancel" },
-              {
-                text: "삭제",
-                style: "destructive",
-                onPress: () => {
-                  update({ deleted: true });
-                  router.replace("/local");
-                },
-              },
-            ],
-          )
-        }
-      >
-        <Text>삭제</Text>
-      </Button>
       <Button variant="secondary" onPress={() => router.replace("/local")}>
         <Text>보관함으로</Text>
       </Button>

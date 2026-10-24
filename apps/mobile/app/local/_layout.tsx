@@ -1,5 +1,10 @@
-import { Stack } from "expo-router";
+import { Redirect, Stack } from "expo-router";
+import { useGoogleSession } from "@/lib/localFirst/auth";
+import FullPageSpinner from "@/components/ui/FullPageSpinner";
 export default function LocalLayout() {
+  const user = useGoogleSession();
+  if (user === undefined) return <FullPageSpinner />;
+  if (!user) return <Redirect href="/google-signin" />;
   return (
     <Stack
       screenOptions={{

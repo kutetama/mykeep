@@ -30,6 +30,7 @@ export default function RootLayout() {
   const deviceMode =
     pathname === "/" ||
     pathname === "/sharing" ||
+    pathname === "/google-signin" ||
     pathname.startsWith("/local");
   useInitialAndroidBarSync();
   const { colorScheme, colors } = useColorScheme();
@@ -84,6 +85,10 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="local" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="google-signin"
+              options={{ headerShown: false }}
+            />
             <Stack.Screen
               name="dashboard"
               options={{

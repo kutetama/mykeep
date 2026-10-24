@@ -10,6 +10,9 @@ import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
 import { captureOnDevice } from "./capture";
 import type { AiSettings } from "./capture";
 import {
+  localAccount,
+  legacyAccount,
+  localGeneration,
   commitLocal,
   editLocal,
   localRecords,
@@ -23,11 +26,20 @@ const DEFAULT_AI = {
   model: "Qwen3.8-27B",
 };
 export async function getLocalAi(): Promise<AiSettings> {
-  const raw = await SecureStore.getItemAsync("mykeep-device-ai");
+  const account = localAccount();
+  if (!account) throw new Error("Google 로그인이 필요합니다.");
+  let raw = await SecureStore.getItemAsync(`mykeep-device-ai-${account}`);
+  if (!raw && legacyAccount() === account)
+    raw = await SecureStore.getItemAsync("mykeep-device-ai");
   return raw ? JSON.parse(raw) : DEFAULT_AI;
 }
 export async function setLocalAi(value: AiSettings) {
-  await SecureStore.setItemAsync("mykeep-device-ai", JSON.stringify(value));
+  const account = localAccount();
+  if (!account) throw new Error("Google 로그인이 필요합니다.");
+  await SecureStore.setItemAsync(
+    `mykeep-device-ai-${account}`,
+    JSON.stringify(value),
+  );
 }
 let status = "";
 const listeners = new Set<() => void>();
@@ -48,9 +60,12 @@ export function useLocalJobStatus() {
 let captureJob: Promise<void> | undefined;
 export function processLocalQueue(active: () => boolean = () => true) {
   if (captureJob) return captureJob;
+  if (!localAccount()) return Promise.resolve();
+  const generation = localGeneration();
+  const currentAccount = () => generation === localGeneration();
   captureJob = (async () => {
     const attempted = new Set<string>();
-    while (active()) {
+    while (active() && currentAccount()) {
       const record = localRecords().find(
         (r) =>
           !r.deleted && r.state === "pending" && r.url && !attempted.has(r.id),
@@ -58,11 +73,12 @@ export function processLocalQueue(active: () => boolean = () => true) {
       if (!record?.url) break;
       attempted.add(record.id);
       try {
-        const result = await captureOnDevice(
-          record.url,
-          await getLocalAi(),
-          report,
-        );
+        const ai = await getLocalAi();
+        if (!currentAccount()) return;
+        const result = await captureOnDevice(record.url, ai, (value) => {
+          if (currentAccount()) report(value);
+        });
+        if (!currentAccount()) return;
         // Preserve edits made while awaiting the network; do not revive deletes.
         for (const current of localRecords().filter(
           (r) =>
@@ -73,6 +89,7 @@ export function processLocalQueue(active: () => boolean = () => true) {
         ))
           editLocal(current, { ...result, state: "ready", error: undefined });
       } catch (error) {
+        if (!currentAccount()) return;
         const message =
           error instanceof Error && /[가-힣]/.test(error.message)
             ? error.message.slice(0, 500)
@@ -93,13 +110,20 @@ export function processLocalQueue(active: () => boolean = () => true) {
 let driveGeneration = 0;
 let syncJob: Promise<Awaited<ReturnType<typeof syncDeviceLibrary>>> | undefined;
 function configureGoogle() {
-  GoogleSignin.configure({ scopes: [DRIVE_SCOPE], offlineAccess: false });
+  GoogleSignin.configure({ offlineAccess: false });
 }
 export async function connectLocalDrive() {
+  const account = localAccount();
+  const generation = localGeneration();
+  if (!account) throw new Error("먼저 Google로 로그인해 주세요.");
   configureGoogle();
-  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  const result = await GoogleSignin.signIn();
-  if (!isSuccessResponse(result)) return false;
+  const result = await GoogleSignin.signInSilently();
+  if (result.type !== "success" || result.data.user.id !== account)
+    throw new Error("로그인한 Google 계정으로 다시 연결해 주세요.");
+  const consent = await GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] });
+  if (!consent || !isSuccessResponse(consent)) return false;
+  if (generation !== localGeneration() || consent.data.user.id !== account)
+    throw new Error("계정이 변경되어 연결을 취소했습니다.");
   driveGeneration++;
   setLocalSetting("driveUser", result.data.user.id);
   setLocalSetting("driveEmail", result.data.user.email);
@@ -115,10 +139,13 @@ export function disconnectLocalDrive() {
 export function syncLocalDrive() {
   if (syncJob) return syncJob;
   const generation = driveGeneration;
+  const accountGeneration = localGeneration();
   const user = localSetting("driveUser");
   const check = () => {
     if (
       !user ||
+      accountGeneration !== localGeneration() ||
+      localAccount() !== user ||
       generation !== driveGeneration ||
       localSetting("driveEnabled") !== "true" ||
       localSetting("driveUser") !== user
@@ -163,10 +190,11 @@ export function syncLocalDrive() {
     return resultSync;
   })()
     .catch((error: unknown) => {
-      setLocalSetting(
-        "driveSyncError",
-        "동기화를 완료하지 못했습니다. 폰의 자료는 유지됩니다. 설정에서 다시 연결하거나 동기화해 주세요.",
-      );
+      if (accountGeneration === localGeneration())
+        setLocalSetting(
+          "driveSyncError",
+          "동기화를 완료하지 못했습니다. 폰의 자료는 유지됩니다. 설정에서 다시 연결하거나 동기화해 주세요.",
+        );
       throw error;
     })
     .finally(() => {

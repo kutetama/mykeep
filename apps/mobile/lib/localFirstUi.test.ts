@@ -14,6 +14,7 @@ const mock = vi.hoisted(() => ({
   create: vi.fn(),
   pending: null as string | null,
   clear: vi.fn(),
+  session: null as { id: string } | null | undefined,
 }));
 interface Props {
   children?: ReactNode;
@@ -22,7 +23,15 @@ interface Props {
   onPress?: () => void;
   accessibilityLabel?: string;
 }
+vi.mock("@/lib/localFirst/auth", () => ({
+  useGoogleSession: () => mock.session,
+}));
 vi.mock("expo-router", () => ({
+  Stack: Object.assign(
+    ({ children }: Props) =>
+      createElement("div", { "data-testid": "protected-stack" }, children),
+    { Screen: () => null },
+  ),
   router: { replace: mock.replace },
   useLocalSearchParams: () => ({ shared: "1" }),
   Redirect: ({ href }: { href: string }) =>
@@ -60,11 +69,13 @@ vi.mock("@/lib/pendingCapture", () => ({
 }));
 import Capture from "../app/local/capture";
 import App from "../app/index";
+import Layout from "../app/local/_layout";
 beforeEach(() => {
   mock.replace.mockReset();
   mock.create.mockReset();
   mock.clear.mockReset();
   mock.pending = null;
+  mock.session = null;
 });
 afterEach(cleanup);
 it("opens the device library without loading server authentication", async () => {
@@ -73,7 +84,7 @@ it("opens the device library without loading server authentication", async () =>
     expect(screen.getByTestId("redirect").textContent).toBe("/local"),
   );
 });
-it("captures an Android shared URL without login and acknowledges after local save", async () => {
+it("captures an Android shared URL inside the guarded layout and acknowledges after local save", async () => {
   mock.pending = "https://example.com/article";
   mock.create.mockReturnValue({ id: "saved" });
   render(createElement(Capture));
@@ -110,4 +121,18 @@ it("keeps the shared URL when local persistence fails", async () => {
   await waitFor(() => expect(screen.getByText("저장 공간 부족")).toBeTruthy());
   expect(mock.clear).not.toHaveBeenCalled();
   expect(mock.replace).not.toHaveBeenCalled();
+});
+
+it("guards every local route, including shared capture, until Google login is restored", () => {
+  mock.session = undefined;
+  const view = render(createElement(Layout));
+  expect(screen.queryByTestId("protected-stack")).toBeNull();
+  expect(screen.queryByTestId("redirect")).toBeNull();
+  mock.session = null;
+  view.rerender(createElement(Layout));
+  expect(screen.getByTestId("redirect").textContent).toBe("/google-signin");
+  expect(screen.queryByTestId("protected-stack")).toBeNull();
+  mock.session = { id: "account-a" };
+  view.rerender(createElement(Layout));
+  expect(screen.getByTestId("protected-stack")).toBeTruthy();
 });

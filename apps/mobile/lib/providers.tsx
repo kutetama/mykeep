@@ -50,6 +50,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   if (
     pathname === "/" ||
     pathname === "/sharing" ||
+    pathname === "/google-signin" ||
     pathname.startsWith("/local")
   ) {
     return (
