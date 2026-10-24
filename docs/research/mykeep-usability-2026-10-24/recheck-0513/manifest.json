@@ -3,14 +3,19 @@
   "sourceCommit": "fed384880998edb5edd5b415fe1128d2d3e96212",
   "files": [
     {
+      "file": ".gitattributes",
+      "bytes": 94,
+      "sha256": "a60a03093c9ad204b73749456807bfa8e3b8bb2cba8f1c051a05071a2bed68dc"
+    },
+    {
       "file": "apk-verification.json",
-      "bytes": 1053,
-      "sha256": "7373a276943b8615108bbd48c909ab8eb9d9db6b07b958dd60d5fab7e58198ec"
+      "bytes": 1117,
+      "sha256": "a3d151ba83eecac26842cfb7c044dc7f120798e4b59a38831b28fd9444d31b41"
     },
     {
       "file": "mobile-tests.txt",
-      "bytes": 279,
-      "sha256": "4a20a0d73958dc9528dd7219a9868fea732f73bd1bf22916b859118178dc15ea"
+      "bytes": 271,
+      "sha256": "1fa2667b4791b66b2d9b6eaf9a702678871209dc0a14f22a2938633114fe2a18"
     },
     {
       "file": "native-results.json",

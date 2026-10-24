@@ -28,5 +28,7 @@
   "emulatorVersionCode": 26,
   "network": "emulator Wi-Fi and mobile data off; emulator-only ADB reverse to host loopback fixture",
   "providerNetworkRequests": 0,
-  "emulatorVersionName": "0.5.13"
+  "emulatorVersionName": "0.5.13",
+  "promoted": true,
+  "promotedAt": "2026-10-24T09:42:06.718Z"
 }
