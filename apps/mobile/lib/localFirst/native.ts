@@ -6,9 +6,10 @@ import {
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "../secureStorage";
 import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
-import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
+import { DriveError, GoogleDriveClient } from "@karakeep/shared/cloud/drive";
 import { optimizeImage } from "./imageNative";
 import { useSettings } from "../settings";
+import { withRequestDeadline } from "../requestDeadline";
 import { captureOnDevice, request, translateSavedArticle } from "./capture";
 import { translationProvider } from "./aiProvider";
 import type { AiSettings } from "./capture";
@@ -196,21 +197,41 @@ export function translateLocalRecord(
 }
 
 let driveGeneration = 0;
-let syncJob: Promise<Awaited<ReturnType<typeof syncDeviceLibrary>>> | undefined;
+const syncJobs = new Map<
+  string,
+  Promise<Awaited<ReturnType<typeof syncDeviceLibrary>>>
+>();
+const GOOGLE_AUTH_DEADLINE = 20_000;
+const GOOGLE_CONSENT_DEADLINE = 120_000;
 function configureGoogle() {
   GoogleSignin.configure({ offlineAccess: false });
 }
 export async function connectLocalDrive() {
   const account = localAccount();
   const generation = localGeneration();
+  const connectionGeneration = driveGeneration;
   if (!account) throw new Error("먼저 Google로 로그인해 주세요.");
+  const check = () => {
+    if (generation !== localGeneration() || localAccount() !== account)
+      throw new Error("계정이 변경되어 연결을 취소했습니다.");
+    if (connectionGeneration !== driveGeneration)
+      throw new Error("Google 연결이 변경되어 연결을 취소했습니다.");
+  };
   configureGoogle();
-  const result = await GoogleSignin.signInSilently();
+  const result = await withRequestDeadline(
+    GoogleSignin.signInSilently(),
+    GOOGLE_AUTH_DEADLINE,
+  );
+  check();
   if (result.type !== "success" || result.data.user.id !== account)
     throw new Error("로그인한 Google 계정으로 다시 연결해 주세요.");
-  const consent = await GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] });
+  const consent = await withRequestDeadline(
+    GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] }),
+    GOOGLE_CONSENT_DEADLINE,
+  );
+  check();
   if (!consent || !isSuccessResponse(consent)) return false;
-  if (generation !== localGeneration() || consent.data.user.id !== account)
+  if (consent.data.user.id !== account)
     throw new Error("계정이 변경되어 연결을 취소했습니다.");
   driveGeneration++;
   setLocalSetting("driveUser", result.data.user.id);
@@ -225,40 +246,59 @@ export function disconnectLocalDrive() {
   setLocalSetting("driveEmail", "");
 }
 export function syncLocalDrive() {
-  if (syncJob) return syncJob;
   const generation = driveGeneration;
   const accountGeneration = localGeneration();
   const user = localSetting("driveUser");
+  const key = JSON.stringify([accountGeneration, generation, user]);
+  const running = syncJobs.get(key);
+  if (running) return running;
+  const current = () =>
+    !!user &&
+    accountGeneration === localGeneration() &&
+    localAccount() === user &&
+    generation === driveGeneration &&
+    localSetting("driveEnabled") === "true" &&
+    localSetting("driveUser") === user;
   const check = () => {
-    if (
-      !user ||
-      accountGeneration !== localGeneration() ||
-      localAccount() !== user ||
-      generation !== driveGeneration ||
-      localSetting("driveEnabled") !== "true" ||
-      localSetting("driveUser") !== user
-    )
+    if (!current())
       throw new Error("Google 연결이 변경되었습니다. 동기화를 중지했습니다.");
   };
-  syncJob = (async () => {
+  const job = (async () => {
     check();
     configureGoogle();
-    const result = await GoogleSignin.signInSilently();
+    const result = await withRequestDeadline(
+      GoogleSignin.signInSilently(),
+      GOOGLE_AUTH_DEADLINE,
+    );
+    check();
     if (result.type !== "success" || result.data.user.id !== user)
       throw new Error("연결했던 Google 계정으로 다시 연결해 주세요.");
     let previous = "";
     const drive = new GoogleDriveClient(async (refresh) => {
-      check();
-      if (GoogleSignin.getCurrentUser()?.user.id !== user)
-        throw new Error("Google 계정이 변경되었습니다.");
-      if (refresh && previous)
-        await GoogleSignin.clearCachedAccessToken(previous);
-      const tokens = await GoogleSignin.getTokens();
-      check();
-      if (GoogleSignin.getCurrentUser()?.user.id !== user)
-        throw new Error("Google 계정이 변경되었습니다.");
-      previous = tokens.accessToken;
-      return previous;
+      try {
+        check();
+        if (GoogleSignin.getCurrentUser()?.user.id !== user)
+          throw new DriveError("unauthorized");
+        if (refresh && previous)
+          await withRequestDeadline(
+            GoogleSignin.clearCachedAccessToken(previous),
+            GOOGLE_AUTH_DEADLINE,
+          );
+        check();
+        const tokens = await withRequestDeadline(
+          GoogleSignin.getTokens(),
+          GOOGLE_AUTH_DEADLINE,
+        );
+        check();
+        if (GoogleSignin.getCurrentUser()?.user.id !== user)
+          throw new DriveError("unauthorized");
+        previous = tokens.accessToken;
+        return previous;
+      } catch {
+        // Authentication failures require reconnection, not HTTP retries that
+        // repeat a stalled native request. The saved device copy is untouched.
+        throw new DriveError("unauthorized");
+      }
     });
     const folders = await drive.deviceFolders();
     check();
@@ -283,7 +323,7 @@ export function syncLocalDrive() {
     return resultSync;
   })()
     .catch((error: unknown) => {
-      if (accountGeneration === localGeneration())
+      if (current())
         setLocalSetting(
           "driveSyncError",
           "동기화를 완료하지 못했습니다. 폰의 자료는 유지됩니다. 설정에서 다시 연결하거나 동기화해 주세요.",
@@ -291,7 +331,8 @@ export function syncLocalDrive() {
       throw error;
     })
     .finally(() => {
-      syncJob = undefined;
+      if (syncJobs.get(key) === job) syncJobs.delete(key);
     });
-  return syncJob;
+  syncJobs.set(key, job);
+  return job;
 }

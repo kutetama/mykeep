@@ -133,6 +133,127 @@ function setup() {
 }
 beforeEach(() => vi.restoreAllMocks());
 
+it.each([
+  "Text/Event-Stream; charset=utf-8",
+  undefined,
+  "text/plain",
+  "application/json",
+])(
+  "reads actual completed SSE even when its media type is %s",
+  async (contentType) => {
+    const f = setup();
+    await f.client.connect();
+    f.provider.mockImplementationOnce(
+      async () =>
+        new Response(
+          stream(
+            [
+              { type: "response.output_text.delta", delta: "보관된 원문 번역" },
+              { type: "response.completed", response: { status: "completed" } },
+            ],
+            1,
+          ).body,
+          { headers: contentType ? { "Content-Type": contentType } : {} },
+        ),
+    );
+    const translator = await f.client.translator();
+    expect(await translator.complete("instruction", "input")).toBe(
+      "보관된 원문 번역",
+    );
+    expect(f.requests.filter((r) => r.url.endsWith("/responses"))).toHaveLength(
+      1,
+    );
+  },
+);
+it("reports a structured JSON error in a successful HTTP response without exposing provider text", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockImplementationOnce(async () =>
+    asJson({
+      error: {
+        code: "subscription_sharing_usage_limit_exceeded",
+        message: "private provider detail",
+      },
+    }),
+  );
+  const translator = await f.client.translator();
+  await expect(
+    translator.complete("instruction", "input"),
+  ).rejects.toMatchObject({
+    status: 200,
+    code: "subscription_sharing_usage_limit_exceeded",
+    requestId: "req-test",
+    message:
+      "ChatGPT 사용 한도에 도달했습니다. ChatGPT 설정의 사용량을 확인해 주세요.",
+  });
+});
+it.each([
+  {
+    type: "text/html",
+    body: "<html>private upstream text</html>",
+    shape: "html",
+  },
+  {
+    type: "application/json",
+    body: JSON.stringify({
+      object: "response",
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          role: "assistant",
+          content: [
+            { type: "output_text", text: "not an SSE completed event" },
+          ],
+        },
+      ],
+    }),
+    shape: "json",
+  },
+])(
+  "rejects non-event $shape without accepting text as a completed translation",
+  async ({ type, body, shape }) => {
+    const f = setup();
+    await f.client.connect();
+    f.provider.mockImplementationOnce(
+      async () =>
+        new Response(body, {
+          headers: { "Content-Type": type, "x-request-id": "req-shape" },
+        }),
+    );
+    const translator = await f.client.translator();
+    const error = await translator
+      .complete("instruction", "input")
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      status: 200,
+      code: "unexpected_response_format",
+      shape,
+      requestId: "req-shape",
+    });
+    expect((error as Error).message).not.toContain("private upstream");
+    expect(f.requests.filter((r) => r.url.endsWith("/responses"))).toHaveLength(
+      1,
+    );
+  },
+);
+it("reports a missing native response body separately from an invalid media type", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.provider.mockImplementationOnce(
+    async () =>
+      new Response(null, { headers: { "Content-Type": "text/event-stream" } }),
+  );
+  const translator = await f.client.translator();
+  await expect(
+    translator.complete("instruction", "input"),
+  ).rejects.toMatchObject({
+    status: 200,
+    code: "stream_unavailable",
+    shape: "no-body",
+  });
+});
+
 it("returns a completed translation without waiting for the SSE connection or cancellation to finish", async () => {
   const f = setup();
   await f.client.connect();

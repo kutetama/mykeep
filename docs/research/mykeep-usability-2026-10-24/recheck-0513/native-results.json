@@ -1,0 +1,89 @@
+{
+  "scope": "synthetic localhost responses through actual Android expo/fetch; no live account",
+  "summary": "NATIVE TRANSPORT QA COMPLETE 6/6; PASS 6/6",
+  "cases": 6,
+  "passed": 6,
+  "results": [
+    {
+      "case": "/sse",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": "text/event-stream",
+      "hasBody": true,
+      "outputMatches": true
+    },
+    {
+      "case": "/mixed-case",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": "Text/Event-Stream; charset=utf-8",
+      "hasBody": true,
+      "outputMatches": true
+    },
+    {
+      "case": "/no-mime",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": null,
+      "hasBody": true,
+      "outputMatches": true
+    },
+    {
+      "case": "/json-error",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": "application/json",
+      "hasBody": true,
+      "errorType": "ChatGptError",
+      "errorMessage": "ChatGPT 사용 한도에 도달했습니다. ChatGPT 설정의 사용량을 확인해 주세요.",
+      "errorCode": "subscription_sharing_usage_limit_exceeded",
+      "errorShape": "error",
+      "errorStatus": 200
+    },
+    {
+      "case": "/html",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": "text/html",
+      "hasBody": true,
+      "errorType": "ChatGptError",
+      "errorMessage": "ChatGPT가 번역 스트림 대신 웹 페이지를 보냈습니다. (HTTP 200) 잠시 후 다시 시도해 주세요.",
+      "errorCode": "unexpected_response_format",
+      "errorShape": "html",
+      "errorStatus": 200
+    },
+    {
+      "case": "/partial",
+      "pass": true,
+      "requests": 1,
+      "requestModel": "gpt-6-luna",
+      "requestStream": true,
+      "requestStore": false,
+      "status": 200,
+      "contentType": "text/event-stream",
+      "hasBody": true,
+      "errorType": "ChatGptError",
+      "errorMessage": "ChatGPT 번역이 중단되었습니다. 완성본을 저장하지 않았습니다."
+    }
+  ]
+}

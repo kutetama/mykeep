@@ -1,0 +1,32 @@
+{
+  "version": "0.5.13",
+  "versionCode": 26,
+  "sourceCommit": "fed384880998edb5edd5b415fe1128d2d3e96212",
+  "sha256": "9c2832c548bdacc2bff952045a81c5eae44c8df9ef4ca153ee70169aa78e834f",
+  "bytes": 49970809,
+  "sameSigningCertificate": true,
+  "signatureV2V3": true,
+  "bundledSourceMatches": [
+    "lib/localFirst/store.ts",
+    "lib/localFirst/chatgpt.ts",
+    "lib/localFirst/native.ts"
+  ],
+  "qaMarkersAbsent": true,
+  "fixedChatGptModel": "gpt-6-luna",
+  "mobileTests": 302,
+  "testSuites": 41,
+  "newRegressionTests": 38,
+  "physicalDeviceTouched": false,
+  "googleLiveOAuthTested": false,
+  "driveLiveUploadTested": false,
+  "chatGptLiveInferenceTested": false,
+  "userResponseMimeKnown": false,
+  "nativeTransportChecks": 6,
+  "nativeTransportPassed": 6,
+  "nativeBundledChatGptSourceMatches": true,
+  "productionApkRestoredInEmulator": true,
+  "emulatorVersionCode": 26,
+  "network": "emulator Wi-Fi and mobile data off; emulator-only ADB reverse to host loopback fixture",
+  "providerNetworkRequests": 0,
+  "emulatorVersionName": "0.5.13"
+}

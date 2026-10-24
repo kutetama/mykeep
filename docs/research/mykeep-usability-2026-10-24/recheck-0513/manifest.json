@@ -1,0 +1,51 @@
+{
+  "version": "0.5.13",
+  "sourceCommit": "fed384880998edb5edd5b415fe1128d2d3e96212",
+  "files": [
+    {
+      "file": "apk-verification.json",
+      "bytes": 1053,
+      "sha256": "7373a276943b8615108bbd48c909ab8eb9d9db6b07b958dd60d5fab7e58198ec"
+    },
+    {
+      "file": "mobile-tests.txt",
+      "bytes": 279,
+      "sha256": "4a20a0d73958dc9528dd7219a9868fea732f73bd1bf22916b859118178dc15ea"
+    },
+    {
+      "file": "native-results.json",
+      "bytes": 2538,
+      "sha256": "06d570b312a555303d29a13e0c1ea3265854066482d0a57cfdd84a7add0d9be1"
+    },
+    {
+      "file": "native-transport-bottom.png",
+      "bytes": 326547,
+      "sha256": "8568c48edd15b7396f4d6f870667c2a9edf794302b4049aa31cba6be528bfc99"
+    },
+    {
+      "file": "native-transport-bottom.xml",
+      "bytes": 6349,
+      "sha256": "196d158b49814864bbe72b6040ea56d82b4ab59ff05d3b5217dc9a58f275f5a3"
+    },
+    {
+      "file": "native-transport-top.png",
+      "bytes": 300490,
+      "sha256": "8cbbbecdef128e37c126047f834bf1fb99a946343f379e40906e9ab3749817ab"
+    },
+    {
+      "file": "native-transport-top.xml",
+      "bytes": 6600,
+      "sha256": "6f3285173301ae7b8fcdb4f20a9330f730b8b9e0c40e4db554f7f5cc24ecf06e"
+    },
+    {
+      "file": "production-login.png",
+      "bytes": 126276,
+      "sha256": "506d1fc181bc4a9ccf9c0e8eed5acf5143de8e817d810a56a7580cf690f1febc"
+    },
+    {
+      "file": "production-login.xml",
+      "bytes": 7679,
+      "sha256": "e6d01c9542752f9b3758f09c8fdff7058fa1167041cb18aa158526fd7d0a438d"
+    }
+  ]
+}

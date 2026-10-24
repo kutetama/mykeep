@@ -38,7 +38,13 @@ Android 공유 메뉴 또는 앱의 링크·메모 입력에서 시작한다. �
 
 ## Evidence on Hand
 
-현재 후보는 Android 0.5.12 / versionCode25이다. 저장소의 계정 세대·수정본 목록을 구독해 React Compiler 빌드에서도 저장 후 보관함이 즉시 갱신된다. 컴파일한 실제 저장소의 회귀 검사 3개를 포함해 자동 테스트 264개와 TypeScript·변경 소스 lint/format을 통과했다. 네트워크를 끈 Android 에뮬레이터에서 예시 계정으로 메모·링크 저장, 뒤로·탭 복귀, 앱 재시작, 삭제 뒤 목록과 개수를 확인한 8개 점검을 통과했다. Google 로그인 화면 외의 내부 점검은 검수 전용 번들을 사용했고 종료 전에 실제 배포 APK로 복원했다.
+현재 후보는 Android 0.5.13 / versionCode26이다. ChatGPT 응답은 MIME 문자열만으로 거절하지 않고 실제 SSE 구조와 완료 이벤트를 검증한다. HTTP 성공 상태로 온 JSON 오류와 HTML·중단 응답을 구분한다. 사용자 휴대폰에서 받은 실제 응답 형식은 아직 확인되지 않았다. GPT-6 Luna 고정과 자동 API 전환 금지는 유지한다.
+
+Google Drive의 자동 인증·토큰 요청에는 20초, 사용자 동의에는 120초 대기 한도를 둔다. 동기화 작업을 계정·연결 세대별로 분리해 이전 계정의 멈춘 요청이 새 계정의 작업을 막지 않게 했다. 한도를 넘겨도 네이티브 인증 창 자체를 강제 종료하는 것은 아니며, 뒤늦게 온 결과가 계정이나 연결 상태를 덮어쓰지 못하게 한다. 자동 테스트 302개와 TypeScript·변경 소스 lint/format을 통과했다. [병렬 검증 기록](../../docs/research/mykeep-usability-2026-10-24/VERIFICATION-0513.md)에 검증 범위와 남은 실계정 확인을 기록한다.
+
+Android의 실제 `expo/fetch`와 로컬 가상 응답으로 정상·MIME 변형·MIME 누락·JSON 오류·HTML·미완료 스트림 6개를 통과했다. 모두 Luna·stream:true·store:false 요청을 확인했다. 검수 전용 APK는 에뮬레이터에만 사용했으며 실제 0.5.13 APK로 복원하고 Google 로그인 화면을 확인했다. 실제 사용자 계정의 인증·업로드·번역 성공을 의미하지 않는다.
+
+0.5.12에서는 저장소의 계정 세대·수정본 목록을 구독해 React Compiler 빌드에서도 저장 후 보관함이 즉시 갱신되도록 수정했다. 컴파일한 실제 저장소의 회귀 검사 3개를 포함해 자동 테스트 264개를 통과했다. 네트워크를 끈 Android 에뮬레이터에서 예시 계정으로 메모·링크 저장, 뒤로·탭 복귀, 앱 재시작, 삭제 뒤 목록과 개수를 확인한 8개 점검을 통과했다. Google 로그인 화면 외의 내부 점검은 검수 전용 번들을 사용했고 종료 전에 실제 배포 APK로 복원했다.
 
 0.5.11에서 적용한 ChatGPT 번역 모델 GPT-6 Luna 고정과 모델 목록 조회 제거, AI 미선택과 직접 설정 API는 유지한다. 실제 사용자 계정의 Google/Drive/ChatGPT 연결이나 Luna 번역 성공을 확인한 것으로 확대 해석하지 않는다. 기능 근거는 `app/local/`, `lib/localFirst/store.ts`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다.
 

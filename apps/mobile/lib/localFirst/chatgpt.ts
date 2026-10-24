@@ -769,15 +769,46 @@ export class ChatGptClient {
               json(await readText(response, 100_000)),
               requestId(response),
             );
-          if (
-            !response.headers
+          const body = response.body;
+          if (!body)
+            throw new ChatGptError(
+              "ChatGPT 응답 스트림을 열지 못했습니다. 잠시 후 다시 시도해 주세요.",
+              response.status,
+              "stream_unavailable",
+              requestId(response),
+              "no-body",
+            );
+          const mediaType =
+            response.headers
               .get("content-type")
-              ?.includes("text/event-stream") ||
-            !response.body
-          )
-            throw new ChatGptError("ChatGPT 스트림 응답이 올바르지 않습니다.");
-          const reader = response.body.getReader(),
+              ?.split(";", 1)[0]
+              .trim()
+              .toLowerCase() ?? "";
+          const unexpected = (shape: "json" | "html" | "other") =>
+            new ChatGptError(
+              `ChatGPT가 번역 스트림 대신 ${shape === "json" ? "JSON 응답을" : shape === "html" ? "웹 페이지를" : "다른 형식을"} 보냈습니다. (HTTP ${response.status}) 잠시 후 다시 시도해 주세요.`,
+              response.status,
+              "unexpected_response_format",
+              requestId(response),
+              shape,
+            );
+          const detect = (text: string): "detect" | "sse" | "json" => {
+            const prefix = text.trimStart();
+            if (!prefix) return "detect";
+            const fields = ["data:", "event:", "id:", "retry:", ":"];
+            if (fields.some((field) => prefix.startsWith(field))) return "sse";
+            if (fields.some((field) => field.startsWith(prefix)))
+              return "detect";
+            if (prefix.startsWith("{") || prefix.startsWith("[")) return "json";
+            throw unexpected(
+              prefix.startsWith("<") || mediaType === "text/html"
+                ? "html"
+                : "other",
+            );
+          };
+          const reader = body.getReader(),
             decoder = new TextDecoder();
+          let format: "detect" | "sse" | "json" = "detect";
           let buffer = "",
             output = "",
             received = 0,
@@ -875,12 +906,31 @@ export class ChatGptClient {
               if (received > 4_000_000)
                 throw new ChatGptError("ChatGPT 번역 응답이 너무 큽니다.");
               buffer += decoder.decode(part.value, { stream: true });
+              // Validate the actual event framing, not a case-sensitive MIME
+              // substring. Missing or rewritten headers must not reject SSE.
+              if (format === "detect") format = detect(buffer);
+              if (format === "json") {
+                if (received > 100_000) throw unexpected("json");
+                continue;
+              }
+              if (format !== "sse") continue;
               let match: RegExpMatchArray | null;
               while (!completed && (match = buffer.match(/\r?\n\r?\n/))) {
                 const index = match.index!;
                 consume(buffer.slice(0, index));
                 buffer = buffer.slice(index + match[0].length);
               }
+            }
+            if (format === "json") {
+              const data = json(buffer);
+              if (
+                data &&
+                typeof data === "object" &&
+                ("error" in data || "detail" in data)
+              )
+                throw failure(response.status, data, requestId(response));
+              // A plain JSON response is not a terminal SSE completion event.
+              throw unexpected("json");
             }
             if (!completed && buffer.trim()) consume(buffer);
             if (!completed || !output.trim())
