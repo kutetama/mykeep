@@ -3,9 +3,8 @@ import { z } from "zod";
 export const OPENAI_ISSUER = "https://auth.openai.com";
 export const OPENAI_RESOURCE = "https://api.openai.com/v1";
 export const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
-// Account catalogs include metadata beyond the fields used by the model picker.
-// Keep this separate from the smaller credential/discovery response budget.
-const MODEL_CATALOG_LIMIT = 8_000_000;
+export const CHATGPT_TRANSLATION_MODEL = "gpt-6-luna";
+export const CHATGPT_TRANSLATION_MODEL_NAME = "GPT-6 Luna";
 const SCOPES =
   "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const issuedId = z
@@ -24,6 +23,7 @@ const registration = z.object({
   expiresAt: z.number().optional(),
   earliestRefreshAt: z.number().optional(),
   scopes: z.array(z.string()),
+  // Retain old selections when renewing credentials; inference uses the fixed model.
   model: z.string().optional(),
 });
 const vaultSchema = z.object({
@@ -37,11 +37,6 @@ export interface ChatGptAccount {
   label: string;
   connected: boolean;
   planEnabled: boolean;
-  model?: string;
-}
-export interface ChatGptModel {
-  slug: string;
-  display_name: string;
 }
 export interface ChatGptDependencies {
   fetch: typeof fetch;
@@ -97,6 +92,8 @@ function failure(
   const param =
     typeof error === "object" ? (error.param ?? undefined) : undefined;
   const messages: Record<string, string> = {
+    model_not_found:
+      "이 ChatGPT 계정에서 GPT-6 Luna를 사용할 수 없습니다. 계정의 모델 이용 권한을 확인해 주세요.",
     subscription_sharing_user_not_eligible:
       "이 계정이나 앱에서는 ChatGPT 구독 연결을 사용할 수 없습니다. 이용 대상 승인이 필요할 수 있습니다.",
     subscription_sharing_usage_limit_exceeded:
@@ -137,24 +134,20 @@ export function chatGptMessage(error: unknown) {
 }
 
 // Bounded decoding also covers token/JWKS errors and malformed/unterminated SSE.
-async function readText(
-  response: Response,
-  limit: number,
-  tooLargeMessage = "ChatGPT 응답이 너무 큽니다.",
-) {
+async function readText(response: Response, limit: number) {
   const reader = response.body?.getReader();
   const decoder = new TextDecoder();
   let text = "",
     size = 0;
   try {
     if (Number(response.headers.get("content-length")) > limit)
-      throw new ChatGptError(tooLargeMessage);
+      throw new ChatGptError("ChatGPT 응답이 너무 큽니다.");
     if (!reader) return "";
     for (;;) {
       const part = await reader.read();
       if (part.done) return text + decoder.decode();
       size += part.value.byteLength;
-      if (size > limit) throw new ChatGptError(tooLargeMessage);
+      if (size > limit) throw new ChatGptError("ChatGPT 응답이 너무 큽니다.");
       text += decoder.decode(part.value, { stream: true });
     }
   } finally {
@@ -245,7 +238,6 @@ export class ChatGptClient {
         label: `${r.email || "ChatGPT 계정"} · ${r.clientId.slice(-6)}`,
         connected: !!r.accessToken,
         planEnabled: r.scopes.includes("chatgpt.tokens.use.direct"),
-        model: r.model,
       })),
     };
   }
@@ -253,13 +245,9 @@ export class ChatGptClient {
     url: string,
     init: RequestInit = {},
     {
-      limit = 500_000,
       timeout = 30000,
-      tooLargeMessage = undefined,
     }: {
-      limit?: number;
       timeout?: number;
-      tooLargeMessage?: string;
     } = {},
   ) {
     this.check();
@@ -272,7 +260,7 @@ export class ChatGptClient {
         redirect: "error",
         signal: controller.signal,
       });
-      const data = json(await readText(response, limit, tooLargeMessage));
+      const data = json(await readText(response, 500_000));
       if (!response.ok)
         throw failure(response.status, data, requestId(response));
       return data;
@@ -543,32 +531,6 @@ export class ChatGptClient {
       this.changing = false;
     }
   }
-  async setModel(model: string) {
-    if (this.connecting || this.changing || this.refreshJob)
-      throw new ChatGptError("ChatGPT 연결 작업이 끝난 뒤 모델을 바꿔 주세요.");
-    this.changing = true;
-    try {
-      const epoch = this.epoch,
-        vault = await this.load();
-      const selected = vault.registrations.find(
-        (r) => r.clientId === vault.active,
-      );
-      if (!selected || !model.trim())
-        throw new ChatGptError("ChatGPT 계정과 모델을 선택해 주세요.");
-      ++this.epoch;
-      await this.save(
-        {
-          ...vault,
-          registrations: vault.registrations.map((r) =>
-            r === selected ? { ...r, model } : r,
-          ),
-        },
-        epoch + 1,
-      );
-    } finally {
-      this.changing = false;
-    }
-  }
   async disconnect(clientId: string) {
     if (this.connecting || this.changing)
       throw new ChatGptError("ChatGPT 연결 작업이 끝난 뒤 해제해 주세요.");
@@ -765,56 +727,12 @@ export class ChatGptClient {
     });
     return this.refreshJob;
   }
-  async models(): Promise<ChatGptModel[]> {
-    const epoch = this.epoch,
-      credential = await this.credential();
-    this.requestCheck(epoch);
-    const raw = await this.http(
-      `${OPENAI_RESOURCE}/models`,
-      { headers: { Authorization: `Bearer ${credential.accessToken}` } },
-      {
-        limit: MODEL_CATALOG_LIMIT,
-        tooLargeMessage:
-          "ChatGPT 모델 목록이 너무 큽니다. 잠시 후 다시 불러와 주세요.",
-      },
-    );
-    this.requestCheck(epoch);
-    const catalog = z.object({ models: z.array(z.unknown()) }).safeParse(raw);
-    if (!catalog.success)
-      throw new ChatGptError(
-        "ChatGPT 모델 목록을 확인하지 못했습니다. 다시 불러와 주세요.",
-      );
-    // Follow the account catalog's display flag and ordering. Ignore hidden
-    // entries before validating picker fields; their metadata may differ.
-    const listed = catalog.data.models.filter(
-      (m) =>
-        m &&
-        typeof m === "object" &&
-        "visibility" in m &&
-        m.visibility === "list",
-    );
-    const models = z
-      .array(
-        z.object({
-          slug: z.string().min(1),
-          display_name: z.string(),
-        }),
-      )
-      .safeParse(listed);
-    if (!models.success)
-      throw new ChatGptError(
-        "ChatGPT 모델 목록을 확인하지 못했습니다. 다시 불러와 주세요.",
-      );
-    return models.data;
-  }
   async translator() {
-    const epoch = this.epoch,
-      selected = await this.credential();
+    const epoch = this.epoch;
+    await this.credential();
     this.requestCheck(epoch);
-    if (!selected.model)
-      throw new ChatGptError("설정에서 ChatGPT 번역 모델을 선택해 주세요.");
     return {
-      model: selected.model,
+      model: CHATGPT_TRANSLATION_MODEL,
       check: () => this.requestCheck(epoch),
       complete: async (instructions: string, input: string) => {
         this.requestCheck(epoch);
@@ -836,7 +754,7 @@ export class ChatGptClient {
                 Accept: "text/event-stream",
               },
               body: JSON.stringify({
-                model: selected.model,
+                model: CHATGPT_TRANSLATION_MODEL,
                 instructions,
                 input: [{ role: "user", content: input }],
                 store: false,

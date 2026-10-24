@@ -77,16 +77,7 @@ function setup() {
     if (url.endsWith("/revoke")) return new Response("");
     if (url.endsWith("/token")) return asJson(token());
     if (url.endsWith("/models"))
-      return asJson({
-        models: [
-          {
-            slug: "account-model",
-            display_name: "Available model",
-            visibility: "list",
-          },
-          { slug: "hidden-model", display_name: "Hidden", visibility: "hide" },
-        ],
-      });
+      throw new Error("A fixed model must not fetch a catalog");
     if (url.endsWith("/responses"))
       return stream([
         { type: "response.output_text.delta", delta: "번역 결과" },
@@ -145,7 +136,6 @@ beforeEach(() => vi.restoreAllMocks());
 it("returns a completed translation without waiting for the SSE connection or cancellation to finish", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   const cancelled = vi.fn(() => new Promise<void>(() => undefined));
   const original = f.provider.getMockImplementation()!;
   f.provider.mockImplementation(async (url, init) => {
@@ -185,7 +175,6 @@ it("returns a completed translation without waiting for the SSE connection or ca
 it("reads canonical completed output if text delta events were not delivered", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   f.provider.mockImplementationOnce(async () =>
     stream([
       {
@@ -210,7 +199,6 @@ it("reads canonical completed output if text delta events were not delivered", a
 it("preserves an SSE error code when optional error parameters are null", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   f.provider.mockImplementationOnce(async () =>
     stream([
       {
@@ -228,7 +216,6 @@ it("preserves an SSE error code when optional error parameters are null", async 
 it("uses canonical final text rather than an earlier partial delta", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   f.provider.mockImplementationOnce(async () =>
     stream([
       { type: "response.output_text.delta", delta: "부분 번역" },
@@ -268,7 +255,6 @@ it.each([
   async (response) => {
     const f = setup();
     await f.client.connect();
-    await f.client.setModel("account-model");
     f.provider.mockImplementationOnce(async () =>
       stream([
         { type: "response.output_text.delta", delta: "부분 번역" },
@@ -284,7 +270,6 @@ it.each([
 it("ignores unrelated typed deltas and reports a transport failure without exposing raw payloads", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   f.provider.mockImplementationOnce(async () =>
     stream([
       { type: "response.unrelated.delta", delta: { other: true } },
@@ -368,10 +353,10 @@ it("waits for a rotating refresh then revokes the replacement, blocking requests
         })
       : original(url, init),
   );
-  const reading = f.client.models().catch(() => undefined);
+  const reading = f.client.translator().catch(() => undefined);
   await vi.waitFor(() => expect(release).toBeTypeOf("function"));
   const leaving = f.client.disconnect(clientId);
-  await expect(f.client.models()).rejects.toThrow("변경");
+  await expect(f.client.translator()).rejects.toThrow("변경");
   release(
     asJson(
       token({
@@ -503,20 +488,16 @@ it("keeps identity-only sign-in but never invokes inference without a plan grant
   await expect(f.client.translator()).rejects.toThrow("구독 사용");
   expect(f.requests.some((r) => r.url.endsWith("/responses"))).toBe(false);
 });
-it("uses the account catalog and sends only the supported Responses contract, parsing split UTF-8 SSE to completion", async () => {
+it("uses fixed GPT-6 Luna without a catalog and parses split UTF-8 SSE to completion", async () => {
   const f = setup();
   await f.client.connect();
-  expect(await f.client.models()).toEqual([
-    { slug: "account-model", display_name: "Available model" },
-  ]);
-  await f.client.setModel("account-model");
   const translate = await f.client.translator();
   expect(await translate.complete("instructions", "input-data")).toBe(
     "번역 결과",
   );
   const r = f.requests.find((r) => r.url.endsWith("/responses"))!;
   expect(JSON.parse(r.init.body as string)).toEqual({
-    model: "account-model",
+    model: "gpt-6-luna",
     instructions: "instructions",
     input: [{ role: "user", content: "input-data" }],
     store: false,
@@ -527,76 +508,62 @@ it("uses the account catalog and sends only the supported Responses contract, pa
     "Authorization",
     "Bearer access-only-for-tests",
   );
+  expect(f.requests.some((r) => r.url.endsWith("/models"))).toBe(false);
 });
-it.each([true, false])(
-  "loads a catalog larger than the credential budget, with Content-Length: %s",
-  async (withLength) => {
+it.each([undefined, "gpt-6-astra", "gpt-6.1-sol", "obsolete-choice"])(
+  "uses Luna for existing registrations regardless of the legacy selection: %s",
+  async (model) => {
     const f = setup();
     await f.client.connect();
-    await f.client.setModel("previous-choice");
+    f.update({ model });
     const before = f.vault;
-    const payload = new TextEncoder().encode(
-      JSON.stringify({
-        models: [
-          {
-            visibility: "list",
-            slug: "second-model",
-            display_name: "두 번째 모델",
-            metadata: "부가 정보".repeat(100_000),
-          },
-          { visibility: "hide", metadata: "No picker fields required here" },
-          { slug: "not-for-display" },
-          {
-            visibility: "list",
-            slug: "first-model",
-            display_name: "첫 번째 모델",
-            capabilities: ["text"],
-          },
-        ],
-      }),
-    );
-    expect(payload.length).toBeGreaterThan(500_000);
-    const original = f.provider.getMockImplementation()!;
-    f.provider.mockImplementation(async (url, init) => {
-      if (!url.endsWith("/models")) return original(url, init);
-      let offset = 0;
-      return new Response(
-        new ReadableStream<Uint8Array>({
-          pull(controller) {
-            if (offset >= payload.length) return controller.close();
-            controller.enqueue(payload.slice(offset, offset + 16001));
-            offset += 16001;
-          },
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            ...(withLength ? { "Content-Length": String(payload.length) } : {}),
-          },
-        },
-      );
-    });
-    expect(await f.client.models()).toEqual([
-      { slug: "second-model", display_name: "두 번째 모델" },
-      { slug: "first-model", display_name: "첫 번째 모델" },
-    ]);
+    const translator = await f.client.translator();
+    expect(translator.model).toBe("gpt-6-luna");
+    expect(await translator.complete("instruction", "input")).toBe("번역 결과");
+    expect(f.requests.some((r) => r.url.endsWith("/models"))).toBe(false);
+    const calls = f.requests.filter((r) => r.url.endsWith("/responses"));
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0].init.body as string).model).toBe("gpt-6-luna");
     expect(f.vault).toEqual(before);
-    const request = f.requests.find((r) => r.url.endsWith("/models"))!;
-    expect(request.url).toBe(`${OPENAI_RESOURCE}/models`);
-    expect(request.init).toMatchObject({
-      credentials: "omit",
-      redirect: "error",
-      headers: { Authorization: "Bearer access-only-for-tests" },
-    });
-    expect(f.requests.some((r) => r.url.endsWith("/responses"))).toBe(false);
   },
 );
+it("reports unavailable Luna without trying a catalog, another model or another provider", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.update({ model: "gpt-6-astra" });
+  const before = f.vault;
+  f.provider.mockImplementationOnce(async () =>
+    asJson(
+      {
+        error: {
+          code: "model_not_found",
+          message: "Private provider diagnostic",
+        },
+      },
+      404,
+    ),
+  );
+  const translator = await f.client.translator();
+  await expect(
+    translator.complete("instruction", "input"),
+  ).rejects.toMatchObject({
+    status: 404,
+    code: "model_not_found",
+    message:
+      "이 ChatGPT 계정에서 GPT-6 Luna를 사용할 수 없습니다. 계정의 모델 이용 권한을 확인해 주세요.",
+  });
+  expect(f.vault).toEqual(before);
+  expect(f.requests.filter((r) => r.url.endsWith("/responses"))).toHaveLength(
+    1,
+  );
+  expect(f.requests.some((r) => r.url.endsWith("/models"))).toBe(false);
+});
 it.each(["header", "body"])(
-  "bounds oversized model catalogs by %s and cancels without waiting for native cancellation",
+  "keeps the credential byte limit and cancels oversized refreshes by %s",
   async (kind) => {
     const f = setup();
     await f.client.connect();
-    await f.client.setModel("previous-choice");
+    f.update({ expiresAt: 1 });
     const before = f.vault;
     const cancelled = vi.fn(() => new Promise<void>(() => undefined));
     f.provider.mockImplementationOnce(
@@ -606,86 +573,30 @@ it.each(["header", "body"])(
             start(controller) {
               controller.enqueue(
                 kind === "header"
-                  ? new TextEncoder().encode("{}")
-                  : new Uint8Array(8_000_001),
+                  ? new Uint8Array([123])
+                  : new Uint8Array(500_001),
               );
             },
             cancel: cancelled,
           }),
-          { headers: kind === "header" ? { "Content-Length": "8000001" } : {} },
+          { headers: kind === "header" ? { "Content-Length": "500001" } : {} },
         ),
     );
-    await expect(f.client.models()).rejects.toThrow(
-      "ChatGPT 모델 목록이 너무 큽니다.",
+    await expect(f.client.translator()).rejects.toThrow(
+      "ChatGPT 응답이 너무 큽니다.",
     );
     expect(cancelled).toHaveBeenCalledOnce();
     expect(f.vault).toEqual(before);
-  },
-);
-it("retains the smaller credential response budget when a catalog request needs token refresh", async () => {
-  const f = setup();
-  await f.client.connect();
-  f.update({ expiresAt: 1 });
-  const before = f.vault;
-  f.provider.mockImplementationOnce(
-    async () => new Response(" ".repeat(500_001)),
-  );
-  await expect(f.client.models()).rejects.toThrow(
-    "ChatGPT 응답이 너무 큽니다.",
-  );
-  expect(f.vault).toEqual(before);
-  expect(f.requests.some((r) => r.url.endsWith("/models"))).toBe(false);
-});
-it.each([
-  null,
-  { data: [] },
-  { models: {} },
-  { models: [{ visibility: "list", display_name: "Missing slug" }] },
-])(
-  "reports malformed catalogs without raw provider text: %j",
-  async (payload) => {
-    const f = setup();
-    await f.client.connect();
-    f.provider.mockImplementationOnce(async () => asJson(payload));
-    await expect(f.client.models()).rejects.toThrow(
-      "ChatGPT 모델 목록을 확인하지 못했습니다.",
+    expect(f.requests.some((r) => /\/(models|responses)$/.test(r.url))).toBe(
+      false,
     );
   },
 );
-it("rejects a stale catalog when the session changes during its download", async () => {
-  const f = setup();
-  await f.client.connect();
-  let release!: (response: Response) => void;
-  f.provider.mockImplementationOnce(
-    () =>
-      new Promise<Response>((resolve) => {
-        release = resolve;
-      }),
-  );
-  const reading = f.client.models();
-  const rejected = expect(reading).rejects.toThrow("연결이 변경");
-  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
-  await f.client.setModel("new-choice");
-  release(
-    asJson({
-      models: [
-        {
-          visibility: "list",
-          slug: "stale-choice",
-          display_name: "Old catalog",
-        },
-      ],
-    }),
-  );
-  await rejected;
-  expect(f.vault.registrations[0].model).toBe("new-choice");
-});
 it.each(["interrupted", "incomplete", "failed", "detail", "not-eligible"])(
   "preserves the source and fails without billing fallback on %s",
   async (kind) => {
     const f = setup();
     await f.client.connect();
-    await f.client.setModel("account-model");
     const original = f.provider.getMockImplementation()!;
     f.provider.mockImplementation(async (url, init) => {
       if (!url.endsWith("/responses")) return original(url, init);
@@ -731,7 +642,11 @@ it("serializes rotating refreshes and persists the new grant/token pair", async 
   await f.client.connect();
   f.update({ expiresAt: 1 });
   f.requests.length = 0;
-  await Promise.all([f.client.models(), f.client.models(), f.client.models()]);
+  await Promise.all([
+    f.client.translator(),
+    f.client.translator(),
+    f.client.translator(),
+  ]);
   expect(f.requests.filter((r) => r.url.endsWith("/token"))).toHaveLength(1);
   const refresh = new URLSearchParams(
     f.requests.find((r) => r.url.endsWith("/token"))!.init.body as string,
@@ -750,7 +665,7 @@ it.each(["invalid_grant", "refresh_token_reused", "temporary"])(
     f.provider.mockImplementationOnce(async () =>
       asJson({ error: code }, code === "temporary" ? 503 : 400),
     );
-    await expect(f.client.models()).rejects.toThrow();
+    await expect(f.client.translator()).rejects.toThrow();
     expect(f.vault.registrations[0].clientId).toBe(clientId);
     expect(!!f.vault.registrations[0].accessToken).toBe(code === "temporary");
   },
@@ -758,14 +673,12 @@ it.each(["invalid_grant", "refresh_token_reused", "temporary"])(
 it("disconnects locally, revokes the renewable session, retains registration and invalidates an existing translator", async () => {
   const f = setup();
   await f.client.connect();
-  await f.client.setModel("account-model");
   const translate = await f.client.translator();
   expect(await f.client.disconnect(clientId)).toBe(true);
   expect(f.vault.registrations[0]).toEqual({
     clientId,
     subject,
     scopes: [],
-    model: "account-model",
   });
   expect(f.requests.some((r) => r.url.endsWith("/revoke"))).toBe(true);
   await expect(translate.complete("instruction", "input")).rejects.toThrow(

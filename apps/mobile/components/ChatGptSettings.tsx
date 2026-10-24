@@ -12,20 +12,16 @@ import {
 import { getChatGptClient } from "@/lib/localFirst/chatgptNative";
 import {
   CHATGPT_USAGE,
+  CHATGPT_TRANSLATION_MODEL_NAME,
   OPENAI_RESOURCE,
   chatGptMessage,
 } from "@/lib/localFirst/chatgpt";
-import type { ChatGptAccount, ChatGptModel } from "@/lib/localFirst/chatgpt";
+import type { ChatGptAccount } from "@/lib/localFirst/chatgpt";
 import { translateSavedArticle } from "@/lib/localFirst/capture";
 
 export default function ChatGptSettings() {
   const [accounts, setAccounts] = useState<ChatGptAccount[]>([]);
   const [active, setActive] = useState<string>();
-  const [catalog, setCatalog] = useState<{
-    account: string;
-    models: ChatGptModel[];
-  }>();
-  const models = catalog && catalog.account === active ? catalog.models : [];
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [showConnection, setShowConnection] = useState(false);
@@ -100,9 +96,7 @@ export default function ChatGptSettings() {
         selected.planEnabled && (
           <Text accessibilityLiveRegion="polite">
             ChatGPT 로그인은 완료됐지만 번역 AI로 선택되지 않았습니다.{" "}
-            {selected.model
-              ? "‘ChatGPT로 번역하기’를 눌러 전환해 주세요."
-              : "아래에서 모델 목록을 불러오고 ‘번역에 사용’을 눌러 전환해 주세요."}
+            ‘ChatGPT로 번역하기’를 누르면 GPT-6 Luna를 사용합니다.
           </Text>
         )}
       <Button
@@ -122,18 +116,15 @@ export default function ChatGptSettings() {
         <Text>직접 설정한 API 사용</Text>
       </Button>
       <Button
-        disabled={
-          busy ||
-          !selected?.connected ||
-          !selected.planEnabled ||
-          !selected.model
-        }
+        disabled={busy || !selected?.connected || !selected.planEnabled}
         variant="plain"
         className="justify-start rounded-none border-b border-border px-1"
         accessibilityState={{ selected: provider === "chatgpt" }}
         onPress={() => {
           setLocalSetting("aiProvider", "chatgpt");
-          setNotice("앞으로 번역 요청에 ChatGPT 구독을 사용합니다.");
+          setNotice(
+            "앞으로 번역 요청에 ChatGPT 구독의 GPT-6 Luna를 사용합니다.",
+          );
         }}
       >
         <LocalIcon
@@ -142,6 +133,9 @@ export default function ChatGptSettings() {
         />
         <Text>ChatGPT로 번역하기</Text>
       </Button>
+      <Text className="text-sm text-muted-foreground">
+        ChatGPT 번역 모델: {CHATGPT_TRANSLATION_MODEL_NAME} · 고정
+      </Text>
       <Button
         variant="tonal"
         accessibilityState={{ expanded: showConnection }}
@@ -173,7 +167,7 @@ export default function ChatGptSettings() {
                 void run(async () => {
                   const client = getChatGptClient();
                   await client.connect();
-                  return "ChatGPT 계정을 연결했습니다. 모델 목록을 불러오고 ‘번역에 사용’을 눌러야 번역 AI가 바뀝니다.";
+                  return "ChatGPT 계정을 연결했습니다. ‘ChatGPT로 번역하기’를 누르면 GPT-6 Luna를 사용합니다.";
                 })
               }
             >
@@ -189,7 +183,7 @@ export default function ChatGptSettings() {
               onPress={() =>
                 void run(async () => {
                   await getChatGptClient().select(account.clientId);
-                  return "ChatGPT 계정을 선택했습니다. 모델 목록을 새로 불러와 주세요.";
+                  return "ChatGPT 계정을 선택했습니다. 번역 모델은 GPT-6 Luna로 고정됩니다.";
                 })
               }
             >
@@ -215,7 +209,7 @@ export default function ChatGptSettings() {
                       selected.clientId,
                       !selected.planEnabled,
                     );
-                    return "ChatGPT 연결을 갱신했습니다. 모델 목록을 불러와 주세요.";
+                    return "ChatGPT 연결을 갱신했습니다. 번역 모델은 GPT-6 Luna로 고정됩니다.";
                   })
                 }
               >
@@ -229,85 +223,36 @@ export default function ChatGptSettings() {
                 <>
                   <Button
                     variant="secondary"
-                    disabled={busy}
+                    disabled={busy || provider !== "chatgpt"}
                     onPress={() =>
                       void run(async () => {
-                        const values = await getChatGptClient().models();
-                        setCatalog({
-                          account: selected.clientId,
-                          models: values,
-                        });
-                        return values.length
-                          ? "번역에 사용할 모델을 선택해 주세요."
-                          : "이 계정에서 사용할 수 있는 모델이 없습니다.";
+                        const translator =
+                          await getChatGptClient().translator();
+                        const result = await translateSavedArticle(
+                          "Translation test",
+                          "This is a test.",
+                          "https://mykeep.invalid/translation-test",
+                          {
+                            endpoint: OPENAI_RESOURCE,
+                            model: translator.model,
+                          },
+                          undefined,
+                          undefined,
+                          translator.complete,
+                        );
+                        translator.check();
+                        return `번역 연결을 확인했습니다: ${result.body}`;
                       })
                     }
                   >
-                    <Text>사용 가능한 모델 불러오기</Text>
+                    <Text>ChatGPT 번역 테스트</Text>
                   </Button>
-                  {!!selected.model && (
-                    <Text>
-                      선택한 모델:{" "}
-                      {models.find((m) => m.slug === selected.model)
-                        ?.display_name ?? selected.model}
-                    </Text>
-                  )}
-                  {models.map((model) => (
-                    <Button
-                      key={model.slug}
-                      disabled={busy}
-                      variant={
-                        provider === "chatgpt" && model.slug === selected.model
-                          ? "primary"
-                          : "secondary"
-                      }
-                      onPress={() =>
-                        void run(async () => {
-                          await getChatGptClient().setModel(model.slug);
-                          setLocalSetting("aiProvider", "chatgpt");
-                          return "번역 AI를 ChatGPT로 바꿨습니다. 앞으로 번역 요청에 ChatGPT 구독을 사용합니다.";
-                        })
-                      }
-                    >
-                      <Text>{model.display_name} · 번역에 사용</Text>
-                    </Button>
-                  ))}
-                  {!!selected.model && (
-                    <>
-                      <Button
-                        variant="secondary"
-                        disabled={busy || provider !== "chatgpt"}
-                        onPress={() =>
-                          void run(async () => {
-                            const translator =
-                              await getChatGptClient().translator();
-                            const result = await translateSavedArticle(
-                              "Translation test",
-                              "This is a test.",
-                              "https://mykeep.invalid/translation-test",
-                              {
-                                endpoint: OPENAI_RESOURCE,
-                                model: translator.model,
-                              },
-                              undefined,
-                              undefined,
-                              translator.complete,
-                            );
-                            translator.check();
-                            return `번역 연결을 확인했습니다: ${result.body}`;
-                          })
-                        }
-                      >
-                        <Text>ChatGPT 번역 테스트</Text>
-                      </Button>
-                      <Text>
-                        {provider !== "chatgpt" &&
-                          "번역 AI로 ChatGPT를 선택하면 테스트할 수 있습니다. "}
-                        짧은 예문으로 번역을 확인하며 ChatGPT 구독 사용량을
-                        소모합니다.
-                      </Text>
-                    </>
-                  )}
+                  <Text>
+                    {provider !== "chatgpt" &&
+                      "번역 AI로 ChatGPT를 선택하면 테스트할 수 있습니다. "}
+                    짧은 예문으로 번역을 확인하며 ChatGPT 구독 사용량을
+                    소모합니다.
+                  </Text>
                 </>
               )}
               {selected.connected && (
