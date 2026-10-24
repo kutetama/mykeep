@@ -1,3 +1,12 @@
+import {
+  IMAGE_BUDGET,
+  IMAGE_SOURCE_LIMIT,
+  IMAGE_DOWNLOAD_BUDGET,
+  imageUrl,
+  imageSize,
+  storedImageSchema,
+} from "./images";
+import type { ImageLibrary, ImageOptimizer } from "./images";
 import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import { extractDocument, safeUrl, xDocument } from "./extract";
@@ -11,6 +20,7 @@ export async function request(
   url: string,
   init: RequestInit = {},
   timeout = 30000,
+  limit = 4_000_000,
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -21,10 +31,10 @@ export async function request(
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("네트워크 요청을 완료하지 못했습니다.");
-    if (Number(response.headers.get("content-length")) > 4_000_000)
+    if (Number(response.headers.get("content-length")) > limit)
       throw new Error("파일이 너무 큽니다.");
     const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > 4_000_000) throw new Error("파일이 너무 큽니다.");
+    if (buffer.byteLength > limit) throw new Error("파일이 너무 큽니다.");
     return {
       bytes: new Uint8Array(buffer),
       type: response.headers.get("content-type") ?? "",
@@ -198,6 +208,7 @@ export async function captureOnDevice(
   url: string,
   progress: (s: string) => void,
   transport = request,
+  optimize: ImageOptimizer = async (value) => value,
 ) {
   progress("본문을 가져오는 중");
   const normalized = safeUrl(url);
@@ -221,23 +232,42 @@ export async function captureOnDevice(
     ? xDocument(JSON.parse(decoder(response.bytes)))
     : decoder(response.bytes);
   const document = extractDocument(html, safeUrl(response.url) ?? normalized);
-  let bytes = 0;
+  let bytes = 0,
+    downloaded = 0;
+  const images: ImageLibrary = {};
+  const cached = new Map<string, string>();
   for (let i = 0; i < document.images.length; i++) {
-    progress(`이미지를 폰에 저장하는 중 · ${i + 1}/${document.images.length}`);
+    progress(`이미지 압축·저장 중 · ${i + 1}/${document.images.length}`);
     const image = document.images[i];
-    if (!image.attribs.src) throw new Error("이미지 주소를 찾지 못했습니다.");
-    if (image.attribs.src.startsWith("data:"))
-      bytes += Math.ceil(image.attribs.src.length * 0.75);
-    else {
-      const response = await transport(image.attribs.src);
-      bytes += response.bytes.length;
-      const type = rasterType(response.bytes);
-      image.attribs.src = `data:image/${type};base64,${base64(response.bytes)}`;
+    const source = image.attribs.src;
+    if (!source) throw new Error("이미지 주소를 찾지 못했습니다.");
+    const reused = cached.get(source);
+    if (reused) {
+      image.attribs.src = imageUrl(reused);
+      continue;
     }
-    if (bytes > 1_300_000)
+    let data = source;
+    if (!source.startsWith("data:")) {
+      const response = await transport(source, {}, 30000, IMAGE_SOURCE_LIMIT);
+      if (response.bytes.length > IMAGE_SOURCE_LIMIT)
+        throw new Error("이미지 한 장이 20MB를 넘었습니다.");
+      downloaded += response.bytes.length;
+      if (downloaded > IMAGE_DOWNLOAD_BUDGET)
+        throw new Error("한 글의 이미지 다운로드가 128MB를 넘었습니다.");
+      data = `data:image/${rasterType(response.bytes)};base64,${base64(response.bytes)}`;
+    }
+    if (imageSize(data) > IMAGE_SOURCE_LIMIT)
+      throw new Error("이미지 한 장이 20MB를 넘었습니다.");
+    const saved = storedImageSchema.parse(await optimize(data));
+    bytes += imageSize(saved);
+    if (bytes > IMAGE_BUDGET)
       throw new Error(
-        "이미지 합계가 현재 모바일 저장 한도 1.3MB를 넘었습니다. 링크는 보관했습니다.",
+        "압축 후 이미지 합계가 20MB를 넘었습니다. 링크는 보관했습니다. 저장 화질을 바꿔 다시 시도해 주세요.",
       );
+    const id = `image_${Object.keys(images).length}`;
+    images[id] = saved;
+    cached.set(source, id);
+    image.attribs.src = imageUrl(id);
   }
   const body = document.markdown();
   if (body.length > 2_000_000)
@@ -245,6 +275,7 @@ export async function captureOnDevice(
   return {
     title: document.title.data.slice(0, 2000),
     body,
+    images,
     original: true as const,
     translation: undefined,
   };

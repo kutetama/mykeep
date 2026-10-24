@@ -268,9 +268,11 @@ export class GoogleDriveClient {
     } while (page);
     return files;
   }
-  async getText(fileId: string) {
+  async getText(fileId: string, limit = 8_000_000) {
     zDriveId.parse(fileId);
-    return this.request(`drive/v3/files/${fileId}?alt=media`);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 40 * 1024 * 1024)
+      throw new DriveError("too_large");
+    return this.request(`drive/v3/files/${fileId}?alt=media`, {}, limit);
   }
   async write(input: {
     id?: string;
@@ -279,10 +281,18 @@ export class GoogleDriveClient {
     mimeType: string;
     content: string;
     properties: Record<string, string>;
+    contentLimit?: number;
   }) {
     zDriveId.parse(input.parent);
     if (input.id) zDriveId.parse(input.id);
-    if (input.content.length > 4_000_000) throw new DriveError("too_large");
+    const limit = input.contentLimit ?? 4_000_000;
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 40 * 1024 * 1024 ||
+      input.content.length > limit
+    )
+      throw new DriveError("too_large");
     const boundary = `mykeep_${Math.random().toString(36).slice(2)}_${Date.now()}`;
     const metadata = {
       name: input.name,

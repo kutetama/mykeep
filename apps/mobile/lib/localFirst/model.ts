@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageLibrarySchema } from "./images";
 
 export const localRecordSchema = z.object({
   schema: z.literal(1),
@@ -19,6 +20,7 @@ export const localRecordSchema = z.object({
     })
     .nullable(),
   body: z.string().max(2_000_000),
+  images: imageLibrarySchema.optional(),
   original: z.literal(true).optional(),
   libraryGeneration: z.literal("original-v2").optional(),
   translation: z
@@ -80,7 +82,8 @@ export function nextRecord(
 ) {
   return localRecordSchema.parse({
     ...previous,
-    ...((patch.body !== undefined && patch.body !== previous.body) ||
+    ...((patch.images !== undefined && patch.images !== previous.images) ||
+    (patch.body !== undefined && patch.body !== previous.body) ||
     (patch.title !== undefined && patch.title !== previous.title) ||
     (patch.url !== undefined && patch.url !== previous.url)
       ? { translation: undefined }

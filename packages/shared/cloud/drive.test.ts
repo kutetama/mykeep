@@ -22,6 +22,38 @@ const errorResponse = (
   );
 
 describe("Drive recovery", () => {
+  it("allows a larger device record only with an explicit bounded limit", async () => {
+    const content = "a".repeat(9_000_000);
+    const fetcher = vi.fn(async () => new Response(content));
+    const drive = new GoogleDriveClient(async () => "token", fetcher, timing());
+    await expect(drive.getText("article")).rejects.toMatchObject({
+      code: "too_large",
+    });
+    expect((await drive.getText("article", 36 * 1024 * 1024)).length).toBe(
+      content.length,
+    );
+    await expect(
+      drive.getText("article", 100 * 1024 * 1024),
+    ).rejects.toMatchObject({ code: "too_large" });
+    const writer = new GoogleDriveClient(
+      async () => "token",
+      vi.fn(async () => Response.json({ id: "file" })),
+      timing(),
+    );
+    const record = {
+      parent: "folder",
+      name: "clip.json",
+      mimeType: "application/json",
+      properties: {},
+      content: "a".repeat(5_000_000),
+    };
+    await expect(writer.write(record)).rejects.toMatchObject({
+      code: "too_large",
+    });
+    await expect(
+      writer.write({ ...record, contentLimit: 36 * 1024 * 1024 }),
+    ).resolves.toEqual({ id: "file" });
+  });
   it("recovers a stalled body even when the native transport ignores abort", async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;

@@ -6,6 +6,7 @@ export const EMPTY_CLIP: Partial<RecordFields> = {
   title: "삭제한 글",
   url: null,
   body: "",
+  images: undefined,
   translation: undefined,
   summary: "",
   note: "",

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { renderImages } from "./localFirst/images";
 import { mergeHeads, nextRecord, searchLocal } from "./localFirst/model";
 import type { LocalRecord } from "./localFirst/model";
 import { syncDeviceLibrary } from "./localFirst/sync";
@@ -168,10 +169,20 @@ describe("device authoritative library", () => {
         local = mergeHeads([...local, ...r]);
       },
     });
+    const changedRemote = nextRecord(a, { note: "remote edit" }, randomUUID());
+    const remoteContent = JSON.stringify(changedRemote);
+    await drive.write({
+      content: remoteContent,
+      properties: {
+        mykeepDeviceRecord: "1",
+        revision: changedRemote.revision,
+        sha256: await hash(remoteContent),
+      },
+    });
     const deleted = nextRecord(a, { deleted: true }, randomUUID());
     drive.getText.mockImplementation(async () => {
       local = [deleted];
-      return JSON.stringify(a);
+      return remoteContent;
     });
     await syncDeviceLibrary({
       drive: {
@@ -187,7 +198,8 @@ describe("device authoritative library", () => {
         local = mergeHeads([...local, ...r]);
       },
     }).catch(() => undefined);
-    expect(local).toEqual([deleted]);
+    expect(local.some((r) => r.revision === deleted.revision)).toBe(true);
+    expect(local.some((r) => r.revision === a.revision)).toBe(false);
   });
 });
 describe("phone capture", () => {
@@ -255,9 +267,15 @@ describe("phone capture", () => {
     );
     expect(translated.body).toContain("한국어");
     expect(translated.body).toContain("secretCode()");
-    expect(translated.body).toContain("data:image/png;base64,");
+    expect(renderImages(translated.body, result.images)).toContain(
+      "data:image/png;base64,",
+    );
+    expect(translated.body).not.toContain("data:image/");
     expect(result.body).toContain("secretCode()");
-    expect(result.body).toContain("data:image/png;base64,");
+    expect(renderImages(result.body, result.images)).toContain(
+      "data:image/png;base64,",
+    );
+    expect(result.body).toContain("https://mykeep.invalid/images/image_0");
     expect(translated.body).not.toContain("complete source paragraph");
     expect(result.body).toContain("complete source paragraph");
     expect(calls).toContain("https://example.com/image.png");
@@ -362,10 +380,11 @@ it("restores original and optional translation together through Drive, and searc
     original: true as const,
     libraryGeneration: "original-v2" as const,
     title: "Source title",
-    body: "Saved English prose",
+    body: "Saved English prose\n\n![image](https://mykeep.invalid/images/image_0)",
+    images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
     translation: {
       title: "저장한 제목",
-      body: "한글 번역문",
+      body: "한글 번역문\n\n![image](https://mykeep.invalid/images/image_0)",
       model: "test",
       translatedAt: 1,
     },
@@ -414,4 +433,44 @@ it("invalidates a saved translation when its source changes, but keeps it for no
   expect(
     nextRecord(a, { url: "https://example.com/new" }, randomUUID()).translation,
   ).toBeUndefined();
+});
+
+it("continues a large library restore in bounded batches without downloading received revisions again", async () => {
+  const { drive } = fakeDrive();
+  const records = [
+    record(),
+    { ...record(), id: "another" },
+    { ...record(), id: "third" },
+  ];
+  for (const r of records) {
+    const content = JSON.stringify(r);
+    await drive.write({
+      content,
+      properties: {
+        mykeepDeviceRecord: "1",
+        revision: r.revision,
+        sha256: await hash(content),
+      },
+    });
+  }
+  let local: LocalRecord[] = [];
+  const options = {
+    drive,
+    folders: ["folder"],
+    hash,
+    downloadBudget: JSON.stringify(records[0]).length + 10,
+    getLocal: () => local,
+    commit: (r: LocalRecord[]) => {
+      local = mergeHeads([...local, ...r]);
+    },
+  };
+  expect((await syncDeviceLibrary(options)).hasMore).toBe(true);
+  expect(local).toHaveLength(1);
+  expect((await syncDeviceLibrary(options)).hasMore).toBe(true);
+  expect(local).toHaveLength(2);
+  expect((await syncDeviceLibrary(options)).hasMore).toBe(false);
+  expect(local).toHaveLength(3);
+  drive.getText.mockClear();
+  await syncDeviceLibrary(options);
+  expect(drive.getText).not.toHaveBeenCalled();
 });

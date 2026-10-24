@@ -40,6 +40,9 @@ const zSettingsSchema = z.object({
   apiKeyId: z.string().optional(),
   address: z.string().optional().default(BRAND.defaultServer),
   imageQuality: z.number().optional().default(0.2),
+  captureImageMode: z
+    .enum(["balanced", "clear", "original"])
+    .default("balanced"),
   theme: z.enum(["light", "dark", "system"]).optional().default("system"),
   defaultBookmarkView: z
     .enum(["reader", "browser", "externalBrowser"])
@@ -79,6 +82,7 @@ const useSettings = create<AppSettingsState>((set, get) => ({
     settings: {
       address: BRAND.defaultServer,
       imageQuality: 0.2,
+      captureImageMode: "balanced",
       theme: "system",
       defaultBookmarkView: "reader",
       bookmarkLayout: "list",

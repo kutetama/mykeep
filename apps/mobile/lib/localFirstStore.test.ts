@@ -17,6 +17,16 @@ vi.mock("react-native-mmkv", () => ({
     remove: (key: string) => mocks.values.delete(`${id}/${key}`),
   }),
 }));
+vi.mock("./localFirst/imageNative", () => ({
+  optimizeImage: async (value: string) => value,
+}));
+vi.mock("./settings", () => ({
+  useSettings: {
+    getState: () => ({
+      settings: { settings: { captureImageMode: "balanced" } },
+    }),
+  },
+}));
 vi.mock("expo-crypto", () => ({ randomUUID: () => randomUUID() }));
 vi.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: {},
@@ -166,6 +176,7 @@ it("deletes content and every known conflict branch, keeps settings, and does no
   const ready = editLocal(a, {
     title: "Source title",
     body: "Original prose",
+    images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
     original: true,
     state: "ready",
     translation: {
@@ -185,6 +196,7 @@ it("deletes content and every known conflict branch, keeps settings, and does no
   expect(localRecords().filter((r) => r.id === a.id)).toHaveLength(2);
   expect(deleteLocal(a.id)).toBe(true);
   expect(localRecords()[0].translation).toBeUndefined();
+  expect(localRecords()[0].images).toBeUndefined();
   expect(localRecords()[0]).toMatchObject({
     deleted: true,
     body: "",

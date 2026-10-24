@@ -54,6 +54,16 @@ export default function LocalPreferences() {
   return (
     <View className="gap-5">
       <Text className="text-xl font-semibold">화면 · 읽기 설정</Text>
+      {choices("가져올 이미지 화질", "captureImageMode", [
+        ["balanced", "균형"],
+        ["clear", "글자 선명하게"],
+        ["original", "원본 유지"],
+      ])}
+      <Text>
+        균형: 가로 최대 2048px · 글자 선명하게: 최대 3072px. 작은 이미지와 GIF는
+        유지합니다. 새로 가져오는 글부터 적용하며, 이미지 합계는 글당
+        20MB입니다.
+      </Text>
       {choices("화면 테마", "theme", [
         ["system", "시스템"],
         ["light", "밝게"],

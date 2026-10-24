@@ -436,6 +436,9 @@ importers:
       expo-image:
         specifier: ~57.0.5
         version: 57.0.5(expo@57.0.25)(react-native-web@0.21.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-native@0.86.3(patch_hash=7d74c7fbd33e9f3f3f8a8ba47a013acfc098948e39c7faab1232e6edca358ac1)(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)
+      expo-image-manipulator:
+        specifier: 57.0.20
+        version: 57.0.20(expo@57.0.25)
       expo-image-picker:
         specifier: ~57.0.20
         version: 57.0.20(expo@57.0.25)
@@ -17047,6 +17050,12 @@ packages:
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
+
+  expo-image-manipulator@57.0.20:
+    resolution:
+      integrity: sha512-LyuoLOJVNWNVEOABqcNCHrAiTtaRQm3usJMK4veG1hnglmt85eSuQTgUaug2TdUyAwGDJbdee4Iif+toTQwNgA==
+    peerDependencies:
+      expo: "*"
 
 snapshots:
 
@@ -35061,3 +35070,8 @@ snapshots:
       use-sync-external-store: 1.5.0(react@19.2.3)
 
   zwitch@2.0.4: {}
+
+  expo-image-manipulator@57.0.20(expo@57.0.25):
+    dependencies:
+      expo: 57.0.25(6b33b2113934110f2459ad3be3e8fb0f)
+      expo-image-loader: 57.0.1(expo@57.0.25)

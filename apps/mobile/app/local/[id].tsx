@@ -291,6 +291,7 @@ function Reader({ record }: { record: LocalRecord }) {
       {!!error && <Text className="text-destructive">{error}</Text>}
       {!!record.body && (
         <GroupMarkdown
+          images={record.images}
           fontSize={settings.readerFontSize ?? 17}
           lineHeight={
             (settings.readerFontSize ?? 17) *

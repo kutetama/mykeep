@@ -123,7 +123,7 @@ export default function LocalSettings() {
             onPress={() =>
               void run(async () => {
                 const result = await syncLocalDrive();
-                return `동기화 완료 · ${result.uploaded}개 업로드${result.conflicts ? ` · ${result.conflicts}개 다른 수정본 보존` : ""}`;
+                return `${result.hasMore ? "일부 동기화 · 나머지는 이어 받습니다" : "동기화 완료"} · ${result.uploaded}개 업로드${result.conflicts ? ` · ${result.conflicts}개 다른 수정본 보존` : ""}`;
               })
             }
           >
@@ -196,8 +196,9 @@ export default function LocalSettings() {
       </Text>
       <Text>
         본문·코드·이미지는 폰에 함께 저장됩니다. 별도의 오프라인 다운로드는
-        필요하지 않습니다. 이미지는 사이트가 제공한 파일로 저장하며, 서버에
-        이미지를 올리던 품질 설정은 사용하지 않습니다.
+        필요하지 않습니다. 이미지는 선택한 화질로 폰에서 압축해 저장합니다.
+        이미지 합계는 글당 20MB이며, 원문과 번역문이 같은 이미지 파일을
+        공유합니다.
       </Text>
       <Button
         variant="secondary"

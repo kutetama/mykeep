@@ -1,5 +1,7 @@
 import { Linking, View } from "react-native";
-import Markdown from "react-native-markdown-display";
+import Markdown, { renderRules } from "react-native-markdown-display";
+import { imageSource } from "@/lib/localFirst/images";
+import type { ImageLibrary } from "@/lib/localFirst/images";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
@@ -46,16 +48,39 @@ export function GroupMarkdown({
   fontSize = 17,
   lineHeight = 28,
   fontFamily,
+  images,
 }: {
   children: string;
   fontSize?: number;
   lineHeight?: number;
   fontFamily?: string;
+  images?: ImageLibrary;
 }) {
   const { colors } = useColorScheme();
   return (
     <View>
       <Markdown
+        rules={
+          images
+            ? {
+                image: (node, children, parent, styles, allowed, fallback) =>
+                  renderRules.image?.(
+                    {
+                      ...node,
+                      attributes: {
+                        ...node.attributes,
+                        src: imageSource(String(node.attributes.src), images),
+                      },
+                    },
+                    children,
+                    parent,
+                    styles,
+                    allowed,
+                    fallback,
+                  ),
+              }
+            : undefined
+        }
         style={{
           body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
           link: { color: colors.primary },

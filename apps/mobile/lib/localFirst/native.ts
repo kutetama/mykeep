@@ -7,6 +7,8 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "../secureStorage";
 import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
 import { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
+import { optimizeImage } from "./imageNative";
+import { useSettings } from "../settings";
 import { captureOnDevice, translateSavedArticle } from "./capture";
 import type { AiSettings } from "./capture";
 import type { LocalRecord } from "./model";
@@ -74,9 +76,15 @@ export function processLocalQueue(active: () => boolean = () => true) {
       if (!record?.url) break;
       attempted.add(record.id);
       try {
-        const result = await captureOnDevice(record.url, (value) => {
-          if (currentAccount()) report(value);
-        });
+        const mode = useSettings.getState().settings.settings.captureImageMode;
+        const result = await captureOnDevice(
+          record.url,
+          (value) => {
+            if (currentAccount()) report(value);
+          },
+          undefined,
+          (data) => optimizeImage(data, mode ?? "balanced"),
+        );
         if (!currentAccount()) return;
         // Preserve edits made while awaiting the network; do not revive deletes.
         for (const current of localRecords().filter(
@@ -127,6 +135,7 @@ export function translateLocalRecord(
         r.original &&
         r.state === "ready" &&
         r.body === record.body &&
+        JSON.stringify(r.images) === JSON.stringify(record.images) &&
         r.title === record.title &&
         r.url === record.url,
     );
@@ -236,7 +245,12 @@ export function syncLocalDrive() {
     });
     check();
     setLocalSetting("driveLastSync", new Date().toISOString());
-    setLocalSetting("driveSyncError", "");
+    setLocalSetting(
+      "driveSyncError",
+      resultSync.hasMore
+        ? "일부 자료를 받았습니다. 다음 동기화에서 이어 받습니다."
+        : "",
+    );
     return resultSync;
   })()
     .catch((error: unknown) => {
