@@ -193,6 +193,45 @@ it("does not expose raw network error text or auto-switch AI after failure", asy
   expect(screen.queryByText(/sensitive provider/)).toBeNull();
   expect(mock.provider).toBe("custom");
 });
+it("retries model loading after a size error without reconnecting or changing the provider/model", async () => {
+  mock.provider = "none";
+  mock.active = "oaiapp_test";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "test account",
+      connected: true,
+      planEnabled: true,
+      model: "previous-choice",
+    },
+  ];
+  mock.models.mockRejectedValueOnce(
+    new ChatGptError(
+      "ChatGPT 모델 목록이 너무 큽니다. 잠시 후 다시 불러와 주세요.",
+    ),
+  );
+  render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  await waitFor(() =>
+    expect(screen.getByText("사용 가능한 모델 불러오기")).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByText("사용 가능한 모델 불러오기"));
+  await waitFor(() =>
+    expect(screen.getByText(/ChatGPT 모델 목록이 너무 큽니다/)).toBeTruthy(),
+  );
+  expect(screen.getByText("선택한 모델: previous-choice")).toBeTruthy();
+  fireEvent.click(screen.getByText("사용 가능한 모델 불러오기"));
+  await waitFor(() =>
+    expect(screen.getByText("Available model · 번역에 사용")).toBeTruthy(),
+  );
+  expect(screen.queryByText(/ChatGPT 모델 목록이 너무 큽니다/)).toBeNull();
+  expect(mock.models).toHaveBeenCalledTimes(2);
+  expect(mock.provider).toBe("none");
+  expect(mock.accounts[0].model).toBe("previous-choice");
+  expect(mock.connect).not.toHaveBeenCalled();
+  expect(mock.setModel).not.toHaveBeenCalled();
+  expect(mock.complete).not.toHaveBeenCalled();
+});
 it("tests a selected ChatGPT model with the real article translation path only after a press", async () => {
   mock.provider = "chatgpt";
   mock.active = "oaiapp_test";

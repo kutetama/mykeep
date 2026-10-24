@@ -3,6 +3,9 @@ import { z } from "zod";
 export const OPENAI_ISSUER = "https://auth.openai.com";
 export const OPENAI_RESOURCE = "https://api.openai.com/v1";
 export const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
+// Account catalogs include metadata beyond the fields used by the model picker.
+// Keep this separate from the smaller credential/discovery response budget.
+const MODEL_CATALOG_LIMIT = 8_000_000;
 const SCOPES =
   "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const issuedId = z
@@ -134,26 +137,32 @@ export function chatGptMessage(error: unknown) {
 }
 
 // Bounded decoding also covers token/JWKS errors and malformed/unterminated SSE.
-async function readText(response: Response, limit: number) {
-  if (Number(response.headers.get("content-length")) > limit)
-    throw new ChatGptError("ChatGPT 응답이 너무 큽니다.");
-  if (!response.body) return "";
-  const reader = response.body.getReader();
+async function readText(
+  response: Response,
+  limit: number,
+  tooLargeMessage = "ChatGPT 응답이 너무 큽니다.",
+) {
+  const reader = response.body?.getReader();
   const decoder = new TextDecoder();
   let text = "",
     size = 0;
   try {
+    if (Number(response.headers.get("content-length")) > limit)
+      throw new ChatGptError(tooLargeMessage);
+    if (!reader) return "";
     for (;;) {
       const part = await reader.read();
       if (part.done) return text + decoder.decode();
       size += part.value.byteLength;
-      if (size > limit) throw new ChatGptError("ChatGPT 응답이 너무 큽니다.");
+      if (size > limit) throw new ChatGptError(tooLargeMessage);
       text += decoder.decode(part.value, { stream: true });
     }
   } finally {
     // Some native streams keep cancellation pending until the transport closes.
-    void reader.cancel().catch(() => undefined);
-    reader.releaseLock();
+    if (reader) {
+      void reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
   }
 }
 const json = (text: string): unknown => {
@@ -243,8 +252,15 @@ export class ChatGptClient {
   private async http(
     url: string,
     init: RequestInit = {},
-    limit = 500_000,
-    timeout = 30000,
+    {
+      limit = 500_000,
+      timeout = 30000,
+      tooLargeMessage = undefined,
+    }: {
+      limit?: number;
+      timeout?: number;
+      tooLargeMessage?: string;
+    } = {},
   ) {
     this.check();
     const controller = new AbortController();
@@ -256,7 +272,7 @@ export class ChatGptClient {
         redirect: "error",
         signal: controller.signal,
       });
-      const data = json(await readText(response, limit));
+      const data = json(await readText(response, limit, tooLargeMessage));
       if (!response.ok)
         throw failure(response.status, data, requestId(response));
       return data;
@@ -575,8 +591,7 @@ export class ChatGptClient {
                 await this.http(
                   `${OPENAI_ISSUER}/.well-known/openid-configuration`,
                   {},
-                  500_000,
-                  5000,
+                  { timeout: 5000 },
                 ),
               );
             const target = new URL(discovery.revocation_endpoint);
@@ -599,8 +614,7 @@ export class ChatGptClient {
                   client_id: clientId,
                 }).toString(),
               },
-              500_000,
-              5000,
+              { timeout: 5000 },
             );
             revoked = true;
             break;
@@ -755,25 +769,43 @@ export class ChatGptClient {
     const epoch = this.epoch,
       credential = await this.credential();
     this.requestCheck(epoch);
-    const data = z
-      .object({
-        models: z.array(
-          z.object({
-            visibility: z.string(),
-            slug: z.string().min(1),
-            display_name: z.string(),
-          }),
-        ),
-      })
-      .parse(
-        await this.http(`${OPENAI_RESOURCE}/models`, {
-          headers: { Authorization: `Bearer ${credential.accessToken}` },
-        }),
-      );
+    const raw = await this.http(
+      `${OPENAI_RESOURCE}/models`,
+      { headers: { Authorization: `Bearer ${credential.accessToken}` } },
+      {
+        limit: MODEL_CATALOG_LIMIT,
+        tooLargeMessage:
+          "ChatGPT 모델 목록이 너무 큽니다. 잠시 후 다시 불러와 주세요.",
+      },
+    );
     this.requestCheck(epoch);
-    return data.models
-      .filter((m) => m.visibility === "list")
-      .map(({ slug, display_name }) => ({ slug, display_name }));
+    const catalog = z.object({ models: z.array(z.unknown()) }).safeParse(raw);
+    if (!catalog.success)
+      throw new ChatGptError(
+        "ChatGPT 모델 목록을 확인하지 못했습니다. 다시 불러와 주세요.",
+      );
+    // Follow the account catalog's display flag and ordering. Ignore hidden
+    // entries before validating picker fields; their metadata may differ.
+    const listed = catalog.data.models.filter(
+      (m) =>
+        m &&
+        typeof m === "object" &&
+        "visibility" in m &&
+        m.visibility === "list",
+    );
+    const models = z
+      .array(
+        z.object({
+          slug: z.string().min(1),
+          display_name: z.string(),
+        }),
+      )
+      .safeParse(listed);
+    if (!models.success)
+      throw new ChatGptError(
+        "ChatGPT 모델 목록을 확인하지 못했습니다. 다시 불러와 주세요.",
+      );
+    return models.data;
   }
   async translator() {
     const epoch = this.epoch,

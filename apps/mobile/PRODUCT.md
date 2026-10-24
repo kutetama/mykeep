@@ -37,7 +37,9 @@ Android 공유 메뉴 또는 앱의 링크·메모 입력에서 시작한다. �
 
 ## Evidence on Hand
 
-현재 후보는 Android 0.5.9 / versionCode22이다. X 아티클 안의 첨부 글 수집을 추가했으며, 실제 공개 글의 문단 101개·코드 블록 12개·첨부 글 3개·이미지와 영상 미리보기 11장을 확인했다. 동영상 파일은 저장하지 않고 온라인 재생 링크와 안내를 남긴다. 253개 자동 테스트와 TypeScript·변경 소스 lint/format을 통과했다. 기능 근거는 `app/local/`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다.
+현재 후보는 Android 0.5.10 / versionCode23이다. ChatGPT 모델 목록이 인증 응답용 500KB 제한 때문에 실패하던 경로를 수정했다. 모델 목록에는 별도 8MB 한도를 적용하고 표시 가능한 모델의 이름과 식별자만 화면에 전달한다. 1.3MB 가상 목록으로 이전 오류와 수정 성공을 비교했으며 264개 자동 테스트와 TypeScript·변경 소스 lint/format을 통과했다. 실제 사용자 계정 조회·번역 성공을 확인한 것으로 확대 해석하지 않는다. 기능 근거는 `app/local/`, `components/LocalPreferences.tsx`, `components/ChatGptSettings.tsx`, `../../docs/ANDROID_APP.md`에 있다.
+
+0.5.9에서는 X 아티클 안의 첨부 글 수집을 추가했으며, 실제 공개 글의 문단 101개·코드 블록 12개·첨부 글 3개·이미지와 영상 미리보기 11장을 확인했다. 동영상 파일은 저장하지 않고 온라인 재생 링크와 안내를 남긴다.
 
 0.5.8 디자인 검수에서는 실제 제품 컴포넌트를 사용하는 격리된 예시 계정 번들로 Android 에뮬레이터의 밝은/어두운 화면, 320dp와 글자1.3배, 검색·저장·삭제·오프라인 이미지·읽기 위치 복원을 점검했다. 실제 휴대폰·Google/Drive/ChatGPT 인증 성공이나 물리 FPS 검증으로 확대 해석하지 않는다. 디자인 검수 범위는 `../../design-qa.md`에 기록했다.
 

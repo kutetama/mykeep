@@ -528,6 +528,158 @@ it("uses the account catalog and sends only the supported Responses contract, pa
     "Bearer access-only-for-tests",
   );
 });
+it.each([true, false])(
+  "loads a catalog larger than the credential budget, with Content-Length: %s",
+  async (withLength) => {
+    const f = setup();
+    await f.client.connect();
+    await f.client.setModel("previous-choice");
+    const before = f.vault;
+    const payload = new TextEncoder().encode(
+      JSON.stringify({
+        models: [
+          {
+            visibility: "list",
+            slug: "second-model",
+            display_name: "두 번째 모델",
+            metadata: "부가 정보".repeat(100_000),
+          },
+          { visibility: "hide", metadata: "No picker fields required here" },
+          { slug: "not-for-display" },
+          {
+            visibility: "list",
+            slug: "first-model",
+            display_name: "첫 번째 모델",
+            capabilities: ["text"],
+          },
+        ],
+      }),
+    );
+    expect(payload.length).toBeGreaterThan(500_000);
+    const original = f.provider.getMockImplementation()!;
+    f.provider.mockImplementation(async (url, init) => {
+      if (!url.endsWith("/models")) return original(url, init);
+      let offset = 0;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (offset >= payload.length) return controller.close();
+            controller.enqueue(payload.slice(offset, offset + 16001));
+            offset += 16001;
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            ...(withLength ? { "Content-Length": String(payload.length) } : {}),
+          },
+        },
+      );
+    });
+    expect(await f.client.models()).toEqual([
+      { slug: "second-model", display_name: "두 번째 모델" },
+      { slug: "first-model", display_name: "첫 번째 모델" },
+    ]);
+    expect(f.vault).toEqual(before);
+    const request = f.requests.find((r) => r.url.endsWith("/models"))!;
+    expect(request.url).toBe(`${OPENAI_RESOURCE}/models`);
+    expect(request.init).toMatchObject({
+      credentials: "omit",
+      redirect: "error",
+      headers: { Authorization: "Bearer access-only-for-tests" },
+    });
+    expect(f.requests.some((r) => r.url.endsWith("/responses"))).toBe(false);
+  },
+);
+it.each(["header", "body"])(
+  "bounds oversized model catalogs by %s and cancels without waiting for native cancellation",
+  async (kind) => {
+    const f = setup();
+    await f.client.connect();
+    await f.client.setModel("previous-choice");
+    const before = f.vault;
+    const cancelled = vi.fn(() => new Promise<void>(() => undefined));
+    f.provider.mockImplementationOnce(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                kind === "header"
+                  ? new TextEncoder().encode("{}")
+                  : new Uint8Array(8_000_001),
+              );
+            },
+            cancel: cancelled,
+          }),
+          { headers: kind === "header" ? { "Content-Length": "8000001" } : {} },
+        ),
+    );
+    await expect(f.client.models()).rejects.toThrow(
+      "ChatGPT 모델 목록이 너무 큽니다.",
+    );
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(f.vault).toEqual(before);
+  },
+);
+it("retains the smaller credential response budget when a catalog request needs token refresh", async () => {
+  const f = setup();
+  await f.client.connect();
+  f.update({ expiresAt: 1 });
+  const before = f.vault;
+  f.provider.mockImplementationOnce(
+    async () => new Response(" ".repeat(500_001)),
+  );
+  await expect(f.client.models()).rejects.toThrow(
+    "ChatGPT 응답이 너무 큽니다.",
+  );
+  expect(f.vault).toEqual(before);
+  expect(f.requests.some((r) => r.url.endsWith("/models"))).toBe(false);
+});
+it.each([
+  null,
+  { data: [] },
+  { models: {} },
+  { models: [{ visibility: "list", display_name: "Missing slug" }] },
+])(
+  "reports malformed catalogs without raw provider text: %j",
+  async (payload) => {
+    const f = setup();
+    await f.client.connect();
+    f.provider.mockImplementationOnce(async () => asJson(payload));
+    await expect(f.client.models()).rejects.toThrow(
+      "ChatGPT 모델 목록을 확인하지 못했습니다.",
+    );
+  },
+);
+it("rejects a stale catalog when the session changes during its download", async () => {
+  const f = setup();
+  await f.client.connect();
+  let release!: (response: Response) => void;
+  f.provider.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+  );
+  const reading = f.client.models();
+  const rejected = expect(reading).rejects.toThrow("연결이 변경");
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  await f.client.setModel("new-choice");
+  release(
+    asJson({
+      models: [
+        {
+          visibility: "list",
+          slug: "stale-choice",
+          display_name: "Old catalog",
+        },
+      ],
+    }),
+  );
+  await rejected;
+  expect(f.vault.registrations[0].model).toBe("new-choice");
+});
 it.each(["interrupted", "incomplete", "failed", "detail", "not-eligible"])(
   "preserves the source and fails without billing fallback on %s",
   async (kind) => {
