@@ -14,6 +14,7 @@ import type { LocalRecord } from "./localFirst/model";
 const mock = vi.hoisted(() => ({
   record: {} as LocalRecord,
   translate: vi.fn(),
+  export: vi.fn(),
   remove: vi.fn(),
   alert: vi.fn(),
   params: vi.fn(),
@@ -116,6 +117,8 @@ vi.mock("lucide-react-native", () => ({
   Bookmark: () => null,
   ChevronRight: () => null,
   ExternalLink: () => null,
+  Copy: () => null,
+  FileOutput: () => null,
   Globe: () => null,
   Info: () => null,
   MoreVertical: () => null,
@@ -124,6 +127,7 @@ vi.mock("lucide-react-native", () => ({
   StickyNote: () => null,
   Trash2: () => null,
   Type: () => null,
+  X: () => null,
 }));
 vi.mock("@/components/ui/Button", () => ({
   Button: (p: Props) =>
@@ -168,6 +172,9 @@ vi.mock("@/lib/localFirst/store", () => ({
   editLocal: vi.fn(),
   deleteLocal: mock.remove,
 }));
+vi.mock("@/lib/localFirst/obsidianNative", () => ({
+  exportLocalObsidian: mock.export,
+}));
 vi.mock("@/lib/localFirst/native", () => ({
   useLocalJobStatus: () => "",
   processLocalQueue: async () => undefined,
@@ -196,6 +203,7 @@ beforeEach(() => {
     archived: false,
   };
   mock.translate.mockReset();
+  mock.export.mockReset().mockResolvedValue("Markdown을 복사했습니다.");
   mock.remove.mockReset();
   mock.alert.mockReset();
   mock.markdown.mockClear();
@@ -214,6 +222,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const scrollEvent = (y: number) => ({ nativeEvent: { contentOffset: { y } } });
+it("restores Obsidian export and Markdown copy in More without requiring translation", async () => {
+  mock.provider = "none";
+  render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("더보기"));
+  expect(screen.getByLabelText("Obsidian용 ZIP 내보내기")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Markdown 텍스트 복사"));
+  await waitFor(() =>
+    expect(mock.export).toHaveBeenCalledWith("clip", "r", "copy"),
+  );
+  await waitFor(() =>
+    expect(screen.getByText("Markdown을 복사했습니다.")).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByLabelText("더보기"));
+  fireEvent.click(screen.getByLabelText("Obsidian용 ZIP 내보내기"));
+  await waitFor(() =>
+    expect(mock.export).toHaveBeenCalledWith("clip", "r", "zip"),
+  );
+  expect(mock.translate).not.toHaveBeenCalled();
+});
 it("offers AI selection with no translation request when unselected, while keeping saved translations readable", () => {
   mock.provider = undefined;
   const view = render(createElement(Reader));

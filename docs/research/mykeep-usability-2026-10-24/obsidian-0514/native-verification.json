@@ -1,0 +1,29 @@
+{
+  "syntheticAccount": true,
+  "offline": true,
+  "clipboard": {
+    "clipboardChecked": true,
+    "original": true,
+    "translation": true,
+    "code": true,
+    "note": true,
+    "metadata": true,
+    "imagePlaceholder": true,
+    "noEmbeddedImage": true,
+    "noInternalImageLink": true
+  },
+  "archive": {
+    "validCrc": true,
+    "zipBytes": 23168,
+    "sha256": "41809e578ade37fb7ec9154802f67315cdebfc5f889855577a1817ea3fdf8439",
+    "markdownFile": "mykeep-내보내기 검증용 글-obsidian-fixture-be144ff1.md",
+    "imageFile": "attachments/mykeep-내보내기 검증용 글-obsidian-fixture-be144ff1/image_0.png",
+    "imageBytes": 21619,
+    "imageSha256": "20fa13f8c553ff2f935eba92f6cd6ec8d6707c3bfcff7ce19563ecec39b008df",
+    "exactImageBytes": true,
+    "workingRelativeImageLinks": 2,
+    "originalAndSavedTranslation": true,
+    "codeLinksTagsAndNotePreserved": true
+  },
+  "obsidianAppImportTested": false
+}

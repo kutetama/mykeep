@@ -1,0 +1,116 @@
+{
+  "version": "0.5.14",
+  "sourceCommit": "11caec9067dbaa6d99759ca2a50e6f2f89f27b9a",
+  "files": [
+    {
+      "file": ".gitattributes",
+      "bytes": 123,
+      "sha256": "b8fde23dae8abcca538333feb7308cfb67276b4faa96789da18190b98e91ba61"
+    },
+    {
+      "file": "apk-verification.json",
+      "bytes": 1454,
+      "sha256": "67e4d237890d045c75d84ea3dd87cb8f3c039a84b6fed5c51854127391b9074a"
+    },
+    {
+      "file": "copy-dark-small-font.png",
+      "bytes": 157281,
+      "sha256": "bf3f29203e5c5e65d99f076060f0ab84f7eb732921f6b532dfa998ff99eaba96"
+    },
+    {
+      "file": "copy-dark-small-font.xml",
+      "bytes": 35335,
+      "sha256": "30dbdb55087e6acf1a5bd06db9c89c6e0ef006bbb86ee9a8a9655b23e9188d5b"
+    },
+    {
+      "file": "copy-feedback.png",
+      "bytes": 135374,
+      "sha256": "7fe4bb46c3a2a811832eb9723f1c1f9724985839d0c817b3743f4d36d01110cf"
+    },
+    {
+      "file": "copy-feedback.xml",
+      "bytes": 35139,
+      "sha256": "4ea539218786668a4d4655796a5c86675e51b504258bd9acd09bfc91aac18dd4"
+    },
+    {
+      "file": "menu-dark-small-bottom.png",
+      "bytes": 121740,
+      "sha256": "86442875dc280039848f0a09a2a8dc8b7df143ab2bfe434039dcce42dde39785"
+    },
+    {
+      "file": "menu-dark-small-bottom.xml",
+      "bytes": 35226,
+      "sha256": "4c87e7bba19ed7a9346d9c05a5c4a94fb8607ddea3d3bc869e1315adb86d6832"
+    },
+    {
+      "file": "menu-dark-small-font.png",
+      "bytes": 117752,
+      "sha256": "5b0c7bd2a259baefc1326097fd5c53f9e7285d9651b6100f829d57d438d72ed3"
+    },
+    {
+      "file": "menu-dark-small-font.xml",
+      "bytes": 35249,
+      "sha256": "9f55994683ed9b065d095a68dd4b0150882d48a1d572a2b7ec736f13720ba215"
+    },
+    {
+      "file": "menu-light.png",
+      "bytes": 121543,
+      "sha256": "26c20c18e18735fc3f53d84ef648809b73f5b95c89cbb7746ef1bdce3b07b189"
+    },
+    {
+      "file": "menu-light.xml",
+      "bytes": 35320,
+      "sha256": "7f6e51db2d92aa29143b262c1814079e801d273ff8eeefa9d284c8cd0caedc3e"
+    },
+    {
+      "file": "mobile-tests.txt",
+      "bytes": 271,
+      "sha256": "a45ee7dcca4635387c33781272e92f6ae73804b52519389efeeeb0b2abaab933"
+    },
+    {
+      "file": "native-verification.json",
+      "bytes": 931,
+      "sha256": "758409de7ab992438f9b64f919ab7968f0b443ed07af758bfce0c7ce4de2a59a"
+    },
+    {
+      "file": "production-login.png",
+      "bytes": 126907,
+      "sha256": "43e792bcb9fd5dff1d0bb2ed27651bead0d7252420b54dc6e17c54455128a921"
+    },
+    {
+      "file": "production-login.xml",
+      "bytes": 7679,
+      "sha256": "e6d01c9542752f9b3758f09c8fdff7058fa1167041cb18aa158526fd7d0a438d"
+    },
+    {
+      "file": "sample-export.zip",
+      "bytes": 23168,
+      "sha256": "41809e578ade37fb7ec9154802f67315cdebfc5f889855577a1817ea3fdf8439"
+    },
+    {
+      "file": "ui-review.md",
+      "bytes": 1056,
+      "sha256": "41186645003e8bcdf29779b803ce7dc3ee8c9f18c1a4a60cc954609c9b080641"
+    },
+    {
+      "file": "zip-feedback.png",
+      "bytes": 177586,
+      "sha256": "5d028de9ede0206e589bcf822526a533360ca7b93dc6a20a8bef04b6330101f5"
+    },
+    {
+      "file": "zip-feedback.xml",
+      "bytes": 36514,
+      "sha256": "68d8d684d6ce7b8d1f19505068bcf15168f4880922e8e79b948efbbe74cc70bd"
+    },
+    {
+      "file": "zip-share-sheet.png",
+      "bytes": 155483,
+      "sha256": "301aae76baba102f4d589a9f5f6ba756ea492392ebbe6028e81d826b4fb2ab78"
+    },
+    {
+      "file": "zip-share-sheet.xml",
+      "bytes": 14479,
+      "sha256": "b275ced96b23c8248e1d3d00c88c8371e89aaeac359c14025170007b8bf7149b"
+    }
+  ]
+}

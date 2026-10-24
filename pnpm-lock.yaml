@@ -475,6 +475,9 @@ importers:
       expo-web-browser:
         specifier: ~57.0.3
         version: 57.0.3(expo@57.0.25)(react-native@0.86.3(patch_hash=7d74c7fbd33e9f3f3f8a8ba47a013acfc098948e39c7faab1232e6edca358ac1)(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.15)(react@19.2.3))
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       htmlparser2:
         specifier: 10.1.0
         version: 10.1.0
@@ -17056,6 +17059,9 @@ packages:
       integrity: sha512-LyuoLOJVNWNVEOABqcNCHrAiTtaRQm3usJMK4veG1hnglmt85eSuQTgUaug2TdUyAwGDJbdee4Iif+toTQwNgA==
     peerDependencies:
       expo: "*"
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
 snapshots:
 
@@ -35075,3 +35081,5 @@ snapshots:
     dependencies:
       expo: 57.0.25(6b33b2113934110f2459ad3be3e8fb0f)
       expo-image-loader: 57.0.1(expo@57.0.25)
+
+  fflate@0.8.3: {}

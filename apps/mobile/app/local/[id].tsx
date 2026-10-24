@@ -13,6 +13,8 @@ import {
   Bookmark,
   ChevronRight,
   ExternalLink,
+  Copy,
+  FileOutput,
   Globe,
   Info,
   MoreVertical,
@@ -21,6 +23,7 @@ import {
   StickyNote,
   Trash2,
   Type,
+  X,
 } from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
@@ -61,6 +64,7 @@ import {
   LocalScreen,
 } from "@/components/local/LocalUI";
 import { sourceLabel } from "@/lib/localFirst/presentation";
+import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 const ACTION_ICONS = {
   tags: StickyNote,
   info: Info,
@@ -104,6 +108,32 @@ function Reader({ record }: { record: LocalRecord }) {
   const [editing, setEditing] = useState(false);
   const [editBase, setEditBase] = useState(record);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
+  async function exportObsidian(mode: "copy" | "zip") {
+    if (exporting) return;
+    setMore(false);
+    setExporting(true);
+    setExportMessage("내보낼 내용을 준비하고 있습니다…");
+    const generation = localGeneration();
+    try {
+      const message = await exportLocalObsidian(
+        record.id,
+        record.revision,
+        mode,
+      );
+      if (generation === localGeneration()) setExportMessage(message);
+    } catch (e) {
+      if (generation === localGeneration())
+        setExportMessage(
+          e instanceof Error
+            ? e.message
+            : "내보내지 못했습니다. 다시 시도해 주세요.",
+        );
+    } finally {
+      setExporting(false);
+    }
+  }
   const position = useLocalReaderPosition(record.id);
   const onLinkError = useCallback((message: string) => {
     setError(message);
@@ -372,6 +402,23 @@ function Reader({ record }: { record: LocalRecord }) {
           </View>
         )}
       </KeyboardAwareScrollView>
+      {!!exportMessage && (
+        <View className="flex-row items-center gap-2 bg-muted px-6 py-2">
+          <Text
+            accessibilityLiveRegion="polite"
+            className="flex-1 text-sm text-foreground"
+          >
+            {exportMessage}
+          </Text>
+          {!exporting && (
+            <IconButton
+              icon={X}
+              label="내보내기 안내 닫기"
+              onPress={() => setExportMessage("")}
+            />
+          )}
+        </View>
+      )}
       <View className="flex-row items-center border-t border-border bg-background px-2">
         <ScrollView
           horizontal
@@ -456,6 +503,40 @@ function Reader({ record }: { record: LocalRecord }) {
             }}
           >
             <Text className="pb-2 font-semibold">글 관리</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Obsidian용 ZIP 내보내기"
+              accessibilityState={{ disabled: exporting, busy: exporting }}
+              disabled={exporting}
+              onPress={() => void exportObsidian("zip")}
+              className="min-h-12 flex-row items-center gap-3 py-2 disabled:opacity-50"
+            >
+              <LocalIcon icon={FileOutput} />
+              <View className="flex-1">
+                <Text>Obsidian으로 내보내기</Text>
+                <Text className="text-xs text-muted-foreground">
+                  원문·번역문·메모·이미지를 ZIP으로
+                </Text>
+              </View>
+              <LocalIcon icon={ChevronRight} size={16} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Markdown 텍스트 복사"
+              accessibilityState={{ disabled: exporting, busy: exporting }}
+              disabled={exporting}
+              onPress={() => void exportObsidian("copy")}
+              className="min-h-12 flex-row items-center gap-3 py-2 disabled:opacity-50"
+            >
+              <LocalIcon icon={Copy} />
+              <View className="flex-1">
+                <Text>Markdown 복사</Text>
+                <Text className="text-xs text-muted-foreground">
+                  텍스트·코드 복사 · 이미지는 ZIP 이용
+                </Text>
+              </View>
+              <LocalIcon icon={ChevronRight} size={16} />
+            </Pressable>
             {[...new Set([...toolbar.hidden, ...toolbar.visible])]
               .filter((id) => id !== "delete")
               .map((id) => (

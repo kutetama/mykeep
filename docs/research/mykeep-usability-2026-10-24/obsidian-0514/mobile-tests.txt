@@ -1,0 +1,9 @@
+$ vitest run
+
+ RUN  v4.1.11 C:/Users/maum/Documents/Codex/2026-10-21/x/karakeep/apps/mobile
+
+
+ Test Files  43 passed (43)
+      Tests  321 passed (321)
+   Start at  18:55:09
+   Duration  9.26s (transform 9.68s, setup 0ms, import 27.73s, tests 14.20s, environment 41.50s)
