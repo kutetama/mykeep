@@ -5,6 +5,7 @@ import { deletionRevision } from "./deletion";
 import { localRecordSchema, mergeHeads, nextRecord } from "./model";
 import type { CaptureMode, LocalRecord, RecordFields } from "./model";
 import { hasSavedBody } from "./savedContent";
+import { imageRemovalPatch } from "./imageRemoval";
 
 // Authoritative device library. Never cleared by server logout/cache eviction.
 const legacyStorage = createMMKV({ id: "mykeep-device-library-v1" });
@@ -51,17 +52,35 @@ export function activateLocalAccount(id: string | null) {
     }
   }
   // User-requested reset when upgrading from the translated-only library.
-  if (id) commitLocal([]);
+  if (id) {
+    commitLocal([]);
+    removeUnindexedRecords(storage);
+  }
   if (id && legacyStorage.getString("claimedBy") === id) {
     const oldKeys: string[] = JSON.parse(
       legacyStorage.getString("heads") ?? "[]",
     );
     legacyStorage.set("heads", "[]");
     for (const key of oldKeys) legacyStorage.remove(key);
+    if (oldKeys.length) legacyStorage.trim?.();
+    removeUnindexedRecords(legacyStorage);
   }
   notify();
 }
 const INDEX = "heads";
+function removeUnindexedRecords(target: typeof storage) {
+  const published = new Set<string>(
+    JSON.parse(target.getString(INDEX) ?? "[]"),
+  );
+  let removed = false;
+  for (const key of target.getAllKeys?.() ?? []) {
+    if (key.startsWith("record:") && !published.has(key)) {
+      target.remove(key);
+      removed = true;
+    }
+  }
+  if (removed) target.trim?.();
+}
 const listeners = new Set<() => void>();
 function notify() {
   listeners.forEach((f) => f());
@@ -78,9 +97,18 @@ export function localRecords(): LocalRecord[] {
 export function commitLocal(incoming: LocalRecord[]) {
   if (!account) throw new Error("Google 로그인이 필요합니다.");
   const oldKeys = keys();
-  const heads = mergeHeads([...localRecords(), ...incoming]).map((r) =>
-    !r.libraryGeneration ? deletionRevision([r], randomUUID()) : r,
-  );
+  let removedImages = false;
+  const sanitized = mergeHeads([...localRecords(), ...incoming]).map((r) => {
+    if (!r.libraryGeneration) {
+      removedImages = true;
+      return deletionRevision([r], randomUUID());
+    }
+    const patch = imageRemovalPatch(r);
+    if (patch) removedImages = true;
+    return patch ? nextRecord(r, patch, randomUUID()) : r;
+  });
+  // Migration creates new revisions; keep the canonical conflict order stable.
+  const heads = mergeHeads(sanitized);
   const nextKeys = heads.map((r) => {
     const key = `record:${r.id}:${r.revision}`;
     storage.set(key, JSON.stringify(r));
@@ -90,6 +118,7 @@ export function commitLocal(incoming: LocalRecord[]) {
   storage.set(INDEX, JSON.stringify(nextKeys));
   notify();
   for (const key of oldKeys) if (!nextKeys.includes(key)) storage.remove(key);
+  if (removedImages) storage.trim?.();
 }
 export function createLocal(
   url: string | null,
@@ -104,7 +133,7 @@ export function createLocal(
       if (note && !duplicate.note.includes(note))
         patch.note = [duplicate.note, note].filter(Boolean).join("\n\n");
       // Re-saving a bookmark can request its body, but must never discard a
-      // previously saved article, translation, images, or personal edits.
+      // previously saved article, translation, or personal edits.
       if (!hasSavedBody(duplicate)) {
         if (
           captureMode === "link" &&
@@ -161,7 +190,11 @@ export function editLocal(record: LocalRecord, patch: Partial<RecordFields>) {
   );
   if (!current)
     throw new Error("내용이 변경되었습니다. 글을 다시 열어 주세요.");
-  const next = nextRecord(current, patch, randomUUID());
+  const candidate = nextRecord(current, patch, randomUUID());
+  const next = localRecordSchema.parse({
+    ...candidate,
+    ...imageRemovalPatch(candidate),
+  });
   commitLocal([next]);
   return next;
 }

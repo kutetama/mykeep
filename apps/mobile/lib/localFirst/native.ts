@@ -7,8 +7,6 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "../secureStorage";
 import { DRIVE_SCOPE } from "@karakeep/shared/cloud/types";
 import { DriveError, GoogleDriveClient } from "@karakeep/shared/cloud/drive";
-import { optimizeImage } from "./imageNative";
-import { useSettings } from "../settings";
 import { withRequestDeadline } from "../requestDeadline";
 import { captureOnDevice, request, translateSavedArticle } from "./capture";
 import { translationProvider } from "./aiProvider";
@@ -84,15 +82,9 @@ export function processLocalQueue(active: () => boolean = () => true) {
       if (!record?.url) break;
       attempted.add(record.id);
       try {
-        const mode = useSettings.getState().settings.settings.captureImageMode;
-        const result = await captureOnDevice(
-          record.url,
-          (value) => {
-            if (currentAccount()) report(value);
-          },
-          undefined,
-          (data) => optimizeImage(data, mode ?? "balanced"),
-        );
+        const result = await captureOnDevice(record.url, (value) => {
+          if (currentAccount()) report(value);
+        });
         if (!currentAccount()) return;
         // Preserve edits made while awaiting the network; do not revive deletes.
         for (const current of localRecords().filter(
@@ -326,13 +318,20 @@ export function syncLocalDrive() {
       hash: (text) =>
         Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
       checkpoint: check,
+      purgeImages: true,
+      knownImageFree: (fileId, hash) =>
+        localSetting(`image-free:${fileId}`) === hash,
+      rememberImageFree: (fileId, hash) => {
+        check();
+        setLocalSetting(`image-free:${fileId}`, hash);
+      },
     });
     check();
     setLocalSetting("driveLastSync", new Date().toISOString());
     setLocalSetting(
       "driveSyncError",
       resultSync.hasMore
-        ? "일부 자료를 받았습니다. 다음 동기화에서 이어 받습니다."
+        ? "남은 자료 수신·이미지 정리는 다음 동기화에서 이어 진행합니다."
         : "",
     );
     return resultSync;

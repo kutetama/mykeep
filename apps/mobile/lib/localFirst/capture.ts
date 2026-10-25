@@ -1,12 +1,4 @@
-import {
-  IMAGE_BUDGET,
-  IMAGE_SOURCE_LIMIT,
-  IMAGE_DOWNLOAD_BUDGET,
-  imageUrl,
-  imageSize,
-  storedImageSchema,
-} from "./images";
-import type { ImageLibrary, ImageOptimizer } from "./images";
+import type { ImageLibrary } from "./images";
 import { createBodyMarkdown } from "./links";
 import { z } from "zod";
 import {
@@ -320,40 +312,10 @@ export async function translateSegments(
   });
   return output;
 }
-function base64(bytes: Uint8Array) {
-  const chars =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  let result = "";
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n =
-      (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
-    result +=
-      chars[(n >>> 18) & 63] +
-      chars[(n >>> 12) & 63] +
-      (i + 1 < bytes.length ? chars[(n >>> 6) & 63] : "=") +
-      (i + 2 < bytes.length ? chars[n & 63] : "=");
-  }
-  return result;
-}
-export function rasterType(b: Uint8Array) {
-  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47)
-    return "png";
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
-  if (String.fromCharCode(...b.slice(0, 6)).match(/^GIF8[79]a$/)) return "gif";
-  if (
-    String.fromCharCode(...b.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...b.slice(8, 12)) === "WEBP"
-  )
-    return "webp";
-  throw new Error(
-    "지원하지 않는 이미지 형식입니다. 본문 전체 저장을 보류했습니다.",
-  );
-}
 export async function captureOnDevice(
   url: string,
   progress: (s: string) => void,
   transport = request,
-  optimize: ImageOptimizer = async (value) => value,
 ) {
   progress("본문을 가져오는 중");
   const normalized = safeUrl(url);
@@ -396,53 +358,23 @@ export async function captureOnDevice(
           throw new Error("첨부 X 글의 데이터가 너무 큽니다.");
         const post: unknown = JSON.parse(decoder(reply.bytes));
         await collectPosts(post, new Set([...path, id]));
-        embedded.set(id, xEmbeddedDocument(post, id, embedded));
+        embedded.set(
+          id,
+          xEmbeddedDocument(post, id, embedded, { includeImages: false }),
+        );
       }
     }
     await collectPosts(input, new Set([xId]));
-    html = xDocument(input, normalized, embedded);
+    html = xDocument(input, normalized, embedded, { includeImages: false });
   } else html = decoder(response.bytes);
   const document = extractDocument(
     html,
     xId ? normalized : (safeUrl(response.url) ?? normalized),
+    false,
+    { includeImages: false },
   );
-  let bytes = 0,
-    downloaded = 0;
+  // Keep legacy image libraries readable, but never download or embed new ones.
   const images: ImageLibrary = {};
-  const cached = new Map<string, string>();
-  for (let i = 0; i < document.images.length; i++) {
-    progress(`이미지 압축·저장 중 · ${i + 1}/${document.images.length}`);
-    const image = document.images[i];
-    const source = image.attribs.src;
-    if (!source) throw new Error("이미지 주소를 찾지 못했습니다.");
-    const reused = cached.get(source);
-    if (reused) {
-      image.attribs.src = imageUrl(reused);
-      continue;
-    }
-    let data = source;
-    if (!source.startsWith("data:")) {
-      const response = await transport(source, {}, 30000, IMAGE_SOURCE_LIMIT);
-      if (response.bytes.length > IMAGE_SOURCE_LIMIT)
-        throw new Error("이미지 한 장이 20MB를 넘었습니다.");
-      downloaded += response.bytes.length;
-      if (downloaded > IMAGE_DOWNLOAD_BUDGET)
-        throw new Error("한 글의 이미지 다운로드가 128MB를 넘었습니다.");
-      data = `data:image/${rasterType(response.bytes)};base64,${base64(response.bytes)}`;
-    }
-    if (imageSize(data) > IMAGE_SOURCE_LIMIT)
-      throw new Error("이미지 한 장이 20MB를 넘었습니다.");
-    const saved = storedImageSchema.parse(await optimize(data));
-    bytes += imageSize(saved);
-    if (bytes > IMAGE_BUDGET)
-      throw new Error(
-        "압축 후 이미지 합계가 20MB를 넘었습니다. 링크는 보관했습니다. 저장 화질을 바꿔 다시 시도해 주세요.",
-      );
-    const id = `image_${Object.keys(images).length}`;
-    images[id] = saved;
-    cached.set(source, id);
-    image.attribs.src = imageUrl(id);
-  }
   const body = document.markdown();
   if (body.length > 2_000_000)
     throw new Error("저장 가능한 본문 크기를 넘었습니다.");

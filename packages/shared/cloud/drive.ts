@@ -274,6 +274,10 @@ export class GoogleDriveClient {
       throw new DriveError("too_large");
     return this.request(`drive/v3/files/${fileId}?alt=media`, {}, limit);
   }
+  async remove(fileId: string) {
+    zDriveId.parse(fileId);
+    await this.request(`drive/v3/files/${fileId}`, { method: "DELETE" });
+  }
   async write(input: {
     id?: string;
     parent: string;

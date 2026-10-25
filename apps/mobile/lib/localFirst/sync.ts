@@ -1,24 +1,32 @@
 import type { GoogleDriveClient } from "@karakeep/shared/cloud/drive";
+import type { DriveFile } from "@karakeep/shared/cloud/drive";
 import { localRecordSchema, mergeHeads } from "./model";
 import type { LocalRecord } from "./model";
 import { DEVICE_RECORD_LIMIT } from "./images";
+import { imageRemovalPatch } from "./imageRemoval";
 
 // Append-only revision files avoid a shared manifest's lost-update race.
-// Old revisions/tombstones remain on Drive; compaction needs a separate protocol.
+// Old revisions remain except image-bearing ancestors whose clean replacement
+// has been verified on Drive, as explicitly requested by the user.
 export async function syncDeviceLibrary(options: {
-  drive: Pick<GoogleDriveClient, "listFiles" | "getText" | "write">;
+  drive: Pick<GoogleDriveClient, "listFiles" | "getText" | "write"> &
+    Partial<Pick<GoogleDriveClient, "remove">>;
   folders: string[];
   getLocal: () => LocalRecord[];
   commit: (records: LocalRecord[]) => void;
   hash: (text: string) => Promise<string>;
   checkpoint?: () => void;
   downloadBudget?: number;
+  purgeImages?: boolean;
+  knownImageFree?: (fileId: string, sha256: string) => boolean;
+  rememberImageFree?: (fileId: string, sha256: string) => void;
 }) {
   const { drive, folders, getLocal, commit, hash } = options;
   if (!folders.length) throw new Error("Drive 보관함을 찾지 못했습니다.");
   const check = options.checkpoint ?? (() => undefined);
   const remote: LocalRecord[] = [];
   const known = new Set<string>();
+  const listed: DriveFile[] = [];
   const localByRevision = new Map(getLocal().map((r) => [r.revision, r]));
   const superseded = new Set(getLocal().flatMap((r) => r.ancestors));
   const budget = Math.max(1, options.downloadBudget ?? 96 * 1024 * 1024);
@@ -31,6 +39,7 @@ export async function syncDeviceLibrary(options: {
     const files = (await drive.listFiles(folder)).sort((a, b) =>
       (b.createdTime ?? "").localeCompare(a.createdTime ?? ""),
     );
+    listed.push(...files);
     for (const file of files) {
       if (file.appProperties?.mykeepDeviceRecord !== "1") continue;
       if (superseded.has(file.appProperties.revision)) continue;
@@ -84,6 +93,7 @@ export async function syncDeviceLibrary(options: {
         mykeepDeviceRecord: "1",
         revision: r.revision,
         sha256: digest,
+        ...(!imageRemovalPatch(r) ? { imagePolicy: "text-only-v1" } : {}),
       },
     });
     check();
@@ -92,12 +102,61 @@ export async function syncDeviceLibrary(options: {
     )
       throw new Error("업로드 내용을 다시 확인하지 못했습니다.");
     uploaded++;
+    known.add(`${r.id}/${r.revision}`);
+  }
+  let removedImageRevisions = 0;
+  if (options.purgeImages && drive.remove && !hasMore) {
+    // Only remove an app-owned ancestor after a clean replacement is durable.
+    // Failed uploads, unknown files and current/conflicting heads are retained.
+    const published = getLocal().filter(
+      (r) => known.has(`${r.id}/${r.revision}`) && !imageRemovalPatch(r),
+    );
+    const seen = new Set<string>();
+    for (const file of listed) {
+      if (
+        seen.has(file.id) ||
+        file.appProperties?.mykeepDeviceRecord !== "1" ||
+        file.appProperties.imagePolicy === "text-only-v1" ||
+        options.knownImageFree?.(file.id, file.appProperties.sha256) ||
+        !published.some((r) =>
+          r.ancestors.includes(file.appProperties!.revision),
+        )
+      )
+        continue;
+      seen.add(file.id);
+      check();
+      const raw = await drive.getText(file.id, DEVICE_RECORD_LIMIT);
+      if (bytes + raw.length > budget) {
+        hasMore = true;
+        break;
+      }
+      bytes += raw.length;
+      if ((await hash(raw)) !== file.appProperties.sha256)
+        throw new Error("Drive 파일 검증에 실패했습니다.");
+      const record = localRecordSchema.parse(JSON.parse(raw));
+      if (file.appProperties.revision !== record.revision)
+        throw new Error("Drive 버전이 일치하지 않습니다.");
+      const patch = imageRemovalPatch(record);
+      if (!patch)
+        options.rememberImageFree?.(file.id, file.appProperties.sha256);
+      if (
+        patch &&
+        published.some(
+          (r) => r.id === record.id && r.ancestors.includes(record.revision),
+        )
+      ) {
+        check();
+        await drive.remove(file.id);
+        removedImageRevisions++;
+      }
+    }
   }
   check();
   return {
     uploaded,
     downloaded: remote.length,
     hasMore,
+    removedImageRevisions,
     conflicts: merged.length - new Set(merged.map((r) => r.id)).size,
   };
 }

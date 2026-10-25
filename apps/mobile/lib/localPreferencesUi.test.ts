@@ -219,3 +219,10 @@ it("preserves accessible overflow actions when restoring the previous toolbar or
   ]);
   expect(result.hidden).toEqual(["archive", "delete"]);
 });
+
+it("explains text/code capture and image removal without offering obsolete image-quality controls", () => {
+  render(createElement(Preferences, { group: "capture" }));
+  expect(screen.getByText(/기존 저장 이미지도/)).toBeTruthy();
+  expect(screen.queryByText("가져올 이미지 화질")).toBeNull();
+  expect(screen.queryByText("균형")).toBeNull();
+});

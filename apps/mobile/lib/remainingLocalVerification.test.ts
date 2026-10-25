@@ -64,7 +64,6 @@ import {
   setLocalSetting,
 } from "./localFirst/store";
 import { processLocalQueue, translateLocalRecord } from "./localFirst/native";
-import { imageSource } from "./localFirst/images";
 import { createBodyMarkdown } from "./localFirst/links";
 import { searchLocal } from "./localFirst/model";
 const actualCapture = await vi.importActual<
@@ -78,7 +77,7 @@ beforeEach(() => {
   activateLocalAccount("verification-a");
 });
 
-it("keeps redirected HTML code, links, and deduplicated images usable after account-scoped persistence without another download", async () => {
+it("keeps redirected HTML code and links usable after account-scoped persistence without downloading images", async () => {
   const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   const source = "https://source.example/short";
   const resolved = "https://source.example/articles/full/";
@@ -100,11 +99,8 @@ it("keeps redirected HTML code, links, and deduplicated images usable after acco
   await processLocalQueue();
   const saved = localRecords()[0];
   expect(saved).toMatchObject({ state: "ready", original: true, url: source });
-  expect(Object.keys(saved.images!)).toEqual(["image_0"]);
-  expect(transport.mock.calls.map(([url]) => url)).toEqual([
-    source,
-    "https://source.example/articles/image.png",
-  ]);
+  expect(saved.images).toEqual({});
+  expect(transport.mock.calls.map(([url]) => url)).toEqual([source]);
   setLocalSetting(`reading:${saved.id}`, "600");
   activateLocalAccount("verification-b");
   expect(searchLocal(localRecords(), "reference")).toEqual([]);
@@ -122,16 +118,11 @@ it("keeps redirected HTML code, links, and deduplicated images usable after acco
   expect(html).toContain(
     'href="https://source.example/articles/next?q=2#part"',
   );
-  expect(
-    html.match(/https:\/\/mykeep\.invalid\/images\/image_0/g),
-  ).toHaveLength(2);
-  expect(
-    imageSource("https://mykeep.invalid/images/image_0", restored.images),
-  ).toBe(`data:image/png;base64,${Buffer.from(image).toString("base64")}`);
+  expect(html).not.toContain("<img");
   expect(searchLocal(localRecords(), "ｏｆｆｌｉｎｅ value 개인")).toEqual([
     saved,
   ]);
-  expect(transport).toHaveBeenCalledTimes(2);
+  expect(transport).toHaveBeenCalledOnce();
 });
 
 it("discards a capture across A to B to A, and permits a fresh retry without overwriting either account", async () => {
@@ -164,7 +155,7 @@ it("discards a capture across A to B to A, and permits a fresh retry without ove
   });
 });
 
-it("keeps an existing offline source, image and translation if a recapture fails while a new note is being written", async () => {
+it("keeps an existing offline source and translation if a recapture fails while a new note is being written", async () => {
   const saved = editLocal(createLocal("https://example.test/retry", "Before"), {
     state: "ready",
     title: "Saved reference",
@@ -187,17 +178,17 @@ it("keeps an existing offline source, image and translation if a recapture fails
   await pending;
   expect(localRecords()[0]).toMatchObject({
     body: saved.body,
-    images: saved.images,
     translation: saved.translation,
     note: "Written during retry",
     state: "error",
     error: "이미지를 가져오지 못했습니다.",
   });
+  expect(localRecords()[0].images).toBeUndefined();
   expect(searchLocal(localRecords(), "Original retry")).toHaveLength(1);
   expect(mock.capture).toHaveBeenCalledOnce();
 });
 
-it.each(["body", "images"] as const)(
+it.each(["body", "title"] as const)(
   "refuses a late translation after saved source %s changes without losing the new source",
   async (field) => {
     setLocalSetting("aiProvider", "custom");
@@ -212,7 +203,7 @@ it.each(["body", "images"] as const)(
         localRecords()[0],
         field === "body"
           ? { body: "New source" }
-          : { images: { image_0: "data:image/png;base64,AAAA" } },
+          : { title: "New source title" },
       );
       return {
         title: "오래된 제목",

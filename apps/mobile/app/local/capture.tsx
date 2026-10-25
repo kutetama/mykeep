@@ -87,7 +87,7 @@ export default function LocalCapture() {
                 [
                   "article",
                   "본문도 저장",
-                  "원문·이미지·코드를 함께 가져옵니다.",
+                  "원문과 코드 블록을 가져옵니다. 이미지는 저장하지 않습니다.",
                 ],
               ] as const
             ).map(([value, label, description]) => (
@@ -136,7 +136,7 @@ export default function LocalCapture() {
               ? "입력한 메모를 폰에 보관합니다."
               : captureMode === "link"
                 ? "링크와 메모만 보관합니다. 본문은 나중에 추가할 수 있습니다."
-                : "링크와 메모를 보관한 뒤 원문·이미지를 가져옵니다. 앱이 열려 있는 동안 진행합니다."}
+                : "링크와 메모를 보관한 뒤 원문과 코드 블록을 가져옵니다. 앱이 열려 있는 동안 진행합니다."}
           </Text>
         </View>
         {!!error && (

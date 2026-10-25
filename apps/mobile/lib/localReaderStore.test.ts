@@ -80,11 +80,11 @@ it("updates changed revisions, requested conflict branches, fallback and deletio
   act(() => deleteLocal("clip"));
   expect(view.result.current).toBeUndefined();
 });
-it("does not retain a record or cached image attachment across Google account generations", () => {
+it("does not retain a record across Google account generations or reintroduce removed images", () => {
   const a = createLocal(null, "A private", "clip");
   editLocal(a, { images: { image_0: "data:image/png;base64,iVBORw0KGgo=" } });
   const { result } = renderHook(() => useLocalRecord("clip"));
-  expect(result.current?.images?.image_0).toBeTruthy();
+  expect(result.current?.images).toBeUndefined();
   act(() => activateLocalAccount(null));
   expect(result.current).toBeUndefined();
   act(() => {
@@ -95,5 +95,5 @@ it("does not retain a record or cached image attachment across Google account ge
   expect(result.current?.images).toBeUndefined();
   act(() => activateLocalAccount("a"));
   expect(result.current?.note).toBe("A private");
-  expect(result.current?.images?.image_0).toBeTruthy();
+  expect(result.current?.images).toBeUndefined();
 });

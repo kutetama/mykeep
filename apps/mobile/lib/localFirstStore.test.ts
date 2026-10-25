@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
   translate: vi.fn(),
   request: vi.fn(),
+  trim: vi.fn(),
 }));
 vi.mock("react-native", () => ({
   AppRegistry: { registerHeadlessTask: vi.fn() },
@@ -30,6 +31,11 @@ vi.mock("react-native-mmkv", () => ({
       mocks.values.set(`${id}/${key}`, value);
     },
     remove: (key: string) => mocks.values.delete(`${id}/${key}`),
+    getAllKeys: () =>
+      [...mocks.values.keys()]
+        .filter((key) => key.startsWith(`${id}/`))
+        .map((key) => key.slice(id.length + 1)),
+    trim: mocks.trim,
   }),
 }));
 vi.mock("./localFirst/imageNative", () => ({
@@ -74,6 +80,7 @@ beforeEach(() => {
   mocks.capture.mockReset();
   mocks.translate.mockReset();
   mocks.request.mockReset();
+  mocks.trim.mockReset();
   activateLocalAccount("account-a");
 });
 
@@ -429,4 +436,103 @@ it("keeps standalone notes out of the web capture modes", () => {
   const note = createLocal(null, "a note", undefined, "link");
   expect(note.state).toBe("ready");
   expect(note.captureMode).toBeUndefined();
+});
+
+it("migrates stored images on account activation, preserves translation/code/settings and removes the old payload", () => {
+  const record = editLocal(
+    createLocal("https://example.test/old-images", "My note"),
+    {
+      body: "Original prose\n\n```md\n![example](https://example.test/example.png)\n```",
+      state: "ready",
+      favourite: true,
+      tags: ["tag"],
+      translation: {
+        title: "제목",
+        body: "번역문",
+        model: "test",
+        translatedAt: 1,
+      },
+    },
+  );
+  const stored = {
+    ...record,
+    body: record.body + "\n\n![photo](https://mykeep.invalid/images/image_0)",
+    images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
+    translation: {
+      ...record.translation!,
+      body: "번역문\n\n![photo](https://mykeep.invalid/images/image_0)",
+    },
+  };
+  const oldKey = `mykeep-account-account-a/record:${record.id}:${record.revision}`;
+  mocks.values.set(oldKey, JSON.stringify(stored));
+  const orphanKey = `mykeep-account-account-a/record:unpublished:${randomUUID()}`;
+  mocks.values.set(orphanKey, JSON.stringify(stored));
+  setLocalSetting("aiProvider", "chatgpt");
+  setLocalSetting(`reading:${record.id}`, "100");
+  activateLocalAccount(null);
+  activateLocalAccount("account-a");
+  const migrated = localRecords()[0];
+  expect(migrated.images).toBeUndefined();
+  expect(migrated.body).toBe(record.body + "\n\n");
+  expect(migrated.translation).toEqual({
+    ...record.translation,
+    body: "번역문\n\n",
+  });
+  expect(migrated.note).toBe("My note");
+  expect(migrated.tags).toEqual(["tag"]);
+  expect(migrated.favourite).toBe(true);
+  expect(migrated.ancestors).toContain(record.revision);
+  expect(mocks.values.has(oldKey)).toBe(false);
+  expect(mocks.values.has(orphanKey)).toBe(false);
+  expect(mocks.trim).toHaveBeenCalled();
+  expect([...mocks.values.values()].join("")).not.toContain(
+    "data:image/png;base64,",
+  );
+  expect(localSetting("aiProvider")).toBe("chatgpt");
+  expect(localSetting(`reading:${record.id}`)).toBe("100");
+  activateLocalAccount("account-a");
+  expect(localRecords()).toEqual([migrated]);
+  commitLocal([stored]);
+  expect(localRecords()).toEqual([migrated]);
+});
+
+it("cleans restored conflict branches separately without dropping either branch or bringing images back", () => {
+  const a = createLocal("https://example.test/conflicting-images");
+  const branches = ["A note", "B note"].map((note) =>
+    nextRecord(
+      a,
+      {
+        body: "Original text\n\n![image](https://mykeep.invalid/images/image_0)",
+        images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
+        note,
+        state: "ready",
+      },
+      randomUUID(),
+    ),
+  );
+  commitLocal(branches);
+  const cleaned = localRecords();
+  expect(cleaned).toHaveLength(2);
+  expect(cleaned.map((r) => r.note).sort()).toEqual(["A note", "B note"]);
+  expect(
+    cleaned.every((r) => !r.images && r.body === "Original text\n\n"),
+  ).toBe(true);
+  commitLocal(branches);
+  expect(localRecords()).toEqual(cleaned);
+});
+
+it("does not reintroduce image payloads from edits or a newly captured result", async () => {
+  const record = createLocal("https://example.test/capture-images");
+  mocks.capture.mockResolvedValue({
+    title: "Captured",
+    original: true,
+    body: "Original text\n\n![photo](https://mykeep.invalid/images/image_0)",
+    images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
+  });
+  await processLocalQueue();
+  const saved = localRecords()[0];
+  expect(saved.id).toBe(record.id);
+  expect(saved.images).toBeUndefined();
+  expect(saved.body).toBe("Original text\n\n");
+  expect(saved.state).toBe("ready");
 });

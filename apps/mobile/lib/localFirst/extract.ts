@@ -35,10 +35,14 @@ function fence(s: string) {
   const marker = "`".repeat(longest + 1);
   return `\n\n${marker}\n${s}\n${marker}\n\n`;
 }
+interface DocumentOptions {
+  includeImages?: boolean;
+}
 export function extractDocument(
   html: string,
   url: string,
   trustedBody = false,
+  options: DocumentOptions = {},
 ) {
   if (html.length > 4_000_000) throw new Error("페이지가 너무 큽니다.");
   const doc = parseDocument(html);
@@ -97,6 +101,7 @@ export function extractDocument(
     if (isTag(node)) {
       if (ignored.has(node.name)) return;
       if (node.name === "img") {
+        if (options.includeImages === false) return;
         const src =
           node.attribs["data-src"] ||
           node.attribs["data-original"] ||
@@ -148,9 +153,10 @@ export function extractDocument(
     const body = "children" in node ? node.children.map(render).join("") : "";
     if (!isTag(node)) return body;
     if (node.name === "img")
-      return node.attribs.src
+      return options.includeImages !== false && node.attribs.src
         ? `\n\n![본문 이미지](${node.attribs.src})\n\n`
         : "";
+    if (node.name === "a" && !body.trim()) return "";
     if (node.name === "a" && node.attribs.href)
       return `[${body}](${node.attribs.href.replace(/[()]/g, (s) => (s === "(" ? "%28" : "%29"))})`;
     if (/^h[1-6]$/.test(node.name))
@@ -253,6 +259,7 @@ export function xEmbeddedDocument(
   input: unknown,
   id: string,
   embeddedPosts: ReadonlyMap<string, string>,
+  options: DocumentOptions = {},
 ): string {
   const tweet = (
     input as {
@@ -266,7 +273,7 @@ export function xEmbeddedDocument(
   const label = [author?.name, author?.screen_name && `@${author.screen_name}`]
     .filter(Boolean)
     .join(" · ");
-  const html = xDocument(input, url, embeddedPosts).replace(
+  const html = xDocument(input, url, embeddedPosts, options).replace(
     /^<title>[\s\S]*?<\/title>/,
     "",
   );
@@ -276,6 +283,7 @@ export function xDocument(
   input: unknown,
   sourceUrl?: string,
   embeddedPosts: ReadonlyMap<string, string> = new Map(),
+  options: DocumentOptions = {},
 ): string {
   const data = input as {
     tweet?: {
@@ -293,13 +301,16 @@ export function xDocument(
   if (!tweet || tweet.truncated)
     throw new Error("X 본문 전체를 확인하지 못했습니다.");
   if (!tweet.article && !tweet.is_article && tweet.text?.trim()) {
-    let media = (tweet.media?.photos ?? [])
-      .map((p) => `<img src="${esc(p.url)}">`)
-      .join("");
+    let media =
+      options.includeImages === false
+        ? ""
+        : (tweet.media?.photos ?? [])
+            .map((p) => `<img src="${esc(p.url)}">`)
+            .join("");
     for (const video of tweet.media?.videos ?? []) {
       const href = sourceUrl && safeUrl(sourceUrl);
       if (!href) throw new Error("X 동영상의 출처를 확인하지 못했습니다.");
-      if (video.thumbnail_url) {
+      if (options.includeImages !== false && video.thumbnail_url) {
         const thumbnail = safeUrl(video.thumbnail_url);
         if (!thumbnail) throw new Error("X 동영상 미리보기를 찾지 못했습니다.");
         media += `<img src="${esc(thumbnail)}">`;
@@ -335,10 +346,10 @@ export function xDocument(
           html += code
             ? `<pre><code>${esc(code[1])}</code></pre>`
             : createBodyMarkdown().render(entity.data.markdown);
-        } else if (
-          entity?.type === "MEDIA" &&
-          Array.isArray(entity.data.mediaItems)
-        ) {
+        } else if (entity?.type === "MEDIA") {
+          if (options.includeImages === false) continue;
+          if (!Array.isArray(entity.data.mediaItems))
+            throw new Error("X 첨부 미디어를 확인하지 못했습니다.");
           for (const item of entity.data.mediaItems as {
             mediaId: string;
             mediaCategory: string;

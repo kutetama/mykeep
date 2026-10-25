@@ -22,6 +22,17 @@ const errorResponse = (
   );
 
 describe("Drive recovery", () => {
+  it("deletes only a validated file ID and handles an empty successful response", async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
+    const drive = new GoogleDriveClient(async () => "token", fetcher, timing());
+    await drive.remove("old_image_revision");
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      "https://www.googleapis.com/drive/v3/files/old_image_revision",
+      expect.objectContaining({ method: "DELETE", redirect: "error" }),
+    );
+    await expect(drive.remove("../other")).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
   it("allows a larger device record only with an explicit bounded limit", async () => {
     const content = "a".repeat(9_000_000);
     const fetcher = vi.fn(async () => new Response(content));

@@ -11,7 +11,7 @@ import Constants from "expo-constants";
 import {
   Cloud,
   Database,
-  Image,
+  FileText,
   LogIn,
   Monitor,
   Languages,
@@ -274,9 +274,9 @@ export default function LocalSettings() {
           </SettingsSection>
           <SettingsSection
             onLayout={rowLayout("capture", "reading")}
-            title="이미지 저장"
-            summary="화질 · 압축 · 원본 유지"
-            icon={Image}
+            title="저장할 내용"
+            summary="링크만 또는 본문 · 코드 블록 포함"
+            icon={FileText}
             open={open === "capture"}
             onPress={() => toggle("capture")}
           >
@@ -378,10 +378,10 @@ export default function LocalSettings() {
               개 다시 시도 필요
             </Text>
             <Text>
-              본문·코드·이미지는 폰에 함께 저장됩니다. 별도의 오프라인
-              다운로드는 필요하지 않습니다. 이미지는 선택한 화질로 폰에서 압축해
-              저장합니다. 이미지 합계는 글당 20MB이며, 원문과 번역문이 같은
-              이미지 파일을 공유합니다.
+              링크와 메모는 폰에 저장됩니다. 본문을 함께 저장하면 원문과 코드
+              블록도 인터넷 없이 읽을 수 있습니다. 새 이미지는 가져오지 않으며,
+              기존 저장 이미지도 정리합니다. Drive의 이전 이미지 사본은 다음
+              동기화 때 이미지 없는 사본을 확인한 뒤 삭제합니다.
             </Text>
             <Button
               variant="secondary"

@@ -45,7 +45,7 @@ vi.mock("expo-image-manipulator", () => ({
   },
 }));
 import { optimizeImage } from "./localFirst/imageNative";
-import { imageSize, IMAGE_BUDGET, renderImages } from "./localFirst/images";
+import { imageSize, IMAGE_BUDGET } from "./localFirst/images";
 import { captureOnDevice } from "./localFirst/capture";
 import { localRecordSchema } from "./localFirst/model";
 const data = (bytes: number, type = "png") =>
@@ -53,12 +53,10 @@ const data = (bytes: number, type = "png") =>
 beforeEach(() => {
   mock.size.mockReset().mockResolvedValue({ width: 4000, height: 2000 });
   mock.resize.mockReset();
-  mock.save
-    .mockReset()
-    .mockResolvedValue({
-      uri: "file:///cache/output.webp",
-      base64: Buffer.alloc(20000).toString("base64"),
-    });
+  mock.save.mockReset().mockResolvedValue({
+    uri: "file:///cache/output.webp",
+    base64: Buffer.alloc(20000).toString("base64"),
+  });
   mock.release.mockReset();
   mock.contextRelease.mockReset();
   mock.deleted.length = 0;
@@ -104,7 +102,7 @@ it("keeps long screenshots readable and releases the source on decoder errors", 
   await expect(optimizeImage(data(100000), "balanced")).rejects.toThrow();
   expect(mock.deleted).toHaveLength(1);
 });
-it("stores images larger than the former 1.3MB cap once, with short references for both reader modes", async () => {
+it("skips remote and duplicate images without any image request", async () => {
   const source = new Uint8Array(2 * 1024 * 1024);
   source.set([137, 80, 78, 71]);
   const transport = vi.fn(async (url: string) =>
@@ -123,15 +121,13 @@ it("stores images larger than the former 1.3MB cap once, with short references f
     () => undefined,
     transport,
   );
-  expect(Object.keys(result.images)).toHaveLength(1);
-  expect(imageSize(result.images.image_0)).toBe(source.length);
+  expect(result.images).toEqual({});
   expect(result.body.length).toBeLessThan(1000);
-  expect(renderImages(result.body, result.images)).toContain(
-    "data:image/png;base64,",
-  );
-  expect(transport).toHaveBeenCalledTimes(2);
+  expect(result.body).not.toContain("![");
+  expect(result.body).not.toContain("image.png");
+  expect(transport).toHaveBeenCalledOnce();
 });
-it("runs compression before the article budget check and rejects over-budget content without dropping images", async () => {
+it("drops inline image data without native compression and still validates legacy image payload limits", async () => {
   const transport = vi.fn(async (url: string) => ({
     bytes: new TextEncoder().encode(
       `<title>Title</title><article><p>Original article long enough for saving.</p><img src="${data(100000)}"></article>`,
@@ -139,15 +135,15 @@ it("runs compression before the article budget check and rejects over-budget con
     type: "text/html",
     url,
   }));
-  const compress = vi.fn(async () => data(10000, "webp"));
   const result = await captureOnDevice(
     "https://example.com",
     () => undefined,
     transport,
-    compress,
   );
-  expect(imageSize(result.images.image_0)).toBe(10000);
-  expect(compress).toHaveBeenCalledOnce();
+  expect(result.images).toEqual({});
+  expect(result.body).not.toContain("data:image/");
+  expect(mock.size).not.toHaveBeenCalled();
+  expect(mock.save).not.toHaveBeenCalled();
   const tooLarge = { image_0: data(IMAGE_BUDGET), image_1: data(4) };
   expect(localRecordSchema.shape.images.safeParse(tooLarge).success).toBe(
     false,

@@ -40,13 +40,9 @@ async function importBookmark(bookmark: ZBookmark, scope: string) {
       !content.htmlContent
     )
       return false;
-    const document = extractDocument(content.htmlContent, content.url, true);
-    if (
-      document.images.some((img) => !img.attribs.src.startsWith("data:image/"))
-    )
-      throw new Error(
-        "외부 이미지가 남은 글은 기존 서버에서 다시 수집한 뒤 가져와 주세요.",
-      );
+    const document = extractDocument(content.htmlContent, content.url, true, {
+      includeImages: false,
+    });
     body = document.markdown();
   } else if (content.type === "text") {
     body = content.text;

@@ -65,7 +65,7 @@ function transportFor(payloads: Record<string, unknown>) {
 }
 
 describe("X article embedded posts", () => {
-  it("saves embedded text and previews in article order, keeps code and labels online-only video", async () => {
+  it("saves embedded text in article order, keeps code and online-only video links without previews", async () => {
     const input = article(["200", "200"]);
     const content = input.tweet.article.content;
     content.blocks.splice(1, 0, atomic("code"), atomic("divider"));
@@ -103,14 +103,12 @@ describe("X article embedded posts", () => {
     expect(html).toContain('href="https://x.com/i/status/200"');
     expect(captured.body).toContain("동영상 파일은 저장되지 않았습니다.");
     expect(captured.body).toContain("X에서 재생 (온라인)");
-    expect(Object.keys(captured.images)).toHaveLength(2);
+    expect(captured.images).toEqual({});
     expect(captured.body).not.toContain("https://pbs.twimg.com/");
-    expect(captured.body).toContain("https://mykeep.invalid/images/image_1");
+    expect(captured.body).not.toContain("https://mykeep.invalid/images/");
     expect(transport.mock.calls.map(([url]) => url)).toEqual([
       api("100"),
       api("200"),
-      "https://pbs.twimg.com/photo.png",
-      "https://pbs.twimg.com/preview.png",
     ]);
   });
 
@@ -241,7 +239,7 @@ describe("X article embedded posts", () => {
     ).toThrow("지원하지 않는 X 미디어");
   });
 
-  it("does not report full capture if an embedded video preview cannot be saved", async () => {
+  it("saves embedded text when a video preview would be unavailable", async () => {
     const base = transportFor({
       [api("100")]: article(),
       [api("200")]: post(),
@@ -251,8 +249,12 @@ describe("X article embedded posts", () => {
         throw new Error("Preview download failed");
       return base(url);
     });
-    await expect(
-      captureOnDevice(source, () => undefined, transport),
-    ).rejects.toThrow("Preview download failed");
+    const result = await captureOnDevice(source, () => undefined, transport);
+    expect(result.body).toContain("Embedded example text");
+    expect(result.body).toContain("X에서 재생 (온라인)");
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([
+      api("100"),
+      api("200"),
+    ]);
   });
 });

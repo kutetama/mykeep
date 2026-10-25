@@ -64,15 +64,10 @@ export default function LocalPreferences({
       )}
       {(group === "all" || group === "capture") && (
         <>
-          {choices("가져올 이미지 화질", "captureImageMode", [
-            ["balanced", "균형"],
-            ["clear", "글자 선명하게"],
-            ["original", "원본 유지"],
-          ])}
           <Text>
-            균형: 가로 최대 2048px · 글자 선명하게: 최대 3072px. 작은 이미지와
-            GIF는 유지합니다. 새로 가져오는 글부터 적용하며, 이미지 합계는 글당
-            20MB입니다.
+            링크만 저장하거나 본문도 함께 저장할 수 있습니다. 본문은 원문과 코드
+            블록을 보관하며, 이미지는 가져오지 않습니다. 기존 저장 이미지도
+            정리합니다. 코드 블록 안의 예시는 그대로 유지합니다.
           </Text>
         </>
       )}

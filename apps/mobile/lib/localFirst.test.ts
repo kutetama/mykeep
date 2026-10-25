@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { renderImages } from "./localFirst/images";
 import { mergeHeads, nextRecord, searchLocal } from "./localFirst/model";
 import type { LocalRecord } from "./localFirst/model";
 import { syncDeviceLibrary } from "./localFirst/sync";
@@ -214,7 +213,7 @@ describe("phone capture", () => {
     expect(doc.segments.map((s) => s.data).join(" ")).not.toContain("const x");
     expect(doc.markdown()).toContain("[출처](https://example.com/source)");
   });
-  it("saves original prose without AI, then translates the saved copy preserving code and images", async () => {
+  it("saves original prose without AI or images, then translates the saved copy preserving code", async () => {
     const calls: string[] = [];
     const transport = vi.fn(async (url: string, init?: RequestInit) => {
       calls.push(url);
@@ -267,20 +266,16 @@ describe("phone capture", () => {
     );
     expect(translated.body).toContain("한국어");
     expect(translated.body).toContain("secretCode()");
-    expect(renderImages(translated.body, result.images)).toContain(
-      "data:image/png;base64,",
-    );
+    expect(result.images).toEqual({});
+    expect(translated.body).not.toContain("![");
     expect(translated.body).not.toContain("data:image/");
     expect(result.body).toContain("secretCode()");
-    expect(renderImages(result.body, result.images)).toContain(
-      "data:image/png;base64,",
-    );
-    expect(result.body).toContain("https://mykeep.invalid/images/image_0");
+    expect(result.body).not.toContain("![");
     expect(translated.body).not.toContain("complete source paragraph");
     expect(result.body).toContain("complete source paragraph");
-    expect(calls).toContain("https://example.com/image.png");
+    expect(calls).not.toContain("https://example.com/image.png");
   });
-  it("does not produce a partial article when an image download fails", async () => {
+  it("saves prose even when the source image would be unavailable", async () => {
     const transport = vi.fn(async (url: string) => {
       if (url.includes("image.png")) throw new Error("offline");
       return {
@@ -291,9 +286,14 @@ describe("phone capture", () => {
         url,
       };
     });
-    await expect(
-      captureOnDevice("https://example.com/", () => undefined, transport),
-    ).rejects.toThrow();
+    const result = await captureOnDevice(
+      "https://example.com/",
+      () => undefined,
+      transport,
+    );
+    expect(result.body).toContain("충분한 길이");
+    expect(result.body).not.toContain("image.png");
+    expect(transport).toHaveBeenCalledOnce();
   });
   it("rejects changed numbers, untranslated outputs and missing segment IDs", async () => {
     expect(() =>

@@ -574,7 +574,7 @@ function Reader({
               <View className="flex-1">
                 <Text>Obsidian으로 내보내기</Text>
                 <Text className="text-xs text-muted-foreground">
-                  원문·번역문·메모·이미지를 ZIP으로
+                  원문·번역문·메모·코드를 ZIP으로
                 </Text>
               </View>
               <LocalIcon icon={ChevronRight} size={16} />
@@ -591,7 +591,7 @@ function Reader({
               <View className="flex-1">
                 <Text>Markdown 복사</Text>
                 <Text className="text-xs text-muted-foreground">
-                  텍스트·코드 복사 · 이미지는 ZIP 이용
+                  텍스트와 코드 블록 복사
                 </Text>
               </View>
               <LocalIcon icon={ChevronRight} size={16} />

@@ -547,9 +547,9 @@ describe("current phone-first AI selection boundaries", () => {
     expect(mock.translate).toHaveBeenCalledOnce();
     expect(store.localRecords()[0]).toMatchObject({
       body: original.body,
-      images: original.images,
       translation: { body: "번역문" },
     });
+    expect(store.localRecords()[0].images).toBeUndefined();
     expect(store.localSetting("aiProvider")).toBe("custom");
   });
 });
