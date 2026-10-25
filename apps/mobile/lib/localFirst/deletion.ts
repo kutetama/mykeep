@@ -7,6 +7,7 @@ export const EMPTY_CLIP: Partial<RecordFields> = {
   url: null,
   body: "",
   images: undefined,
+  captureMode: undefined,
   translation: undefined,
   summary: "",
   note: "",

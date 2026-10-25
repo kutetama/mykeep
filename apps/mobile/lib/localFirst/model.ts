@@ -21,6 +21,7 @@ export const localRecordSchema = z.object({
     .nullable(),
   body: z.string().max(2_000_000),
   images: imageLibrarySchema.optional(),
+  captureMode: z.enum(["link", "article"]).optional(),
   original: z.literal(true).optional(),
   libraryGeneration: z.literal("original-v2").optional(),
   translation: z
@@ -63,6 +64,7 @@ export const localRecordSchema = z.object({
   archived: z.boolean(),
 });
 export type LocalRecord = z.infer<typeof localRecordSchema>;
+export type CaptureMode = NonNullable<LocalRecord["captureMode"]>;
 export type RecordFields = Omit<
   LocalRecord,
   "schema" | "id" | "revision" | "ancestors" | "updatedAt" | "createdAt"

@@ -330,3 +330,103 @@ it("blocks further API calls and result persistence after the user turns transla
   expect(mocks.request).not.toHaveBeenCalled();
   expect(localRecords()[0]).toEqual(original);
 });
+
+it("saves link-only content without entering the capture or translation pipeline", async () => {
+  const record = createLocal(
+    "https://example.test/bookmark",
+    "keep this",
+    undefined,
+    "link",
+  );
+  expect(record).toMatchObject({
+    captureMode: "link",
+    state: "ready",
+    body: "",
+    note: "keep this",
+  });
+  await processLocalQueue();
+  expect(mocks.capture).not.toHaveBeenCalled();
+  setLocalSetting("aiProvider", "custom");
+  await expect(translateLocalRecord(record)).rejects.toThrow("원문을 먼저");
+  expect(mocks.translate).not.toHaveBeenCalled();
+});
+it("upgrades a duplicate bookmark to body capture and keeps personal properties", async () => {
+  const link = editLocal(
+    createLocal("https://example.test/upgrade", "old note", undefined, "link"),
+    { tags: ["saved"], favourite: true },
+  );
+  const upgraded = createLocal(link.url, "new note", undefined, "article");
+  expect(upgraded).toMatchObject({
+    id: link.id,
+    captureMode: "article",
+    state: "pending",
+    note: "old note\n\nnew note",
+    tags: ["saved"],
+    favourite: true,
+  });
+  mocks.capture.mockResolvedValue({
+    title: "Captured",
+    body: "Original source",
+    original: true,
+  });
+  await processLocalQueue();
+  expect(mocks.capture).toHaveBeenCalledOnce();
+  expect(localRecords()[0]).toMatchObject({
+    captureMode: "article",
+    state: "ready",
+    body: "Original source",
+    favourite: true,
+  });
+});
+it("never downgrades a saved article or removes its translation when re-saved as link-only", () => {
+  const article = editLocal(createLocal("https://example.test/rich"), {
+    state: "ready",
+    body: "Original",
+    images: { image_0: "data:image/png;base64,iVBORw0KGgo=" },
+    translation: {
+      title: "제목",
+      body: "번역",
+      model: "test",
+      translatedAt: 1,
+    },
+  });
+  const again = createLocal(article.url, "another note", undefined, "link");
+  expect(again.id).toBe(article.id);
+  expect(again.body).toBe(article.body);
+  expect(again.translation).toEqual(article.translation);
+  expect(again.images).toEqual(article.images);
+  expect(again.captureMode).toBe("article");
+  expect(localRecords()).toHaveLength(1);
+});
+it.each([false, true])(
+  "does not overwrite a new link-only choice with an in-flight capture result or error: %s",
+  async (fail) => {
+    const record = createLocal("https://example.test/inflight");
+    mocks.capture.mockImplementation(async () => {
+      createLocal(record.url, "bookmark only", undefined, "link");
+      if (fail) throw new Error("연결 실패");
+      return { title: "Fetched", body: "Fetched original", original: true };
+    });
+    await processLocalQueue();
+    expect(localRecords()[0]).toMatchObject({
+      captureMode: "link",
+      state: "ready",
+      body: "",
+      note: "bookmark only",
+    });
+    expect(localRecords()[0].error).toBeUndefined();
+  },
+);
+it("does not fetch an explicit link-only record even when a pending state was restored", async () => {
+  editLocal(
+    createLocal("https://example.test/restored", "", undefined, "link"),
+    { state: "pending" },
+  );
+  await processLocalQueue();
+  expect(mocks.capture).not.toHaveBeenCalled();
+});
+it("keeps standalone notes out of the web capture modes", () => {
+  const note = createLocal(null, "a note", undefined, "link");
+  expect(note.state).toBe("ready");
+  expect(note.captureMode).toBeUndefined();
+});

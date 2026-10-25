@@ -3,7 +3,8 @@ import { createMMKV } from "react-native-mmkv";
 import { randomUUID } from "expo-crypto";
 import { deletionRevision } from "./deletion";
 import { localRecordSchema, mergeHeads, nextRecord } from "./model";
-import type { LocalRecord, RecordFields } from "./model";
+import type { CaptureMode, LocalRecord, RecordFields } from "./model";
+import { hasSavedBody } from "./savedContent";
 
 // Authoritative device library. Never cleared by server logout/cache eviction.
 const legacyStorage = createMMKV({ id: "mykeep-device-library-v1" });
@@ -90,14 +91,42 @@ export function commitLocal(incoming: LocalRecord[]) {
   notify();
   for (const key of oldKeys) if (!nextKeys.includes(key)) storage.remove(key);
 }
-export function createLocal(url: string | null, note = "", id = randomUUID()) {
+export function createLocal(
+  url: string | null,
+  note = "",
+  id = randomUUID(),
+  captureMode: CaptureMode = "article",
+) {
   if (url) {
     const duplicate = localRecords().find((r) => !r.deleted && r.url === url);
     if (duplicate) {
-      return note && !duplicate.note.includes(note)
-        ? editLocal(duplicate, {
-            note: [duplicate.note, note].filter(Boolean).join("\n\n"),
-          })
+      const patch: Partial<RecordFields> = {};
+      if (note && !duplicate.note.includes(note))
+        patch.note = [duplicate.note, note].filter(Boolean).join("\n\n");
+      // Re-saving a bookmark can request its body, but must never discard a
+      // previously saved article, translation, images, or personal edits.
+      if (!hasSavedBody(duplicate)) {
+        if (
+          captureMode === "link" &&
+          (duplicate.captureMode !== "link" || duplicate.state !== "ready")
+        )
+          Object.assign(patch, {
+            captureMode: "link",
+            state: "ready",
+            error: undefined,
+          });
+        else if (
+          captureMode === "article" &&
+          (duplicate.captureMode !== "article" || duplicate.state !== "pending")
+        )
+          Object.assign(patch, {
+            captureMode: "article",
+            state: "pending",
+            error: undefined,
+          });
+      }
+      return Object.keys(patch).length
+        ? editLocal(duplicate, patch)
         : duplicate;
     }
   }
@@ -113,11 +142,12 @@ export function createLocal(url: string | null, note = "", id = randomUUID()) {
     updatedAt: now,
     title: url ? new URL(url).hostname : "새 메모",
     url,
+    ...(url ? { captureMode } : {}),
     body: "",
     summary: "",
     note,
     tags: [],
-    state: url ? "pending" : "ready",
+    state: url && captureMode === "article" ? "pending" : "ready",
     deleted: false,
     favourite: false,
     archived: false,

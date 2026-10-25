@@ -3,6 +3,7 @@ import { createBodyMarkdown } from "./links";
 import { imageSize, IMAGE_BUDGET } from "./images";
 import { localRecordSchema } from "./model";
 import type { LocalRecord } from "./model";
+import { captureModeFor, savedContentKind } from "./savedContent";
 
 const imagePattern =
   /!\[((?:\\.|[^\]\\])*)\]\((https:\/\/mykeep\.invalid\/images\/image_\d+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)\)/g;
@@ -89,6 +90,8 @@ function markdown(record: LocalRecord, body: (value: string) => string) {
     captured: new Date(record.createdAt).toISOString(),
     updated: new Date(record.updatedAt).toISOString(),
     capture_status: record.state,
+    saved_content: savedContentKind(record),
+    ...(record.url ? { capture_mode: captureModeFor(record) } : {}),
     mykeep_revision: record.revision,
     ...(record.translation
       ? {

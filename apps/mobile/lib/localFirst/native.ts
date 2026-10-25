@@ -26,6 +26,7 @@ import {
 } from "./store";
 import { syncDeviceLibrary } from "./sync";
 import { translationQueue } from "./translationRuntime";
+import { captureModeFor, hasSavedBody } from "./savedContent";
 
 const DEFAULT_AI = {
   endpoint: "http://10.50.0.172:11700/v1",
@@ -74,7 +75,11 @@ export function processLocalQueue(active: () => boolean = () => true) {
     while (active() && currentAccount()) {
       const record = localRecords().find(
         (r) =>
-          !r.deleted && r.state === "pending" && r.url && !attempted.has(r.id),
+          !r.deleted &&
+          r.state === "pending" &&
+          r.url &&
+          captureModeFor(r) === "article" &&
+          !attempted.has(r.id),
       );
       if (!record?.url) break;
       attempted.add(record.id);
@@ -95,6 +100,7 @@ export function processLocalQueue(active: () => boolean = () => true) {
             r.id === record.id &&
             !r.deleted &&
             r.url === record.url &&
+            captureModeFor(r) === "article" &&
             r.state === "pending",
         ))
           editLocal(current, { ...result, state: "ready", error: undefined });
@@ -105,7 +111,12 @@ export function processLocalQueue(active: () => boolean = () => true) {
             ? error.message.slice(0, 500)
             : "본문을 가져오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.";
         for (const current of localRecords().filter(
-          (r) => r.id === record.id && !r.deleted && r.state === "pending",
+          (r) =>
+            r.id === record.id &&
+            !r.deleted &&
+            r.url === record.url &&
+            captureModeFor(r) === "article" &&
+            r.state === "pending",
         ))
           editLocal(current, { state: "error", error: message });
       }
@@ -120,6 +131,8 @@ export function processLocalQueue(active: () => boolean = () => true) {
 export async function translateLocalRecord(record: LocalRecord) {
   const provider = translationProvider(localSetting("aiProvider"));
   if (provider === "none") throw new Error("번역 AI를 선택해 주세요.");
+  if (!record.original || !hasSavedBody(record))
+    throw new Error("원문을 먼저 저장해 주세요.");
   return translationQueue().enqueue(
     { id: record.id, title: record.title, provider },
     (progress, check) =>

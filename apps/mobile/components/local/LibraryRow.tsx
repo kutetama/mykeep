@@ -12,6 +12,10 @@ import {
 import useAppSettings from "@/lib/settings";
 import { Linking } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import {
+  savedContentKind,
+  savedContentStatus,
+} from "@/lib/localFirst/savedContent";
 
 export function openLocalArticle(item: LocalRecord, mode = "reader") {
   const openReader = () =>
@@ -55,6 +59,9 @@ export function LibraryRow({
 }) {
   const { settings } = useAppSettings();
   const context = searchContext(item, query);
+  const excerpt =
+    context.excerpt ||
+    (savedContentKind(item) === "link" ? (item.url ?? "") : "");
   const thumbnail = !query ? Object.values(item.images ?? {})[0] : undefined;
   return (
     <Pressable
@@ -96,16 +103,12 @@ export function LibraryRow({
               {context.label}
             </Text>
           )}
-          {!!context.excerpt && (
+          {!!excerpt && (
             <Text
               className="text-sm leading-5 text-muted-foreground"
               numberOfLines={query ? 3 : 2}
             >
-              {query ? (
-                <Highlight text={context.excerpt} query={query} />
-              ) : (
-                context.excerpt
-              )}
+              {query ? <Highlight text={excerpt} query={query} /> : excerpt}
             </Text>
           )}
         </View>
@@ -118,19 +121,16 @@ export function LibraryRow({
           />
         )}
       </View>
-      {item.state !== "ready" && (
-        <Text
-          className={
-            item.state === "error"
-              ? "text-xs text-destructive"
-              : "text-xs text-muted-foreground"
-          }
-        >
-          {item.state === "error"
-            ? "본문을 가져오지 못했습니다 · 열어서 재시도"
-            : "링크 저장됨 · 본문 수집 대기"}
-        </Text>
-      )}
+      <Text
+        className={
+          item.state === "error"
+            ? "text-xs text-destructive"
+            : "text-xs text-muted-foreground"
+        }
+      >
+        {savedContentStatus(item)}
+        {item.state === "error" ? " · 열어서 재시도" : ""}
+      </Text>
       {conflicts && (
         <Text className="text-xs text-primary">다른 수정본 있음</Text>
       )}

@@ -67,6 +67,12 @@ import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 import { TranslationReview } from "@/components/local/TranslationReview";
 import { useTranslationTasks } from "@/lib/localFirst/translationRuntime";
+import {
+  hasSavedBody,
+  savedContentKind,
+  savedContentStatus,
+  SAVED_CONTENT_LABELS,
+} from "@/lib/localFirst/savedContent";
 const ACTION_ICONS = {
   tags: StickyNote,
   info: Info,
@@ -177,6 +183,7 @@ function Reader({
         "글 정보",
         [
           record.url || "내 메모",
+          `저장 내용: ${SAVED_CONTENT_LABELS[savedContentKind(record)]}`,
           new Date(record.createdAt).toLocaleString(),
           record.tags.map((t) => "#" + t).join(" "),
         ].join("\n"),
@@ -253,7 +260,7 @@ function Reader({
         </Text>
         <Text className="text-xs text-muted-foreground">
           {new Date(record.createdAt).toLocaleDateString("ko-KR")} ·{" "}
-          {record.state === "ready" ? "이 기기에 저장됨" : "링크·메모 저장됨"}
+          {savedContentStatus(record)}
         </Text>
         {record.state !== "ready" && (
           <>
@@ -262,7 +269,11 @@ function Reader({
             </Text>
             <Button
               onPress={() => {
-                update({ state: "pending", error: undefined });
+                update({
+                  captureMode: "article",
+                  state: "pending",
+                  error: undefined,
+                });
                 void processLocalQueue().catch(() => undefined);
               }}
             >
@@ -270,7 +281,29 @@ function Reader({
             </Button>
           </>
         )}
-        {record.url && record.original && record.state === "ready" && (
+        {record.url && record.state === "ready" && !hasSavedBody(record) && (
+          <View className="gap-2">
+            <Text selectable className="text-sm text-primary">
+              {record.url}
+            </Text>
+            <Text className="text-sm text-muted-foreground">
+              링크와 메모를 보관 중입니다. 필요할 때 본문을 추가할 수 있습니다.
+            </Text>
+            <Button
+              onPress={() => {
+                update({
+                  captureMode: "article",
+                  state: "pending",
+                  error: undefined,
+                });
+                void processLocalQueue().catch(() => undefined);
+              }}
+            >
+              <Text>본문 가져오기</Text>
+            </Button>
+          </View>
+        )}
+        {record.original && hasSavedBody(record) && (
           <View className="gap-2">
             <View className="flex-row flex-wrap gap-2">
               <Button

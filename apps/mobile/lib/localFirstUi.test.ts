@@ -14,6 +14,7 @@ const mock = vi.hoisted(() => ({
   create: vi.fn(),
   pending: null as string | null,
   clear: vi.fn(),
+  queue: vi.fn(),
   session: null as { id: string } | null | undefined,
 }));
 interface Props {
@@ -22,9 +23,26 @@ interface Props {
   onChangeText?: (s: string) => void;
   onPress?: () => void;
   accessibilityLabel?: string;
+  accessibilityRole?: string;
+  accessibilityState?: { checked?: boolean };
 }
 vi.mock("react-native", () => ({
   View: (p: Props) => createElement("div", null, p.children),
+  Pressable: (p: Props) =>
+    createElement(
+      "button",
+      {
+        onClick: p.onPress,
+        role: p.accessibilityRole,
+        "aria-label": p.accessibilityLabel,
+        "aria-checked": p.accessibilityState?.checked,
+      },
+      p.children,
+    ),
+}));
+vi.mock("lucide-react-native", () => ({
+  Circle: () => null,
+  CircleDot: () => null,
 }));
 vi.mock("@/lib/localFirst/auth", () => ({
   useGoogleSession: () => mock.session,
@@ -32,6 +50,7 @@ vi.mock("@/lib/localFirst/auth", () => ({
 vi.mock("@/components/local/LocalUI", () => ({
   LocalScreen: (p: Props) => createElement("div", null, p.children),
   LocalHeader: () => null,
+  LocalIcon: () => null,
 }));
 vi.mock("expo-router", () => ({
   Stack: Object.assign(
@@ -68,7 +87,7 @@ vi.mock("@/lib/localFirst/store", () => ({
   createLocal: (...args: unknown[]) => mock.create(...args),
 }));
 vi.mock("@/lib/localFirst/native", () => ({
-  processLocalQueue: async () => undefined,
+  processLocalQueue: async () => mock.queue(),
 }));
 vi.mock("@/lib/pendingCapture", () => ({
   getPendingCapture: async () => mock.pending,
@@ -81,6 +100,7 @@ beforeEach(() => {
   mock.replace.mockReset();
   mock.create.mockReset();
   mock.clear.mockReset();
+  mock.queue.mockReset();
   mock.pending = null;
   mock.session = null;
 });
@@ -110,8 +130,58 @@ it("captures an Android shared URL inside the guarded layout and acknowledges af
       params: { id: "saved" },
     }),
   );
-  expect(mock.create).toHaveBeenCalledWith(mock.pending, "내 메모 내용");
+  expect(mock.create).toHaveBeenCalledWith(
+    mock.pending,
+    "내 메모 내용",
+    undefined,
+    "article",
+  );
+  expect(mock.queue).toHaveBeenCalledOnce();
   expect(mock.clear).toHaveBeenCalledOnce();
+});
+
+it("lets a shared link be saved without starting body collection", async () => {
+  mock.pending = "https://example.test/bookmark";
+  mock.create.mockReturnValue({ id: "bookmark" });
+  render(createElement(Capture));
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: "링크만 저장" })).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "링크만 저장" }));
+  expect(
+    screen
+      .getByRole("radio", { name: "링크만 저장" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+  fireEvent.click(screen.getByText("폰에 저장"));
+  await waitFor(() =>
+    expect(mock.create).toHaveBeenCalledWith(
+      mock.pending,
+      "",
+      undefined,
+      "link",
+    ),
+  );
+  expect(mock.queue).not.toHaveBeenCalled();
+  expect(mock.clear).toHaveBeenCalledOnce();
+});
+it("keeps note-only saves independent of link capture choices", async () => {
+  mock.create.mockReturnValue({ id: "note" });
+  render(createElement(Capture));
+  expect(screen.queryByRole("radio")).toBeNull();
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "a note" },
+  });
+  fireEvent.click(screen.getByText("폰에 저장"));
+  await waitFor(() =>
+    expect(mock.create).toHaveBeenCalledWith(
+      null,
+      "a note",
+      undefined,
+      "article",
+    ),
+  );
+  expect(mock.queue).not.toHaveBeenCalled();
 });
 it("keeps the shared URL when local persistence fails", async () => {
   mock.pending = "https://example.com/article";

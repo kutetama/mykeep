@@ -8,6 +8,7 @@ import * as React from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import * as model from "./localFirst/model";
 import * as deletion from "./localFirst/deletion";
+import * as savedContent from "./localFirst/savedContent";
 
 const require = createRequire(resolve("package.json"));
 const presetRequire = createRequire(require.resolve("babel-preset-expo"));
@@ -51,6 +52,7 @@ beforeEach(() => {
     },
     "./model": model,
     "./deletion": deletion,
+    "./savedContent": savedContent,
   };
   const exports = {};
   new Function("require", "exports", compiled)((name: string) => {

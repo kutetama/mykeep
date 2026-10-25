@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
 import { Input } from "@/components/ui/Input";
@@ -9,7 +9,13 @@ import { createLocal } from "@/lib/localFirst/store";
 import { safeUrl } from "@/lib/localFirst/extract";
 import { processLocalQueue } from "@/lib/localFirst/native";
 import { getPendingCapture, clearPendingCapture } from "@/lib/pendingCapture";
-import { LocalHeader, LocalScreen } from "@/components/local/LocalUI";
+import {
+  LocalHeader,
+  LocalIcon,
+  LocalScreen,
+} from "@/components/local/LocalUI";
+import { Circle, CircleDot } from "lucide-react-native";
+import type { CaptureMode } from "@/lib/localFirst/model";
 export default function LocalCapture() {
   const { shared, invalid } = useLocalSearchParams<{
     shared?: string;
@@ -17,6 +23,7 @@ export default function LocalCapture() {
   }>();
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
+  const [captureMode, setCaptureMode] = useState<CaptureMode>("article");
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
@@ -38,9 +45,10 @@ export default function LocalCapture() {
         throw new Error("http 또는 https 웹 주소를 입력해 주세요.");
       if (!normalized && !note.trim())
         throw new Error("링크나 메모를 입력해 주세요.");
-      const record = createLocal(normalized, note);
+      const record = createLocal(normalized, note, undefined, captureMode);
       if (shared) await clearPendingCapture();
-      void processLocalQueue().catch(() => undefined);
+      if (normalized && captureMode === "article")
+        void processLocalQueue().catch(() => undefined);
       router.replace({ pathname: "/local/[id]", params: { id: record.id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "폰에 저장하지 못했습니다.");
@@ -66,6 +74,50 @@ export default function LocalCapture() {
           value={url}
           onChangeText={setUrl}
         />
+        {!!url.trim() && (
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="저장할 내용"
+            className="gap-1"
+          >
+            <Text className="font-semibold">저장할 내용</Text>
+            {(
+              [
+                ["link", "링크만 저장", "주소와 메모만 보관합니다."],
+                [
+                  "article",
+                  "본문도 저장",
+                  "원문·이미지·코드를 함께 가져옵니다.",
+                ],
+              ] as const
+            ).map(([value, label, description]) => (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityHint={description}
+                accessibilityState={{
+                  checked: captureMode === value,
+                  disabled: busy,
+                }}
+                disabled={busy}
+                onPress={() => setCaptureMode(value)}
+                className="min-h-16 flex-row items-center gap-3 rounded-xl px-3 py-3 active:bg-muted"
+              >
+                <LocalIcon
+                  icon={captureMode === value ? CircleDot : Circle}
+                  active={captureMode === value}
+                />
+                <View className="flex-1 gap-1">
+                  <Text className="font-medium">{label}</Text>
+                  <Text className="text-sm text-muted-foreground">
+                    {description}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <Input
           label="내 메모 (선택)"
           accessibilityLabel="내 메모"
@@ -80,8 +132,11 @@ export default function LocalCapture() {
             먼저 이 기기에 저장합니다.
           </Text>
           <Text className="text-sm text-muted-foreground">
-            링크와 메모를 보관한 뒤 원문·이미지를 가져옵니다. 앱이 열려 있는
-            동안 진행합니다.
+            {!url.trim()
+              ? "입력한 메모를 폰에 보관합니다."
+              : captureMode === "link"
+                ? "링크와 메모만 보관합니다. 본문은 나중에 추가할 수 있습니다."
+                : "링크와 메모를 보관한 뒤 원문·이미지를 가져옵니다. 앱이 열려 있는 동안 진행합니다."}
           </Text>
         </View>
         {!!error && (

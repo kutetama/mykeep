@@ -2,6 +2,13 @@
 
 This document provides context about the Karakeep project for the different agents.
 
+## mykeep mobile build policy (user instruction, 2026-10-25)
+
+- Accumulate mobile improvements and run appropriate source-level tests, type checks, and lint checks between builds.
+- Build APKs only when the user explicitly instructs a build or release. This includes production candidates and QA-only APKs; do not automatically rebuild after each change.
+- Do not sign, package, publish, or promote new app binaries before that instruction. The user decides when enough improvements have accumulated.
+- When verification needs a newly built binary, record it as pending for the next requested build. Do not repeatedly ask for build permission during ordinary improvement work.
+
 ## Project Overview
 
 Karakeep is a monorepo project managed with Turborepo. It is a "read-it-later" bookmarking application with a focus on collecting and organizing information. The project is built with a modern tech stack, including:

@@ -15,6 +15,8 @@ const mock = vi.hoisted(() => ({
   record: {} as LocalRecord,
   translate: vi.fn(),
   export: vi.fn(),
+  edit: vi.fn(),
+  queue: vi.fn(),
   remove: vi.fn(),
   alert: vi.fn(),
   params: vi.fn(),
@@ -172,7 +174,7 @@ vi.mock("@/lib/localFirst/store", () => ({
   setLocalSetting: (key: string, value: string) => {
     if (key.startsWith("reading:")) mock.savePosition(key, value);
   },
-  editLocal: vi.fn(),
+  editLocal: mock.edit,
   deleteLocal: mock.remove,
 }));
 vi.mock("@/lib/localFirst/obsidianNative", () => ({
@@ -180,7 +182,7 @@ vi.mock("@/lib/localFirst/obsidianNative", () => ({
 }));
 vi.mock("@/lib/localFirst/native", () => ({
   useLocalJobStatus: () => "",
-  processLocalQueue: async () => undefined,
+  processLocalQueue: async () => mock.queue(),
   translateLocalRecord: mock.translate,
 }));
 import Reader from "../app/local/[id]";
@@ -208,6 +210,8 @@ beforeEach(() => {
   mock.translate.mockReset();
   mock.export.mockReset().mockResolvedValue("Markdown을 복사했습니다.");
   mock.remove.mockReset();
+  mock.edit.mockReset();
+  mock.queue.mockReset();
   mock.alert.mockReset();
   mock.markdown.mockClear();
   mock.generation = 1;
@@ -403,4 +407,32 @@ it("does not delete into a switched account if the confirmation stays open", () 
     .find((a: { text: string }) => a.text === "삭제")
     .onPress();
   expect(mock.remove).not.toHaveBeenCalled();
+});
+
+it("shows an intentional bookmark without translation controls and can request its body later", () => {
+  mock.record = { ...mock.record, body: "", captureMode: "link" };
+  render(createElement(Reader));
+  expect(screen.getByText(/링크만 저장됨/)).toBeTruthy();
+  expect(screen.getByText(mock.record.url!)).toBeTruthy();
+  expect(screen.queryByText("한국어로 번역")).toBeNull();
+  fireEvent.click(screen.getByText("본문 가져오기"));
+  expect(mock.edit).toHaveBeenCalledWith(mock.record, {
+    captureMode: "article",
+    state: "pending",
+    error: undefined,
+  });
+  expect(mock.queue).toHaveBeenCalledOnce();
+});
+it("distinguishes a failed body request from an intentionally link-only save", () => {
+  mock.record = {
+    ...mock.record,
+    body: "",
+    captureMode: "article",
+    state: "error",
+    error: "본문 수집 실패",
+  };
+  render(createElement(Reader));
+  expect(screen.getByText(/링크 저장됨 · 본문 수집 실패/)).toBeTruthy();
+  expect(screen.queryByText("링크만 저장됨")).toBeNull();
+  expect(screen.getByText("본문 다시 가져오기")).toBeTruthy();
 });
