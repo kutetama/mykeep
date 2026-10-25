@@ -1,0 +1,157 @@
+{
+  "initial": {
+    "time": 1792914680800,
+    "kind": "device",
+    "phase": "native-initial",
+    "checks": {
+      "imageLibraryRemoved": true,
+      "originalExact": true,
+      "translationExact": true,
+      "codeKept": true,
+      "noteKept": true,
+      "tagsKept": true,
+      "readingKept": true,
+      "oldRecordRemoved": true,
+      "orphansRemoved": true,
+      "storageCompacted": true
+    },
+    "beforeSize": 2798508,
+    "afterSize": 4255,
+    "drive": {
+      "uploaded": 1,
+      "downloaded": 0,
+      "hasMore": false,
+      "removedImageRevisions": 1,
+      "conflicts": 0
+    },
+    "accountIsolation": true,
+    "migrationIdempotent": true,
+    "failedCaptureMarked": true
+  },
+  "linkBeforeRestart": {
+    "link": {
+      "id": "8a1995e0-59dc-4890-ac85-d99d3c34301e",
+      "title": "127.0.0.1",
+      "url": "http://127.0.0.1:18752/article/link",
+      "captureMode": "link",
+      "state": "ready",
+      "hasBody": false,
+      "images": 0,
+      "codeKept": false,
+      "legacyCodeKept": false,
+      "hasImageMarkerOutsideCode": false,
+      "hasTranslation": false,
+      "note": ""
+    },
+    "articleFetches": 0
+  },
+  "latest": {
+    "time": 1792914940670,
+    "kind": "device",
+    "phase": "snapshot",
+    "records": [
+      {
+        "id": "97d3c83a-0edd-4670-bf30-1d1f55ccf9bb",
+        "title": "코드와 본문 저장 검수",
+        "url": "http://127.0.0.1:18752/article/default",
+        "captureMode": "article",
+        "state": "ready",
+        "hasBody": true,
+        "images": 0,
+        "codeKept": true,
+        "legacyCodeKept": false,
+        "hasImageMarkerOutsideCode": false,
+        "hasTranslation": false,
+        "note": ""
+      },
+      {
+        "id": "8a1995e0-59dc-4890-ac85-d99d3c34301e",
+        "title": "코드와 본문 저장 검수",
+        "url": "http://127.0.0.1:18752/article/link",
+        "captureMode": "article",
+        "state": "ready",
+        "hasBody": true,
+        "images": 0,
+        "codeKept": true,
+        "legacyCodeKept": false,
+        "hasImageMarkerOutsideCode": false,
+        "hasTranslation": false,
+        "note": ""
+      },
+      {
+        "id": "qa-failed-body-0522",
+        "title": "127.0.0.1",
+        "url": "http://127.0.0.1:18752/article/fail",
+        "captureMode": "article",
+        "state": "error",
+        "hasBody": false,
+        "images": 0,
+        "codeKept": false,
+        "legacyCodeKept": false,
+        "hasImageMarkerOutsideCode": false,
+        "hasTranslation": false,
+        "note": "가상 실패 상태"
+      },
+      {
+        "id": "qa-legacy-0522",
+        "title": "이전 이미지 정리 검수",
+        "url": "http://127.0.0.1:18752/legacy",
+        "state": "ready",
+        "hasBody": true,
+        "images": 0,
+        "codeKept": false,
+        "legacyCodeKept": true,
+        "hasImageMarkerOutsideCode": false,
+        "hasTranslation": true,
+        "note": "Keep personal note"
+      }
+    ]
+  },
+  "articleRequests": [
+    {
+      "time": 1792914680743,
+      "kind": "article",
+      "path": "/article/fail"
+    },
+    {
+      "time": 1792914799784,
+      "kind": "article",
+      "path": "/article/link"
+    },
+    {
+      "time": 1792914885844,
+      "kind": "article",
+      "path": "/article/default"
+    }
+  ],
+  "driveEvents": [
+    {
+      "time": 1792914680313,
+      "kind": "drive-write",
+      "id": "clean_c93932c8-6a12-4199-b4ce-83e4942a50b2",
+      "recordId": "qa-legacy-0522",
+      "ancestors": 1
+    },
+    {
+      "time": 1792914680322,
+      "kind": "drive-read",
+      "id": "clean_c93932c8-6a12-4199-b4ce-83e4942a50b2"
+    },
+    {
+      "time": 1792914680373,
+      "kind": "drive-read",
+      "id": "legacy_image"
+    },
+    {
+      "time": 1792914680665,
+      "kind": "drive-delete",
+      "id": "legacy_image",
+      "verifiedReplacement": "clean_c93932c8-6a12-4199-b4ce-83e4942a50b2"
+    }
+  ],
+  "unexpectedImageRequests": 0,
+  "nativeFilesIdentical": 37,
+  "qaSourceFilesMatch": 11,
+  "actualAndroidShareIntentTested": false,
+  "androidShareIntentBlock": "Automatic approval review rejected execution as blocked by policy; app-internal capture form was tested instead."
+}
