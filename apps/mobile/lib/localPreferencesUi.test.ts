@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   save: vi.fn(),
+  read: vi.fn(),
   push: vi.fn(),
   open: vi.fn(),
 }));
@@ -26,6 +27,7 @@ interface Props {
   className?: string;
 }
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   Image: () => null,
   View: (p: Props) => createElement("div", null, p.children),
   Pressable: (p: Props) =>
@@ -78,6 +80,8 @@ vi.mock("@/components/local/LocalUI", () => ({
   LocalHeader: (p: Props) => createElement("div", null, p.children),
   LocalIcon: () => null,
   IconButton: () => null,
+  LocalFilter: (p: Props & { label: string }) =>
+    createElement("button", { onClick: p.onPress }, p.label),
 }));
 vi.mock("lucide-react-native", () => ({
   ArrowUp: () => null,
@@ -91,7 +95,7 @@ vi.mock("lucide-react-native", () => ({
 }));
 vi.mock("./secureStorage", () => ({
   setItemAsync: mock.save,
-  getItemAsync: async () => null,
+  getItemAsync: mock.read,
 }));
 vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
@@ -164,6 +168,7 @@ import { localToolbar } from "./localFirst/preferences";
 const defaults = useSettings.getState().settings.settings;
 beforeEach(() => {
   mock.save.mockReset().mockResolvedValue(undefined);
+  mock.read.mockReset().mockResolvedValue(null);
   mock.open.mockReset().mockResolvedValue(undefined);
   mock.push.mockReset();
   useSettings.setState({
@@ -224,6 +229,46 @@ it("preserves accessible overflow actions when restoring the previous toolbar or
     "browser",
   ]);
   expect(result.hidden).toEqual(["archive", "delete"]);
+});
+
+it("persists and reloads added Korean fonts without dropping earlier settings", async () => {
+  render(createElement(Preferences, { group: "reading" }));
+  for (const [label, value] of [
+    ["프리텐다드", "pretendard"],
+    ["마루 부리", "maruBuri"],
+    ["시스템", "sans"],
+    ["기본 명조", "serif"],
+    ["고정폭", "mono"],
+  ]) {
+    fireEvent.click(screen.getByText(label));
+    await waitFor(() =>
+      expect(useSettings.getState().settings.settings.readerFontFamily).toBe(
+        value,
+      ),
+    );
+    const saved = mock.save.mock.lastCall?.[1] as string;
+    mock.read.mockResolvedValue(saved);
+    useSettings.setState({
+      settings: { isLoading: true, settings: { ...defaults } },
+    });
+    await useSettings.getState().load();
+    expect(useSettings.getState().settings.settings.readerFontFamily).toBe(
+      value,
+    );
+    expect(useSettings.getState().settings.settings.defaultBookmarkView).toBe(
+      defaults.defaultBookmarkView,
+    );
+  }
+});
+
+it("keeps bundled font notices readable offline behind a disclosure", () => {
+  render(createElement(Preferences, { group: "reading" }));
+  expect(screen.queryByText(/Copyright \(c\) 2021/)).toBeNull();
+  fireEvent.click(screen.getByText("글꼴 정보 보기"));
+  expect(screen.getByText(/Copyright \(c\) 2021/)).toBeTruthy();
+  expect(screen.getByText(/Copyright \(c\) 2010/)).toBeTruthy();
+  fireEvent.click(screen.getByText("글꼴 정보 닫기"));
+  expect(screen.queryByText(/Copyright \(c\) 2021/)).toBeNull();
 });
 
 it("explains text/code capture and image removal without offering obsolete image-quality controls", () => {

@@ -20,10 +20,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "ios:active:opacity-80 bg-primary",
-        secondary:
-          "ios:border-primary ios:active:bg-primary/5 border border-foreground/40",
-        tonal:
-          "ios:bg-primary/10 dark:ios:bg-primary/10 ios:active:bg-primary/15 bg-primary/15 dark:bg-primary/30",
+        secondary: "ios:active:bg-primary/5 border border-input",
+        tonal: "ios:active:bg-primary/10 bg-muted",
         plain: "ios:active:opacity-70",
         destructive:
           "ios:bg-destructive border border-destructive/5 bg-destructive/80",
@@ -31,7 +29,7 @@ const buttonVariants = cva(
       size: {
         none: "",
         sm: "min-h-12 min-w-12 rounded-full px-3 py-1",
-        md: "ios:rounded-lg ios:py-1.5 ios:px-3.5 min-h-12 rounded-full px-5 py-2",
+        md: "ios:py-1.5 ios:px-3.5 min-h-12 rounded-xl px-4 py-2",
         lg: "ios:py-2 min-h-14 gap-2 rounded-xl px-5 py-2.5",
         icon: "ios:rounded-lg h-12 w-12 rounded-full",
       },
@@ -49,7 +47,7 @@ const androidRootVariants = cva("max-w-full overflow-hidden", {
       none: "",
       icon: "rounded-full",
       sm: "rounded-full",
-      md: "rounded-full",
+      md: "rounded-xl",
       lg: "rounded-xl",
     },
   },
@@ -71,8 +69,8 @@ const buttonTextVariants = cva("min-w-0 shrink text-center font-medium", {
       none: "",
       icon: "",
       sm: "text-[15px] leading-5",
-      md: "text-[17px] leading-7",
-      lg: "text-[17px] leading-7",
+      md: "text-base leading-6",
+      lg: "text-base leading-6",
     },
   },
   defaultVariants: {

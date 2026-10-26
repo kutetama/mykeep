@@ -46,9 +46,12 @@ const ai = { endpoint: "https://example.test/v1", model: "gpt-6-luna" };
 it("shows a persisted warning, comparisons on demand, and actual request timing", () => {
   render(createElement(TranslationReview, { translation }));
   expect(screen.getByText(/숫자·날짜 1부분/)).toBeTruthy();
-  expect(
-    screen.getByText(/번역 3초 · 요청 1회 · 보완 0회 · 첫 응답 2초/),
-  ).toBeTruthy();
+  expect(screen.getByText("번역 3초")).toBeTruthy();
+  expect(screen.queryByText(/요청 1회/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "번역 정보" }));
+  expect(screen.getByText(/요청 1회 · 보완 0회 · 첫 응답 2초/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "번역 정보 접기" }));
+  expect(screen.queryByText(/요청 1회/)).toBeNull();
   expect(screen.queryByText("There are 12 notes.")).toBeNull();
   fireEvent.click(screen.getByText("원문과 비교"));
   expect(screen.getByText("There are 12 notes.")).toBeTruthy();

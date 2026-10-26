@@ -3,6 +3,8 @@ import { forwardRef } from "react";
 import { ActivityIndicator, TextInput, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
+import { useReaderFontStatus } from "@/lib/readerFontContext";
+import { resolveUiFontFamily } from "@/lib/readerFonts";
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -24,6 +26,8 @@ export const Input = forwardRef<TextInput, InputProps>(
     },
     ref,
   ) => {
+    const { loaded } = useReaderFontStatus();
+    const fontFamily = resolveUiFontFamily("400", loaded);
     return (
       <View className={cn("flex flex-col gap-1.5", className)}>
         {label && (
@@ -38,6 +42,7 @@ export const Input = forwardRef<TextInput, InputProps>(
             inputClasses,
           )}
           {...props}
+          style={[fontFamily ? { fontFamily } : undefined, props.style]}
         />
         {loading && (
           <ActivityIndicator className="absolute bottom-0 right-0 p-2" />

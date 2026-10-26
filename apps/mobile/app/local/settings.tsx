@@ -162,10 +162,7 @@ export default function LocalSettings() {
         <Text className="text-sm font-semibold text-muted-foreground">
           계정과 보관
         </Text>
-        <View
-          onLayout={groupLayout("account")}
-          className="overflow-hidden rounded-2xl bg-card"
-        >
+        <View onLayout={groupLayout("account")} className="bg-background">
           <SettingsSection
             onLayout={rowLayout("account", "account")}
             title="Google 로그인"
@@ -296,10 +293,7 @@ export default function LocalSettings() {
         <Text className="pt-2 text-sm font-semibold text-muted-foreground">
           읽기와 화면
         </Text>
-        <View
-          onLayout={groupLayout("reading")}
-          className="overflow-hidden rounded-2xl bg-card"
-        >
+        <View onLayout={groupLayout("reading")} className="bg-background">
           <SettingsSection
             onLayout={rowLayout("display", "reading")}
             title="화면과 목록"
@@ -334,10 +328,7 @@ export default function LocalSettings() {
         <Text className="pt-2 text-sm font-semibold text-muted-foreground">
           번역
         </Text>
-        <View
-          onLayout={groupLayout("ai")}
-          className="overflow-hidden rounded-2xl bg-card"
-        >
+        <View onLayout={groupLayout("ai")} className="bg-background">
           <SettingsSection
             onLayout={rowLayout("ai", "ai")}
             title="번역 AI"
@@ -449,10 +440,7 @@ export default function LocalSettings() {
             )}
           </SettingsSection>
         </View>
-        <View
-          onLayout={groupLayout("data")}
-          className="overflow-hidden rounded-2xl bg-card"
-        >
+        <View onLayout={groupLayout("data")} className="bg-background">
           <SettingsSection
             onLayout={rowLayout("data", "data")}
             title="데이터 관리"

@@ -3,3 +3,7 @@ declare module "*.png" {
   export default source;
 }
 
+declare module "*.otf" {
+  const source: number;
+  export default source;
+}

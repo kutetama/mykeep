@@ -90,3 +90,31 @@ it("keeps a long body and its image renderer mounted across unrelated parent ren
   expect(mock.markdown).toHaveBeenCalledTimes(3);
   expect(mock.markdown.mock.calls.at(-1)![0].children).toBe("새로 번역한 본문");
 });
+
+it("applies a reading face to prose and emphasis while keeping code monospace and headings proportional", () => {
+  const props = {
+    children: "# Heading\n\n**Strong** and `code`",
+    fontSize: 20,
+    lineHeight: 34,
+    fontFamily: "MaruBuri-Regular",
+    strongFontFamily: "MaruBuri-Bold",
+  };
+  render(createElement(GroupMarkdown, props));
+  const style = mock.markdown.mock.calls.at(-1)![0].style;
+  expect(style.body).toMatchObject({
+    fontFamily: "MaruBuri-Regular",
+    fontSize: 20,
+    lineHeight: 34,
+  });
+  expect(style.strong).toMatchObject({
+    fontFamily: "MaruBuri-Bold",
+    fontWeight: "normal",
+  });
+  expect(style.heading1.fontSize).toBe(26);
+  expect(style.heading4.fontSize).toBe(20);
+  expect(style.heading5.fontSize).toBe(20);
+  expect(style.heading6.fontSize).toBe(20);
+  expect(style.code_inline.fontFamily).toBe("monospace");
+  expect(style.code_block.fontFamily).toBe("monospace");
+  expect(style.fence.fontFamily).toBe("monospace");
+});

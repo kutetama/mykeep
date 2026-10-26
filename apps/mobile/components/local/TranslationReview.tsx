@@ -10,20 +10,39 @@ export function TranslationReview({
   translation: NonNullable<LocalRecord["translation"]>;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [details, setDetails] = useState(false);
   const { review, stats } = translation;
   return (
     <View className="gap-2">
       {stats && (
-        <Text selectable className="text-xs text-muted-foreground">
-          번역 {Math.ceil(stats.elapsedMs / 1000)}초 · 요청 {stats.requests}회 ·
-          보완 {stats.repairs}회
-          {stats.firstTextMs !== undefined
-            ? ` · 첫 응답 ${Math.ceil(stats.firstTextMs / 1000)}초`
-            : ""}
-        </Text>
+        <View className="gap-1">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className="text-xs text-muted-foreground">
+              번역 {Math.ceil(stats.elapsedMs / 1000)}초
+            </Text>
+            <Button
+              variant="plain"
+              size="sm"
+              accessibilityState={{ expanded: details }}
+              onPress={() => setDetails(!details)}
+            >
+              <Text className="text-xs text-muted-foreground">
+                {details ? "번역 정보 접기" : "번역 정보"}
+              </Text>
+            </Button>
+          </View>
+          {details && (
+            <Text selectable className="text-xs text-muted-foreground">
+              요청 {stats.requests}회 · 보완 {stats.repairs}회
+              {stats.firstTextMs !== undefined
+                ? ` · 첫 응답 ${Math.ceil(stats.firstTextMs / 1000)}초`
+                : ""}
+            </Text>
+          )}
+        </View>
       )}
       {review && (
-        <View className="gap-3 rounded-2xl border border-border bg-secondary p-4">
+        <View className="gap-3 border-t border-border py-3">
           <Text className="font-semibold">
             숫자·날짜 {review.count}부분 확인 필요
           </Text>

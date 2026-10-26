@@ -1,6 +1,6 @@
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Bookmark, Globe, Star, StickyNote } from "lucide-react-native";
+import { Bookmark, Star } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { LocalIcon } from "./LocalUI";
 import type { LocalRecord } from "@/lib/localFirst/model";
@@ -38,8 +38,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
           key={i}
           className={
             part.match
-              ? "bg-primary/10 text-base font-semibold text-primary"
-              : "text-base"
+              ? "bg-muted text-sm font-medium leading-5 text-foreground"
+              : "text-sm leading-5 text-muted-foreground"
           }
         >
           {part.text}
@@ -81,12 +81,11 @@ export function LibraryRow({
       }
       className={
         settings.bookmarkLayout === "card"
-          ? "mb-3 gap-2 rounded-2xl bg-card p-4 active:bg-muted"
-          : "gap-2 border-b border-border py-4 active:bg-muted"
+          ? "mb-3 gap-2 rounded-xl bg-card p-4 active:bg-muted"
+          : "gap-2 border-b border-border py-5 active:bg-muted"
       }
     >
       <View className="flex-row items-center gap-2">
-        <LocalIcon icon={item.url ? Globe : StickyNote} size={15} />
         <Text
           className="flex-1 text-xs text-muted-foreground"
           numberOfLines={1}
@@ -110,7 +109,7 @@ export function LibraryRow({
             {item.title}
           </Text>
           {!!query && !!context.label && (
-            <Text className="text-xs font-medium text-primary">
+            <Text className="text-xs text-muted-foreground">
               {context.label}
             </Text>
           )}
@@ -136,7 +135,7 @@ export function LibraryRow({
         {item.state === "error" ? " · 열어서 재시도" : ""}
       </Text>
       {conflicts && (
-        <Text className="text-xs text-primary">다른 수정본 있음</Text>
+        <Text className="text-xs font-medium">다른 수정본 있음</Text>
       )}
       {settings.showNotes && !!item.url && !!item.note && !query && (
         <View className="flex-row items-start gap-1.5">

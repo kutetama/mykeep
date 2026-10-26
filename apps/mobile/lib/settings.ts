@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BRAND } from "./brand";
 import { create } from "zustand";
 
-import { zReaderFontFamilySchema } from "@karakeep/shared/types/users";
+import { READER_FONT_IDS } from "./readerFonts";
 
 const SETTING_NAME = "settings";
 
@@ -56,7 +56,7 @@ const zSettingsSchema = z.object({
   // Reader settings (local device overrides)
   readerFontSize: z.number().int().min(12).max(24).optional(),
   readerLineHeight: z.number().min(1.2).max(2.5).optional(),
-  readerFontFamily: zReaderFontFamilySchema.optional(),
+  readerFontFamily: z.enum(READER_FONT_IDS).optional(),
   // Toolbar customization
   toolbarActions: z
     .array(zToolbarActionId)

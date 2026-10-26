@@ -4,48 +4,48 @@
 
 @layer base {
   :root {
-    --background: 247 248 244;
-    --foreground: 23 45 42;
+    --background: 249 249 246;
+    --foreground: 37 44 42;
     --card: 255 255 255;
-    --card-foreground: 23 45 42;
-    --popover: 230 230 235;
-    --popover-foreground: 23 45 42;
-    --primary: 22 115 107;
+    --card-foreground: 37 44 42;
+    --popover: 255 255 255;
+    --popover-foreground: 37 44 42;
+    --primary: 38 105 96;
     --primary-foreground: 255 255 255;
-    --secondary: 232 240 235;
-    --secondary-foreground: 23 45 42;
-    --muted: 237 241 236;
-    --muted-foreground: 83 103 96;
+    --secondary: 236 240 237;
+    --secondary-foreground: 37 44 42;
+    --muted: 239 241 237;
+    --muted-foreground: 99 110 104;
     --accent: 255 40 84;
     --accent-foreground: 255 255 255;
     --destructive: 172 46 37;
     --destructive-foreground: 255 255 255;
-    --border: 218 227 219;
-    --input: 186 201 191;
-    --ring: 22 115 107;
+    --border: 222 227 222;
+    --input: 132 146 139;
+    --ring: 38 105 96;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --background: 23 45 42;
-      --foreground: 237 244 239;
-      --card: 31 55 48;
-      --card-foreground: 237 244 239;
-      --popover: 31 55 48;
-      --popover-foreground: 237 244 239;
-      --primary: 87 197 181;
-      --primary-foreground: 23 45 42;
-      --secondary: 42 65 57;
-      --secondary-foreground: 237 244 239;
-      --muted: 42 65 57;
-      --muted-foreground: 183 202 191;
+      --background: 24 28 27;
+      --foreground: 233 236 233;
+      --card: 31 36 34;
+      --card-foreground: 233 236 233;
+      --popover: 31 36 34;
+      --popover-foreground: 233 236 233;
+      --primary: 119 187 172;
+      --primary-foreground: 24 28 27;
+      --secondary: 39 47 43;
+      --secondary-foreground: 233 236 233;
+      --muted: 39 47 43;
+      --muted-foreground: 165 177 170;
       --accent: 255 52 95;
       --accent-foreground: 255 255 255;
       --destructive: 255 155 144;
       --destructive-foreground: 255 255 255;
-      --border: 58 82 72;
-      --input: 74 100 88;
-      --ring: 87 197 181;
+      --border: 54 65 59;
+      --input: 104 124 112;
+      --ring: 119 187 172;
     }
   }
 }

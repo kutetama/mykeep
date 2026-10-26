@@ -1,316 +1,96 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-24T07:08:03.483Z",
+  "generatedAt": "2026-10-26T06:20:07.882Z",
   "title": "Design System: mykeep Android",
   "extensions": {
     "colorMeta": {
       "paper": {
         "role": "neutral",
-        "displayName": "종이",
-        "tonalRamp": [
-          "oklch(15% 0.0054 117.92)",
-          "oklch(26.429% 0.0054 117.92)",
-          "oklch(37.857% 0.0054 117.92)",
-          "oklch(49.286% 0.0054 117.92)",
-          "oklch(60.714% 0.0054 117.92)",
-          "oklch(72.143% 0.0054 117.92)",
-          "oklch(83.571% 0.0054 117.92)",
-          "oklch(95% 0.0054 117.92)"
-        ]
+        "displayName": "종이"
       },
       "ink": {
         "role": "neutral",
-        "displayName": "잉크",
-        "tonalRamp": [
-          "oklch(15% 0.0287 184.64)",
-          "oklch(26.429% 0.0287 184.64)",
-          "oklch(37.857% 0.0287 184.64)",
-          "oklch(49.286% 0.0287 184.64)",
-          "oklch(60.714% 0.0287 184.64)",
-          "oklch(72.143% 0.0287 184.64)",
-          "oklch(83.571% 0.0287 184.64)",
-          "oklch(95% 0.0287 184.64)"
-        ]
+        "displayName": "잉크"
       },
       "card": {
         "role": "neutral",
-        "displayName": "카드 표면",
-        "tonalRamp": [
-          "oklch(15% 0.0000 89.88)",
-          "oklch(26.429% 0.0000 89.88)",
-          "oklch(37.857% 0.0000 89.88)",
-          "oklch(49.286% 0.0000 89.88)",
-          "oklch(60.714% 0.0000 89.88)",
-          "oklch(72.143% 0.0000 89.88)",
-          "oklch(83.571% 0.0000 89.88)",
-          "oklch(95% 0.0000 89.88)"
-        ]
+        "displayName": "카드 표면"
       },
       "teal": {
         "role": "primary",
-        "displayName": "깊은 청록",
-        "tonalRamp": [
-          "oklch(15% 0.0823 186.03)",
-          "oklch(26.429% 0.0823 186.03)",
-          "oklch(37.857% 0.0823 186.03)",
-          "oklch(49.286% 0.0823 186.03)",
-          "oklch(60.714% 0.0823 186.03)",
-          "oklch(72.143% 0.0823 186.03)",
-          "oklch(83.571% 0.0823 186.03)",
-          "oklch(95% 0.0823 186.03)"
-        ]
+        "displayName": "깊은 청록"
       },
       "on-teal": {
         "role": "neutral",
-        "displayName": "청록 위 글자",
-        "tonalRamp": [
-          "oklch(15% 0.0000 89.88)",
-          "oklch(26.429% 0.0000 89.88)",
-          "oklch(37.857% 0.0000 89.88)",
-          "oklch(49.286% 0.0000 89.88)",
-          "oklch(60.714% 0.0000 89.88)",
-          "oklch(72.143% 0.0000 89.88)",
-          "oklch(83.571% 0.0000 89.88)",
-          "oklch(95% 0.0000 89.88)"
-        ]
+        "displayName": "청록 위 글자"
       },
       "sage": {
         "role": "neutral",
-        "displayName": "연한 세이지",
-        "tonalRamp": [
-          "oklch(15% 0.0108 158.84)",
-          "oklch(26.429% 0.0108 158.84)",
-          "oklch(37.857% 0.0108 158.84)",
-          "oklch(49.286% 0.0108 158.84)",
-          "oklch(60.714% 0.0108 158.84)",
-          "oklch(72.143% 0.0108 158.84)",
-          "oklch(83.571% 0.0108 158.84)",
-          "oklch(95% 0.0108 158.84)"
-        ]
+        "displayName": "연한 세이지"
       },
       "muted": {
         "role": "neutral",
-        "displayName": "보조 바탕",
-        "tonalRamp": [
-          "oklch(15% 0.0079 139.44)",
-          "oklch(26.429% 0.0079 139.44)",
-          "oklch(37.857% 0.0079 139.44)",
-          "oklch(49.286% 0.0079 139.44)",
-          "oklch(60.714% 0.0079 139.44)",
-          "oklch(72.143% 0.0079 139.44)",
-          "oklch(83.571% 0.0079 139.44)",
-          "oklch(95% 0.0079 139.44)"
-        ]
+        "displayName": "보조 바탕"
       },
       "muted-ink": {
         "role": "neutral",
-        "displayName": "보조 잉크",
-        "tonalRamp": [
-          "oklch(15% 0.0265 171.91)",
-          "oklch(26.429% 0.0265 171.91)",
-          "oklch(37.857% 0.0265 171.91)",
-          "oklch(49.286% 0.0265 171.91)",
-          "oklch(60.714% 0.0265 171.91)",
-          "oklch(72.143% 0.0265 171.91)",
-          "oklch(83.571% 0.0265 171.91)",
-          "oklch(95% 0.0265 171.91)"
-        ]
+        "displayName": "보조 잉크"
       },
       "rule": {
         "role": "neutral",
-        "displayName": "구분선",
-        "tonalRamp": [
-          "oklch(15% 0.0144 148.77)",
-          "oklch(26.429% 0.0144 148.77)",
-          "oklch(37.857% 0.0144 148.77)",
-          "oklch(49.286% 0.0144 148.77)",
-          "oklch(60.714% 0.0144 148.77)",
-          "oklch(72.143% 0.0144 148.77)",
-          "oklch(83.571% 0.0144 148.77)",
-          "oklch(95% 0.0144 148.77)"
-        ]
+        "displayName": "구분선"
       },
       "field-line": {
         "role": "neutral",
-        "displayName": "입력선",
-        "tonalRamp": [
-          "oklch(15% 0.0214 156.73)",
-          "oklch(26.429% 0.0214 156.73)",
-          "oklch(37.857% 0.0214 156.73)",
-          "oklch(49.286% 0.0214 156.73)",
-          "oklch(60.714% 0.0214 156.73)",
-          "oklch(72.143% 0.0214 156.73)",
-          "oklch(83.571% 0.0214 156.73)",
-          "oklch(95% 0.0214 156.73)"
-        ]
+        "displayName": "입력선"
       },
       "danger": {
         "role": "error",
-        "displayName": "삭제와 오류",
-        "tonalRamp": [
-          "oklch(15% 0.1641 28.61)",
-          "oklch(26.429% 0.1641 28.61)",
-          "oklch(37.857% 0.1641 28.61)",
-          "oklch(49.286% 0.1641 28.61)",
-          "oklch(60.714% 0.1641 28.61)",
-          "oklch(72.143% 0.1641 28.61)",
-          "oklch(83.571% 0.1641 28.61)",
-          "oklch(95% 0.1641 28.61)"
-        ]
+        "displayName": "삭제와 오류"
       },
       "dark-paper": {
         "role": "neutral",
-        "displayName": "어두운 종이",
-        "tonalRamp": [
-          "oklch(15% 0.0287 184.64)",
-          "oklch(26.429% 0.0287 184.64)",
-          "oklch(37.857% 0.0287 184.64)",
-          "oklch(49.286% 0.0287 184.64)",
-          "oklch(60.714% 0.0287 184.64)",
-          "oklch(72.143% 0.0287 184.64)",
-          "oklch(83.571% 0.0287 184.64)",
-          "oklch(95% 0.0287 184.64)"
-        ]
+        "displayName": "어두운 종이"
       },
       "dark-ink": {
         "role": "neutral",
-        "displayName": "밝은 잉크",
-        "tonalRamp": [
-          "oklch(15% 0.0099 155.10)",
-          "oklch(26.429% 0.0099 155.10)",
-          "oklch(37.857% 0.0099 155.10)",
-          "oklch(49.286% 0.0099 155.10)",
-          "oklch(60.714% 0.0099 155.10)",
-          "oklch(72.143% 0.0099 155.10)",
-          "oklch(83.571% 0.0099 155.10)",
-          "oklch(95% 0.0099 155.10)"
-        ]
+        "displayName": "밝은 잉크"
       },
       "dark-card": {
         "role": "neutral",
-        "displayName": "어두운 카드",
-        "tonalRamp": [
-          "oklch(15% 0.0328 173.62)",
-          "oklch(26.429% 0.0328 173.62)",
-          "oklch(37.857% 0.0328 173.62)",
-          "oklch(49.286% 0.0328 173.62)",
-          "oklch(60.714% 0.0328 173.62)",
-          "oklch(72.143% 0.0328 173.62)",
-          "oklch(83.571% 0.0328 173.62)",
-          "oklch(95% 0.0328 173.62)"
-        ]
+        "displayName": "어두운 카드"
       },
       "dark-teal": {
         "role": "primary",
-        "displayName": "밝은 청록",
-        "tonalRamp": [
-          "oklch(15% 0.1036 182.51)",
-          "oklch(26.429% 0.1036 182.51)",
-          "oklch(37.857% 0.1036 182.51)",
-          "oklch(49.286% 0.1036 182.51)",
-          "oklch(60.714% 0.1036 182.51)",
-          "oklch(72.143% 0.1036 182.51)",
-          "oklch(83.571% 0.1036 182.51)",
-          "oklch(95% 0.1036 182.51)"
-        ]
+        "displayName": "밝은 청록"
       },
       "dark-on-teal": {
         "role": "neutral",
-        "displayName": "밝은 청록 위 글자",
-        "tonalRamp": [
-          "oklch(15% 0.0287 184.64)",
-          "oklch(26.429% 0.0287 184.64)",
-          "oklch(37.857% 0.0287 184.64)",
-          "oklch(49.286% 0.0287 184.64)",
-          "oklch(60.714% 0.0287 184.64)",
-          "oklch(72.143% 0.0287 184.64)",
-          "oklch(83.571% 0.0287 184.64)",
-          "oklch(95% 0.0287 184.64)"
-        ]
+        "displayName": "밝은 청록 위 글자"
       },
       "dark-sage": {
         "role": "neutral",
-        "displayName": "어두운 세이지",
-        "tonalRamp": [
-          "oklch(15% 0.0321 170.69)",
-          "oklch(26.429% 0.0321 170.69)",
-          "oklch(37.857% 0.0321 170.69)",
-          "oklch(49.286% 0.0321 170.69)",
-          "oklch(60.714% 0.0321 170.69)",
-          "oklch(72.143% 0.0321 170.69)",
-          "oklch(83.571% 0.0321 170.69)",
-          "oklch(95% 0.0321 170.69)"
-        ]
+        "displayName": "어두운 세이지"
       },
       "dark-muted-ink": {
         "role": "neutral",
-        "displayName": "어두운 화면의 보조 잉크",
-        "tonalRamp": [
-          "oklch(15% 0.0256 160.46)",
-          "oklch(26.429% 0.0256 160.46)",
-          "oklch(37.857% 0.0256 160.46)",
-          "oklch(49.286% 0.0256 160.46)",
-          "oklch(60.714% 0.0256 160.46)",
-          "oklch(72.143% 0.0256 160.46)",
-          "oklch(83.571% 0.0256 160.46)",
-          "oklch(95% 0.0256 160.46)"
-        ]
+        "displayName": "어두운 화면의 보조 잉크"
       },
       "dark-rule": {
         "role": "neutral",
-        "displayName": "어두운 구분선",
-        "tonalRamp": [
-          "oklch(15% 0.0338 167.11)",
-          "oklch(26.429% 0.0338 167.11)",
-          "oklch(37.857% 0.0338 167.11)",
-          "oklch(49.286% 0.0338 167.11)",
-          "oklch(60.714% 0.0338 167.11)",
-          "oklch(72.143% 0.0338 167.11)",
-          "oklch(83.571% 0.0338 167.11)",
-          "oklch(95% 0.0338 167.11)"
-        ]
+        "displayName": "어두운 구분선"
       },
       "dark-field-line": {
         "role": "neutral",
-        "displayName": "어두운 입력선",
-        "tonalRamp": [
-          "oklch(15% 0.0365 164.89)",
-          "oklch(26.429% 0.0365 164.89)",
-          "oklch(37.857% 0.0365 164.89)",
-          "oklch(49.286% 0.0365 164.89)",
-          "oklch(60.714% 0.0365 164.89)",
-          "oklch(72.143% 0.0365 164.89)",
-          "oklch(83.571% 0.0365 164.89)",
-          "oklch(95% 0.0365 164.89)"
-        ]
+        "displayName": "어두운 입력선"
       },
       "dark-danger": {
         "role": "error",
-        "displayName": "밝은 삭제와 오류",
-        "tonalRamp": [
-          "oklch(15% 0.1216 26.88)",
-          "oklch(26.429% 0.1216 26.88)",
-          "oklch(37.857% 0.1216 26.88)",
-          "oklch(49.286% 0.1216 26.88)",
-          "oklch(60.714% 0.1216 26.88)",
-          "oklch(72.143% 0.1216 26.88)",
-          "oklch(83.571% 0.1216 26.88)",
-          "oklch(95% 0.1216 26.88)"
-        ]
+        "displayName": "밝은 삭제와 오류"
       },
       "scrim": {
         "role": "neutral",
-        "displayName": "모달 차광",
-        "tonalRamp": [
-          "oklch(15% 0.0000 0.00)",
-          "oklch(26.429% 0.0000 0.00)",
-          "oklch(37.857% 0.0000 0.00)",
-          "oklch(49.286% 0.0000 0.00)",
-          "oklch(60.714% 0.0000 0.00)",
-          "oklch(72.143% 0.0000 0.00)",
-          "oklch(83.571% 0.0000 0.00)",
-          "oklch(95% 0.0000 0.00)"
-        ]
+        "displayName": "모달 차광"
       }
     },
     "typographyMeta": {
@@ -344,11 +124,11 @@
       },
       "action": {
         "displayName": "action",
-        "purpose": "기본 버튼 문구"
+        "purpose": "기본 버튼 문구. 16/24 역할과 실제 600 굵기의 정적 SemiBold 파일. UI의 500·600·700 요청을 이 파일로 매핑한다."
       },
       "filter": {
         "displayName": "filter",
-        "purpose": "작은 필터 문구"
+        "purpose": "15/24 선택 필터. 선택 시 SemiBold·밑줄"
       }
     },
     "shadows": [],
@@ -368,23 +148,23 @@
       "refersTo": "button-primary",
       "description": "저장과 명시적으로 선택된 행동. Android는 최소 48dp와 ripple을 쓴다.",
       "html": "<button class=\"ds-primary\">폰에 저장</button>",
-      "css": ".ds-primary{font:500 17px/28px sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:9999px;padding:8px 20px;cursor:pointer;border:0;background:rgb(var(--primary, 22 115 107));color:rgb(var(--primary-foreground, 255 255 255))} .ds-primary:hover{filter:brightness(.95)} .ds-primary:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-primary:active{opacity:.8} .ds-primary:disabled{opacity:.5}"
+      "css": ".ds-primary{font:600 16px/24px Pretendard, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:8px 16px;cursor:pointer;border:0;background:rgb(var(--primary, 38 105 96));color:rgb(var(--primary-foreground, 255 255 255))} .ds-primary:hover{filter:brightness(.95)} .ds-primary:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-primary:active{opacity:.8} .ds-primary:disabled{opacity:.5}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "같은 화면의 보조 선택. 잉크 외곽선과 투명 바탕.",
-      "html": "<button class=\"ds-secondary\">보관함으로</button>",
-      "css": ".ds-secondary{font:500 17px/28px sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:9999px;padding:8px 20px;cursor:pointer;background:transparent;color:rgb(var(--foreground, 23 45 42));border:1px solid rgb(var(--foreground,23 45 42) / .4)} .ds-secondary:hover{background:rgb(var(--muted, 237 241 236))} .ds-secondary:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-secondary:active{opacity:.8}"
+      "description": "보조 행동. 입력선과 같은 경계, 투명 바탕과 12dp 모서리.",
+      "html": "<button class=\"ds-secondary\">원문과 비교</button>",
+      "css": ".ds-secondary{font:600 16px/24px Pretendard, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:8px 16px;cursor:pointer;background:transparent;color:rgb(var(--foreground, 37 44 42));border:1px solid rgb(var(--input,132 146 139))} .ds-secondary:hover{background:rgb(var(--muted, 239 241 237))} .ds-secondary:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-secondary:active{opacity:.8}"
     },
     {
-      "name": "Tonal Filter",
+      "name": "Underlined Filter",
       "kind": "chip",
-      "refersTo": "chip-tonal",
-      "description": "검색·보관함 필터. 선택 여부는 접근성 상태로도 전달한다.",
-      "html": "<button class=\"ds-filter ds-filter-selected\" aria-pressed=\"true\">전체</button> <button class=\"ds-filter\" aria-pressed=\"false\">웹 페이지</button>",
-      "css": ".ds-filter{font:500 17px/28px sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:9999px;padding:8px 20px;cursor:pointer;font-size:15px;line-height:20px;min-width:48px;padding:4px 12px;border:0;background:rgb(var(--primary,22 115 107) / .15);color:rgb(var(--foreground, 23 45 42))} .ds-filter-selected{background:rgb(var(--primary, 22 115 107));color:rgb(var(--primary-foreground, 255 255 255))} .ds-filter:hover{filter:brightness(.96)} .ds-filter:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-filter:active{opacity:.8}"
+      "refersTo": "filter-selected",
+      "description": "보관함·검색·원문/번역 선택. 밑줄과 강조, 최소 48dp와 선택 상태를 함께 유지한다.",
+      "html": "<button class=\"ds-filter ds-filter-selected\" aria-pressed=\"true\">안 읽은 글</button><button class=\"ds-filter\" aria-pressed=\"false\">즐겨찾기</button>",
+      "css": ".ds-filter{font:400 15px/24px Pretendard,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;padding:8px 12px;border:0;background:transparent;color:rgb(var(--muted-foreground,99 110 104));cursor:pointer}.ds-filter-selected{color:rgb(var(--primary,38 105 96));font-weight:600;text-decoration:underline}.ds-filter:hover{background:rgb(var(--muted,239 241 237))}.ds-filter:focus-visible{outline:2px solid rgb(var(--ring,38 105 96));outline-offset:3px}.ds-filter:active{opacity:.8}"
     },
     {
       "name": "Delete Action",
@@ -392,7 +172,7 @@
       "refersTo": "button-delete",
       "description": "더보기 안의 삭제 진입. 실제 삭제는 네이티브 확인을 거친다.",
       "html": "<button class=\"ds-delete\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6m4-6v6\"/></svg>글 삭제</button>",
-      "css": ".ds-delete{font:500 17px/28px sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:9999px;padding:8px 20px;cursor:pointer;border:0;background:transparent;color:rgb(var(--destructive, 172 46 37))} .ds-delete:hover{background:rgb(var(--muted, 237 241 236))} .ds-delete:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-delete:active{opacity:.8}"
+      "css": ".ds-delete{font:600 16px/24px Pretendard, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:8px 16px;cursor:pointer;border:0;background:transparent;color:rgb(var(--destructive, 172 46 37))} .ds-delete:hover{background:rgb(var(--muted, 239 241 237))} .ds-delete:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-delete:active{opacity:.8}"
     },
     {
       "name": "Text Field",
@@ -400,7 +180,7 @@
       "refersTo": "input",
       "description": "라벨·입력·도움말을 구분한다. Native 입력은 내용과 글꼴 확대에 따라 자란다.",
       "html": "<label class=\"ds-field\">URL<input class=\"ds-field-input\" type=\"url\" placeholder=\"https://…\" aria-label=\"저장할 링크\"></label>",
-      "css": ".ds-field{font:400 16px/24px sans-serif;color:rgb(var(--foreground, 23 45 42));display:flex;flex-direction:column;gap:6px}.ds-field-input{min-height:48px;font:400 16px/24px sans-serif;background:rgb(var(--card, 255 255 255));color:rgb(var(--foreground, 23 45 42));border:1px solid rgb(var(--input, 186 201 191));border-radius:12px;padding:12px 16px}.ds-field-input::placeholder{color:rgb(var(--muted-foreground, 83 103 96))}.ds-field-input:hover{border-color:rgb(var(--foreground, 23 45 42))}.ds-field-input:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:2px}"
+      "css": ".ds-field{font:400 16px/24px Pretendard, sans-serif;color:rgb(var(--foreground, 37 44 42));display:flex;flex-direction:column;gap:6px}.ds-field-input{min-height:48px;font:400 16px/24px Pretendard, sans-serif;background:rgb(var(--card, 255 255 255));color:rgb(var(--foreground, 37 44 42));border:1px solid rgb(var(--input, 132 146 139));border-radius:12px;padding:12px 16px}.ds-field-input::placeholder{color:rgb(var(--muted-foreground, 99 110 104))}.ds-field-input:hover{border-color:rgb(var(--foreground, 37 44 42))}.ds-field-input:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:2px}"
     },
     {
       "name": "Bottom Navigation",
@@ -408,7 +188,7 @@
       "refersTo": "bottom-nav",
       "description": "세 목적지. 실제 앱은 SafeAreaView 아래 안전 영역을 보존한다.",
       "html": "<nav class=\"ds-nav\" aria-label=\"주요 탐색\"><button class=\"ds-tab ds-tab-active\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 21l-7-4-7 4V5a2 2 0 012-2h10a2 2 0 012 2z\"/></svg><span>보관함</span></button><button class=\"ds-tab\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35\"/></svg><span>검색</span></button><button class=\"ds-tab\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></svg><span>설정</span></button></nav>",
-      "css": ".ds-nav{display:flex;background:rgb(var(--background, 247 248 244));border-top:1px solid rgb(var(--border, 218 227 219));padding:4px 12px 0}.ds-tab{flex:1;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:12px;background:transparent;color:rgb(var(--muted-foreground, 83 103 96));font:400 12px/16px sans-serif;cursor:pointer}.ds-tab-active{color:rgb(var(--primary, 22 115 107));font-weight:600}.ds-tab:hover{background:rgb(var(--muted, 237 241 236))} .ds-tab:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-tab:active{opacity:.8}"
+      "css": ".ds-nav{display:flex;background:rgb(var(--background, 249 249 246));border-top:1px solid rgb(var(--border, 222 227 222));padding:4px 12px 0}.ds-tab{flex:1;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:12px;background:transparent;color:rgb(var(--muted-foreground, 99 110 104));font:400 12px/16px Pretendard, sans-serif;cursor:pointer}.ds-tab-active{color:rgb(var(--primary, 38 105 96));font-weight:600}.ds-tab:hover{background:rgb(var(--muted, 239 241 237))} .ds-tab:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-tab:active{opacity:.8}"
     },
     {
       "name": "Library Row",
@@ -416,40 +196,41 @@
       "refersTo": "library-row",
       "description": "출처·제목·문맥의 텍스트 목록. 예시는 문서용이며 번들 데이터가 아니다.",
       "html": "<button class=\"ds-row\"><span class=\"ds-row-meta\">저장한 출처 · 10월 24일</span><strong class=\"ds-row-title\">다시 읽고 싶은 글</strong><span class=\"ds-row-excerpt\">원문과 직접 남긴 메모에서 기억나는 문맥을 보여 줍니다.</span></button>",
-      "css": ".ds-row{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;padding:16px 0;border:0;border-bottom:1px solid rgb(var(--border, 218 227 219));background:transparent;color:rgb(var(--foreground, 23 45 42));cursor:pointer}.ds-row-meta{font:400 12px/16px sans-serif;color:rgb(var(--muted-foreground, 83 103 96))}.ds-row-title{font:600 17px/24px sans-serif}.ds-row-excerpt{font:400 14px/20px sans-serif;color:rgb(var(--muted-foreground, 83 103 96))}.ds-row:hover{background:rgb(var(--muted, 237 241 236))} .ds-row:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-row:active{opacity:.8}"
+      "css": ".ds-row{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;padding:20px 0;border:0;border-bottom:1px solid rgb(var(--border, 222 227 222));background:transparent;color:rgb(var(--foreground, 37 44 42));cursor:pointer}.ds-row-meta{font:400 12px/16px Pretendard, sans-serif;color:rgb(var(--muted-foreground, 99 110 104))}.ds-row-title{font:600 17px/24px Pretendard, sans-serif}.ds-row-excerpt{font:400 14px/20px Pretendard, sans-serif;color:rgb(var(--muted-foreground, 99 110 104))}.ds-row:hover{background:rgb(var(--muted, 239 241 237))} .ds-row:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-row:active{opacity:.8}"
     },
     {
       "name": "Library Card",
       "kind": "card",
       "refersTo": "library-card",
       "description": "사용자가 카드 보기를 선택했을 때 같은 자료 계층을 유지한다.",
-      "html": "<button class=\"ds-card\"><span class=\"ds-card-meta\">저장한 출처 · 10월 24일</span><strong class=\"ds-card-title\">선택할 수 있는 카드 보기</strong><span class=\"ds-card-excerpt\">저장한 본문에 이미지가 없다면 사진을 만들지 않습니다.</span></button>",
-      "css": ".ds-card{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;padding:16px;margin-bottom:12px;border:0;border-radius:16px;background:rgb(var(--card, 255 255 255));color:rgb(var(--foreground, 23 45 42));cursor:pointer}.ds-card-meta{font:400 12px/16px sans-serif;color:rgb(var(--muted-foreground, 83 103 96))}.ds-card-title{font:600 17px/24px sans-serif}.ds-card-excerpt{font:400 14px/20px sans-serif;color:rgb(var(--muted-foreground, 83 103 96))}.ds-card:hover{background:rgb(var(--muted, 237 241 236))} .ds-card:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-card:active{opacity:.8}"
+      "html": "<button class=\"ds-card\"><span class=\"ds-card-meta\">저장한 출처 · 10월 24일</span><strong class=\"ds-card-title\">선택할 수 있는 카드 보기</strong><span class=\"ds-card-excerpt\">원문·메모·코드를 보관합니다. 이미지는 저장하지 않습니다.</span></button>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;padding:16px;margin-bottom:12px;border:0;border-radius:12px;background:rgb(var(--card, 255 255 255));color:rgb(var(--foreground, 37 44 42));cursor:pointer}.ds-card-meta{font:400 12px/16px Pretendard, sans-serif;color:rgb(var(--muted-foreground, 99 110 104))}.ds-card-title{font:600 17px/24px Pretendard, sans-serif}.ds-card-excerpt{font:400 14px/20px Pretendard, sans-serif;color:rgb(var(--muted-foreground, 99 110 104))}.ds-card:hover{background:rgb(var(--muted, 239 241 237))} .ds-card:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-card:active{opacity:.8}"
     },
     {
       "name": "Grouped Settings Section",
       "kind": "custom",
       "refersTo": "settings-section",
-      "description": "기능과 현재 상태를 먼저 보여 주는 펼침 행.",
+      "description": "배경 위에 평평하게 놓은 설정 행. 상태·확장 표시와 하단 구분선을 유지한다.",
       "html": "<details class=\"ds-settings\"><summary class=\"ds-settings-row\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 4h16M12 4v16M8 20h8\"/></svg><span class=\"ds-settings-copy\"><strong>글자와 읽기</strong><span>글꼴 · 크기 · 줄 간격 · 도구 배치</span></span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></summary><div class=\"ds-settings-body\">읽기 서식과 도구 배치를 설정합니다.</div></details>",
-      "css": ".ds-settings{overflow:hidden;border-radius:16px;background:rgb(var(--card, 255 255 255));color:rgb(var(--foreground, 23 45 42))}.ds-settings-row{min-height:64px;display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgb(var(--border, 218 227 219));cursor:pointer;list-style:none}.ds-settings-row::-webkit-details-marker{display:none}.ds-settings-copy{flex:1;display:flex;flex-direction:column;gap:4px}.ds-settings-copy strong{font:600 16px/24px sans-serif}.ds-settings-copy span{font:400 12px/16px sans-serif;color:rgb(var(--muted-foreground, 83 103 96))}.ds-settings-body{padding:16px;font:400 17px/24px sans-serif}.ds-settings[open] .ds-settings-row>svg:last-child{transform:rotate(90deg)}.ds-settings-row:hover{background:rgb(var(--muted, 237 241 236))} .ds-settings-row:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-settings-row:active{opacity:.8}"
+      "css": ".ds-settings{background:rgb(var(--background, 249 249 246));color:rgb(var(--foreground, 37 44 42))}.ds-settings-row{min-height:64px;display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid rgb(var(--border, 222 227 222));cursor:pointer;list-style:none}.ds-settings-row::-webkit-details-marker{display:none}.ds-settings-copy{flex:1;display:flex;flex-direction:column;gap:4px}.ds-settings-copy strong{font:600 16px/24px Pretendard, sans-serif}.ds-settings-copy span{font:400 12px/16px Pretendard, sans-serif;color:rgb(var(--muted-foreground, 99 110 104))}.ds-settings-body{padding:4px 0 20px;font:400 17px/24px Pretendard, sans-serif}.ds-settings[open] .ds-settings-row>svg:last-child{transform:rotate(90deg)}.ds-settings-row:hover{background:rgb(var(--muted, 239 241 237))} .ds-settings-row:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-settings-row:active{opacity:.8}"
     },
     {
       "name": "Reader Toolbar",
       "kind": "custom",
       "refersTo": "reader-toolbar",
-      "description": "보이는 도구와 글자 설정. 원래 도구는 설정에서 최대 여섯 개까지 고른다.",
-      "html": "<div class=\"ds-tools\" role=\"toolbar\" aria-label=\"읽기 도구\"><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 21l-7-4-7 4V5a2 2 0 012-2h10a2 2 0 012 2z\"/></svg><span>메모</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z\"/></svg><span>즐겨찾기</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 16V3m-4 4 4-4 4 4M5 13v7h14v-7\"/></svg><span>공유</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 4h16M12 4v16M8 20h8\"/></svg><span>글자</span></button></div>",
-      "css": ".ds-tools{display:flex;overflow-x:auto;background:rgb(var(--background, 247 248 244));border-top:1px solid rgb(var(--border, 218 227 219));padding:0 8px}.ds-tool{min-width:64px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 8px;border:0;background:transparent;color:rgb(var(--foreground, 23 45 42));font:400 12px/16px sans-serif;cursor:pointer}.ds-tool:hover{background:rgb(var(--muted, 237 241 236))} .ds-tool:focus-visible{outline:2px solid rgb(var(--ring, 22 115 107));outline-offset:3px} .ds-tool:active{opacity:.8}"
+      "description": "폭·글자 배율에 맞게 도구를 배치하고 나머지는 더보기에 둔다. 이 스니펫은 네 가지 항목의 예시이며 실제 배치 계산은 네이티브 소스에 있다.",
+      "html": "<div class=\"ds-tools\" role=\"toolbar\" aria-label=\"읽기 도구\"><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 21l-7-4-7 4V5a2 2 0 012-2h10a2 2 0 012 2z\"/></svg><span>메모</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z\"/></svg><span>즐겨찾기</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg><span>더보기</span></button><button class=\"ds-tool\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 4h16M12 4v16M8 20h8\"/></svg><span>글자</span></button></div>",
+      "css": ".ds-tools{display:flex;flex-wrap:wrap;background:rgb(var(--background, 249 249 246));border-top:1px solid rgb(var(--border, 222 227 222));padding:0 8px}.ds-tool{flex:1;min-width:64px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 8px;border:0;background:transparent;color:rgb(var(--foreground, 37 44 42));font:400 12px/16px Pretendard, sans-serif;cursor:pointer}.ds-tool:hover{background:rgb(var(--muted, 239 241 237))} .ds-tool:focus-visible{outline:2px solid rgb(var(--ring, 38 105 96));outline-offset:3px} .ds-tool:active{opacity:.8}"
     }
   ],
   "narrative": {
     "northStar": "손안의 종이 서재",
-    "overview": "손안의 종이 서재는 따뜻한 바탕 위에 출처와 글을 차분하게 놓는다. 담기·다시 찾기·읽기는 동등한 핵심 작업이며, 종이·잉크·청록으로 이어온 mykeep의 기존 브랜드를 승인된 통합 시안으로 확장한다.\n\n텍스트 중심 목록과 얇은 구분선으로 자료의 맥락을 먼저 보여 준다. 사진은 사용자가 저장한 본문에 있을 때만 나타나며, 읽기 화면은 긴 원문과 사용자가 정한 서식을 중심에 둔다.",
+    "overview": "손안의 종이 서재는 따뜻한 중립 바탕 위에 출처와 글을 차분하게 놓는다. 담기·다시 찾기·읽기는 동등한 핵심 작업이며, mykeep의 이름과 로고·종이·잉크·청록을 유지하면서 2026-10-26 사용자의 미니멀 디자인 요청에 맞춰 색 면과 반복 강조를 줄인다.\n\n텍스트 중심 목록과 얇은 구분선으로 자료의 맥락을 먼저 보여 준다. 주요 저장 행동과 선택 상태에 청록을 남기고 설정·읽기의 도구는 평평한 행과 간격으로 구분한다. UI는 프리텐다드, 읽기 본문은 사용자가 고른 글꼴과 간격을 따르며 이미지를 수집하거나 표시하지 않는다.",
     "keyCharacteristics": [
-      "종이색 바탕, 짙은 녹색 잉크, 절제한 청록색 선택 표시",
+      "중립 종이색과 잉크색, 절제한 청록색 선택 표시",
       "그림자보다 여백·구분선·톤 차이로 구획",
       "48dp 이상 조작 영역과 의미가 드러나는 아이콘 이름",
+      "프리텐다드 UI, 선택할 수 있는 프리텐다드·마루 부리 읽기 글꼴",
       "목록을 기본으로, 카드·읽기 서식·도구 배치는 사용자 선택 유지"
     ],
     "rules": [
@@ -478,7 +259,7 @@
     ],
     "donts": [
       "Don't 빈 자료에 장식용 기사 사진이나 생성 콘텐츠를 제품 데이터처럼 채우지 않는다.",
-      "Don't Google 로그인·Drive 연결·번역 AI·모델 선택·번역 성공을 하나의 완료 상태로 합치지 않는다.",
+      "Don't Google 로그인·Drive 연결·번역 AI·번역 성공을 하나의 완료 상태로 합치지 않는다.",
       "Don't 번역 실패·미선택·한도 초과 때 다른 유료 API로 자동 전환하지 않는다.",
       "Don't 그룹 공유·공개 서비스나 검증하지 않은 OAuth 성공을 이미 제공되는 기능처럼 표현하지 않는다."
     ]

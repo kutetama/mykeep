@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 interface NativeProps {
+  style?: unknown;
   children?: ReactNode;
   className?: string;
   accessibilityRole?: string;
@@ -22,6 +23,12 @@ interface NativeProps {
   onChangeText?: (value: string) => void;
 }
 vi.mock("react-native", () => ({
+  StyleSheet: {
+    flatten: (style: unknown) =>
+      Array.isArray(style)
+        ? Object.assign({}, ...style.filter(Boolean))
+        : style,
+  },
   Platform: {
     OS: "android",
     select: (options: { android?: unknown; default?: unknown }) =>
@@ -30,7 +37,14 @@ vi.mock("react-native", () => ({
   View: (props: NativeProps) =>
     createElement("div", { className: props.className }, props.children),
   Text: (props: NativeProps) =>
-    createElement("span", { className: props.className }, props.children),
+    createElement(
+      "span",
+      {
+        className: props.className,
+        "data-native-style": JSON.stringify(props.style),
+      },
+      props.children,
+    ),
   Pressable: (props: NativeProps) =>
     createElement(
       "button",
@@ -64,8 +78,58 @@ vi.mock("@/lib/useColorScheme", () => ({
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Text } from "../components/ui/Text";
+import { ReaderFontContext } from "./readerFontContext";
 
 afterEach(cleanup);
+
+it("uses bundled UI faces after loading and respects explicit reader families and system choice", () => {
+  const view = render(
+    createElement(
+      ReaderFontContext.Provider,
+      { value: { loaded: true, error: false } },
+      createElement(Text, { style: { fontWeight: "600" } }, "글꼴 확인"),
+    ),
+  );
+  const style = () =>
+    Object.assign(
+      {},
+      ...JSON.parse(
+        screen.getByText("글꼴 확인").getAttribute("data-native-style")!,
+      ),
+    );
+  expect(style()).toMatchObject({
+    fontFamily: "Pretendard-SemiBold",
+    fontWeight: "normal",
+  });
+  view.rerender(
+    createElement(
+      ReaderFontContext.Provider,
+      { value: { loaded: true, error: false } },
+      createElement(
+        Text,
+        { style: { fontFamily: "MaruBuri-Regular", fontWeight: "normal" } },
+        "글꼴 확인",
+      ),
+    ),
+  );
+  expect(style().fontFamily).toBe("MaruBuri-Regular");
+  view.rerender(
+    createElement(
+      ReaderFontContext.Provider,
+      { value: { loaded: true, error: false } },
+      createElement(Text, { style: { fontFamily: undefined } }, "글꼴 확인"),
+    ),
+  );
+  expect(style().fontFamily).toBeUndefined();
+  view.rerender(
+    createElement(
+      ReaderFontContext.Provider,
+      { value: { loaded: false, error: true } },
+      createElement(Text, null, "글꼴 확인"),
+    ),
+  );
+  expect(style().fontFamily).toBeUndefined();
+});
 
 it("exposes an ordinary action as a named button and keeps it usable", () => {
   const onPress = vi.fn();

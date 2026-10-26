@@ -10,12 +10,13 @@ import { useLocalJobStatus } from "@/lib/localFirst/native";
 import useAppSettings from "@/lib/settings";
 import {
   IconButton,
+  LocalFilter,
   LocalHeader,
   LocalIcon,
   LocalScreen,
 } from "@/components/local/LocalUI";
 import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
-import { plainExcerpt, sourceLabel } from "@/lib/localFirst/presentation";
+import { sourceLabel } from "@/lib/localFirst/presentation";
 import { useColorScheme } from "@/lib/useColorScheme";
 
 export default function DeviceLibrary() {
@@ -65,7 +66,7 @@ export default function DeviceLibrary() {
           onPress={() => router.push("/local/search")}
         />
       </LocalHeader>
-      <View className="flex-row flex-wrap gap-2 px-5 pb-2">
+      <View className="flex-row flex-wrap gap-x-4 px-5">
         {(
           [
             ["all", "안 읽은 글"],
@@ -73,16 +74,12 @@ export default function DeviceLibrary() {
             ["archived", "읽은 글"],
           ] as const
         ).map(([value, label]) => (
-          <Button
+          <LocalFilter
             key={value}
-            size="sm"
-            accessibilityRole="button"
-            variant={filter === value ? "primary" : "tonal"}
-            accessibilityState={{ selected: filter === value }}
+            label={label}
+            selected={filter === value}
             onPress={() => setFilter(value)}
-          >
-            <Text>{label}</Text>
-          </Button>
+          />
         ))}
       </View>
       <FlatList
@@ -95,21 +92,24 @@ export default function DeviceLibrary() {
         }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <View className="gap-4 pb-1 pt-3">
+          <View className="gap-4 pb-1 pt-5">
             {!!continuing && filter === "all" && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
                 onPress={() => openLocalArticle(continuing)}
-                className="gap-1 border-b border-border pb-4"
+                className="min-h-12 gap-2 border-b border-border pb-5 active:bg-muted"
               >
                 <View className="flex-row items-center">
-                  <Text className="flex-1 text-sm font-semibold">
+                  <Text className="flex-1 text-sm text-muted-foreground">
                     이어서 읽기
                   </Text>
                   <LocalIcon icon={ChevronRight} size={18} />
                 </View>
-                <View className="flex-row items-center gap-2">
+                <Text className="text-base font-medium" numberOfLines={2}>
+                  {continuing.title}
+                </Text>
+                <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
                   <Text
                     className="flex-1 text-xs text-muted-foreground"
                     numberOfLines={1}
@@ -122,31 +122,9 @@ export default function DeviceLibrary() {
                       : "최근 연 글"}
                   </Text>
                 </View>
-                <View className="flex-row items-start gap-3">
-                  <View className="flex-1 gap-1">
-                    <Text className="text-base font-semibold" numberOfLines={2}>
-                      {continuing.title}
-                    </Text>
-                    {!!continuing.body && (
-                      <Text
-                        className="text-sm text-muted-foreground"
-                        numberOfLines={1}
-                      >
-                        {plainExcerpt(continuing.body).slice(0, 120)}
-                      </Text>
-                    )}
-                  </View>
-                </View>
               </Pressable>
             )}
-            <View className="flex-row flex-wrap items-center justify-between gap-2">
-              <Text className="font-semibold">
-                {filter === "all"
-                  ? "안 읽은 글"
-                  : filter === "favourite"
-                    ? "즐겨찾기"
-                    : "읽은 글"}
-              </Text>
+            <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-xs text-muted-foreground">
                 {articles.length}개 ·{" "}
                 {settings.bookmarkSortOrder === "asc" ? "오래된 순" : "최신순"}
@@ -154,7 +132,7 @@ export default function DeviceLibrary() {
             </View>
             {!!progress && (
               <Text
-                className="text-sm text-primary"
+                className="text-sm text-muted-foreground"
                 accessibilityLiveRegion="polite"
               >
                 {progress}
@@ -163,6 +141,7 @@ export default function DeviceLibrary() {
             {!!driveError && (
               <Pressable
                 accessibilityRole="button"
+                className="min-h-12 justify-center"
                 onPress={() =>
                   router.push({
                     pathname: "/local/settings",

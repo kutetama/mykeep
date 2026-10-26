@@ -9,6 +9,7 @@ import { ReaderSettingsPartial } from "@karakeep/shared/types/readers";
 import { ZReaderFontFamily } from "@karakeep/shared/types/users";
 
 import { useSettings } from "./settings";
+import { legacyReaderFont } from "./readerFonts";
 
 // Mobile-specific font families for native Text components
 // On Android, use generic font family names: "serif", "sans-serif", "monospace"
@@ -48,7 +49,7 @@ export function ReaderSettingsProvider({ children }: { children: ReactNode }) {
     return {
       fontSize: currentSettings.readerFontSize,
       lineHeight: currentSettings.readerLineHeight,
-      fontFamily: currentSettings.readerFontFamily,
+      fontFamily: legacyReaderFont(currentSettings.readerFontFamily),
     };
   }, []);
 

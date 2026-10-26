@@ -75,6 +75,12 @@ vi.mock("@/components/local/LocalUI", () => ({
   LocalScreen: (p: Props) => createElement("div", null, p.children),
   LocalHeader: (p: Props) => createElement("div", null, p.children),
   LocalIcon: () => null,
+  LocalFilter: (p: Props & { label: string; selected: boolean }) =>
+    button({
+      ...p,
+      children: p.label,
+      accessibilityState: { selected: p.selected },
+    }),
   IconButton: (p: Props & { label: string }) =>
     button({ ...p, accessibilityLabel: p.label }),
 }));

@@ -141,6 +141,12 @@ vi.mock("@/components/ui/Input", () => ({
     }),
 }));
 vi.mock("@/components/local/LocalUI", () => ({
+  LocalFilter: (p: Props & { label: string; selected: boolean }) =>
+    createElement(
+      "button",
+      { onClick: p.onPress, "aria-pressed": p.selected },
+      p.label,
+    ),
   LocalScreen: (p: Props) => createElement("div", null, p.children),
   LocalHeader: (p: Props) => createElement("div", null, p.children),
   LocalIcon: () => null,

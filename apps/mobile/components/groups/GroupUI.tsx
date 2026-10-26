@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { createBodyMarkdown, resolveBodyLink } from "@/lib/localFirst/links";
+import { COLORS } from "@/theme/colors";
 
 const bodyMarkdown = createBodyMarkdown();
 export const roles = { admin: "관리자", editor: "편집자", viewer: "읽기 전용" };
@@ -52,6 +53,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   fontSize = 17,
   lineHeight = 28,
   fontFamily,
+  strongFontFamily,
   images,
   sourceUrl,
   onLinkError,
@@ -60,6 +62,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   fontSize?: number;
   lineHeight?: number;
   fontFamily?: string;
+  strongFontFamily?: string;
   images?: ImageLibrary;
   sourceUrl?: string | null;
   onLinkError?: (message: string) => void;
@@ -80,23 +83,92 @@ export const GroupMarkdown = memo(function GroupMarkdown({
         }}
         style={{
           body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
+          strong: {
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading1: {
+            fontSize: fontSize * 1.3,
+            lineHeight: lineHeight * 1.15,
+            marginTop: 24,
+            marginBottom: 10,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading2: {
+            fontSize: fontSize * 1.18,
+            lineHeight,
+            marginTop: 22,
+            marginBottom: 8,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading3: {
+            fontSize,
+            lineHeight,
+            marginTop: 20,
+            marginBottom: 8,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading4: {
+            fontSize,
+            lineHeight,
+            marginTop: 18,
+            marginBottom: 8,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading5: {
+            fontSize,
+            lineHeight,
+            marginTop: 18,
+            marginBottom: 8,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          heading6: {
+            fontSize,
+            lineHeight,
+            marginTop: 18,
+            marginBottom: 8,
+            fontFamily: strongFontFamily ?? fontFamily,
+            fontWeight: strongFontFamily ? "normal" : "600",
+          },
+          blockquote: {
+            color: colors.foreground,
+            backgroundColor: colors.grey6,
+            borderColor: colors.grey5,
+            borderLeftWidth: 1,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          },
+          hr: { backgroundColor: colors.grey5 },
+          table: { borderColor: colors.grey5 },
+          th: { borderColor: colors.grey5 },
+          tr: { borderColor: colors.grey5 },
+          td: { borderColor: colors.grey5 },
+          blocklink: { borderColor: colors.grey5 },
           link: { color: colors.primary, textDecorationLine: "underline" },
           paragraph: { marginTop: 0, marginBottom: 16 },
           fence: {
-            color: "#EDF4EF",
-            backgroundColor: "#172D2A",
+            fontFamily: "monospace",
+            color: COLORS.dark.foreground,
+            backgroundColor: COLORS.dark.background,
             borderWidth: 0,
             borderRadius: 10,
             padding: 14,
           },
           code_block: {
-            color: "#EDF4EF",
-            backgroundColor: "#172D2A",
+            fontFamily: "monospace",
+            color: COLORS.dark.foreground,
+            backgroundColor: COLORS.dark.background,
             borderWidth: 0,
             borderRadius: 10,
             padding: 14,
           },
           code_inline: {
+            fontFamily: "monospace",
             color: colors.foreground,
             backgroundColor: colors.grey6,
           },

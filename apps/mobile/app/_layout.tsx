@@ -24,6 +24,7 @@ import { Providers } from "@/lib/providers";
 import { useColorScheme, useInitialAndroidBarSync } from "@/lib/useColorScheme";
 import { cn } from "@/lib/utils";
 import { NAV_THEME } from "@/theme";
+import ReaderFontProvider from "@/components/ReaderFontProvider";
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -37,125 +38,129 @@ export default function RootLayout() {
   const formSheetSurfaceOptions = getFormSheetSurfaceOptions(colors.background);
 
   return (
-    <SafeAreaProvider>
-      <KeyboardProvider
-        statusBarTranslucent={Platform.OS !== "android" ? true : undefined}
-        navigationBarTranslucent={Platform.OS !== "android" ? true : undefined}
-      >
-        <NavThemeProvider value={NAV_THEME[colorScheme]}>
-          <SplashScreenController />
-          <StyledStack
-            layout={(props) => {
-              return (
-                <GestureHandlerRootView style={{ flex: 1 }}>
-                  <ShareIntentProvider>
-                    <Providers>
-                      <ShareCaptureRouter />
-                      {deviceMode ? (
-                        <LocalLibraryCoordinator />
-                      ) : (
-                        <>
-                          <CloudSyncCoordinator />
-                          <CaptureQueueCoordinator />
-                          <EditQueueCoordinator />
-                          <ReadingPositionCoordinator />
-                        </>
-                      )}
-                      {props.children}
-                    </Providers>
-                  </ShareIntentProvider>
-                </GestureHandlerRootView>
-              );
-            }}
-            contentClassName={cn(
-              "w-full flex-1 bg-gray-100 text-foreground dark:bg-background",
-              colorScheme == "dark" ? "dark" : "light",
-            )}
-            screenOptions={{
-              ...Platform.select({
-                ios: {
-                  headerTransparent: true,
-                  headerBlurEffect: isIOS26 ? undefined : "systemMaterial",
-                  headerLargeTitle: true,
-                  headerLargeTitleShadowVisible: false,
-                  headerLargeStyle: { backgroundColor: "transparent" },
-                },
-              }),
-              headerShadowVisible: false,
-            }}
-          >
-            <Stack.Screen name="local" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="google-signin"
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen
-              name="dashboard"
-              options={{
-                headerShown: false,
+    <ReaderFontProvider>
+      <SafeAreaProvider>
+        <KeyboardProvider
+          statusBarTranslucent={Platform.OS !== "android" ? true : undefined}
+          navigationBarTranslucent={
+            Platform.OS !== "android" ? true : undefined
+          }
+        >
+          <NavThemeProvider value={NAV_THEME[colorScheme]}>
+            <SplashScreenController />
+            <StyledStack
+              layout={(props) => {
+                return (
+                  <GestureHandlerRootView style={{ flex: 1 }}>
+                    <ShareIntentProvider>
+                      <Providers>
+                        <ShareCaptureRouter />
+                        {deviceMode ? (
+                          <LocalLibraryCoordinator />
+                        ) : (
+                          <>
+                            <CloudSyncCoordinator />
+                            <CaptureQueueCoordinator />
+                            <EditQueueCoordinator />
+                            <ReadingPositionCoordinator />
+                          </>
+                        )}
+                        {props.children}
+                      </Providers>
+                    </ShareIntentProvider>
+                  </GestureHandlerRootView>
+                );
               }}
-            />
-            <Stack.Screen
-              name="index"
-              options={{
-                headerShown: false,
-              }}
-            />
-            <Stack.Screen
-              name="signin"
-              options={{
-                headerShown: true,
-                headerBackVisible: true,
-                headerBackTitle: "뒤로",
-                title: "",
-              }}
-            />
-            <Stack.Screen
-              name="sharing"
-              options={{
-                headerShown: false,
-              }}
-            />
-            <Stack.Screen
-              name="+not-found"
-              options={{
-                headerShown: false,
-              }}
-            />
-            <Stack.Screen
-              name="server-address"
-              options={{
-                ...formSheetSurfaceOptions,
-                title: "서버 주소",
-                headerShown: true,
-                headerTransparent: false,
-                headerLargeTitle: false,
-                presentation: Platform.select({
-                  ios: "formSheet" as const,
-                  default: "modal" as const,
+              contentClassName={cn(
+                "w-full flex-1 bg-gray-100 text-foreground dark:bg-background",
+                colorScheme == "dark" ? "dark" : "light",
+              )}
+              screenOptions={{
+                ...Platform.select({
+                  ios: {
+                    headerTransparent: true,
+                    headerBlurEffect: isIOS26 ? undefined : "systemMaterial",
+                    headerLargeTitle: true,
+                    headerLargeTitleShadowVisible: false,
+                    headerLargeStyle: { backgroundColor: "transparent" },
+                  },
                 }),
-                sheetGrabberVisible: true,
+                headerShadowVisible: false,
               }}
-            />
-            <Stack.Screen
-              name="test-connection"
-              options={{
-                ...formSheetSurfaceOptions,
-                title: "연결 확인",
-                headerShown: true,
-                headerTransparent: false,
-                headerLargeTitle: false,
-                presentation: Platform.select({
-                  ios: "formSheet" as const,
-                  default: "modal" as const,
-                }),
-                sheetGrabberVisible: true,
-              }}
-            />
-          </StyledStack>
-        </NavThemeProvider>
-      </KeyboardProvider>
-      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
-    </SafeAreaProvider>
+            >
+              <Stack.Screen name="local" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="google-signin"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
+                name="dashboard"
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="index"
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="signin"
+                options={{
+                  headerShown: true,
+                  headerBackVisible: true,
+                  headerBackTitle: "뒤로",
+                  title: "",
+                }}
+              />
+              <Stack.Screen
+                name="sharing"
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="+not-found"
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="server-address"
+                options={{
+                  ...formSheetSurfaceOptions,
+                  title: "서버 주소",
+                  headerShown: true,
+                  headerTransparent: false,
+                  headerLargeTitle: false,
+                  presentation: Platform.select({
+                    ios: "formSheet" as const,
+                    default: "modal" as const,
+                  }),
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
+                name="test-connection"
+                options={{
+                  ...formSheetSurfaceOptions,
+                  title: "연결 확인",
+                  headerShown: true,
+                  headerTransparent: false,
+                  headerLargeTitle: false,
+                  presentation: Platform.select({
+                    ios: "formSheet" as const,
+                    default: "modal" as const,
+                  }),
+                  sheetGrabberVisible: true,
+                }}
+              />
+            </StyledStack>
+          </NavThemeProvider>
+        </KeyboardProvider>
+        <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+      </SafeAreaProvider>
+    </ReaderFontProvider>
   );
 }

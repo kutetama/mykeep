@@ -83,8 +83,8 @@ export function LocalHeader({
         <Image
           source={brandMark}
           style={{
-            width: 30,
-            height: 36,
+            width: 22,
+            height: 28,
             tintColor: isDarkColorScheme ? colors.primary : undefined,
           }}
           resizeMode="contain"
@@ -94,7 +94,7 @@ export function LocalHeader({
       {brand || title ? (
         <Text
           accessibilityRole="header"
-          className="flex-1 px-1 text-2xl font-bold"
+          className="flex-1 px-1 text-[22px] font-semibold leading-7"
         >
           {brand ? "mykeep" : title}
         </Text>
@@ -103,6 +103,35 @@ export function LocalHeader({
       )}
       {children}
     </View>
+  );
+}
+export function LocalFilter({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      className="min-h-12 min-w-12 items-center justify-center px-3 py-2 active:bg-muted"
+    >
+      <Text
+        className={
+          selected
+            ? "text-[15px] font-semibold leading-6 text-primary underline"
+            : "text-[15px] leading-6 text-muted-foreground"
+        }
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 export function LocalNav({
@@ -180,14 +209,14 @@ export function SettingsSection({
   onLayout?: ViewProps["onLayout"];
 }) {
   return (
-    <View onLayout={onLayout} className="border-b border-border bg-card">
+    <View onLayout={onLayout} className="border-b border-border bg-background">
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={onPress}
-        className="min-h-16 flex-row items-center gap-3 px-4 py-3 active:bg-muted"
+        className="min-h-16 flex-row items-center gap-3 py-4 active:bg-muted"
       >
-        <LocalIcon icon={icon} />
+        <LocalIcon icon={icon} size={20} />
         <View className="flex-1 gap-1">
           <Text className="text-base font-semibold">{title}</Text>
           {!!summary && (
@@ -198,9 +227,7 @@ export function SettingsSection({
         </View>
         <LocalIcon icon={open ? ChevronDown : ChevronRight} size={18} />
       </Pressable>
-      {open && (
-        <View className="gap-4 border-t border-border p-4">{children}</View>
-      )}
+      {open && <View className="gap-4 pb-5 pt-1">{children}</View>}
     </View>
   );
 }

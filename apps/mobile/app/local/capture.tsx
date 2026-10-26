@@ -176,13 +176,14 @@ export default function LocalCapture() {
       <LocalHeader title="링크·메모 담기" back />
       <KeyboardAwareScrollView
         className="flex-1 bg-background"
-        contentContainerStyle={{ padding: 20, gap: 18 }}
+        contentContainerStyle={{ padding: 20, gap: 24 }}
         keyboardShouldPersistTaps="handled"
       >
         {(restored || !!url || !!note) && !draftError && (
           <Text className="text-sm text-muted-foreground">
-            {restored ? "작성 중이던 내용을 불러왔습니다. " : ""}보관함으로
-            돌아가도 입력한 내용은 이 기기에 남습니다.
+            {restored
+              ? "작성 중이던 내용을 불러왔습니다."
+              : "작성 중인 내용은 이 기기에 임시 저장됩니다."}
           </Text>
         )}
         {!!sharedUrl && sharedUrl !== url && (
@@ -220,7 +221,7 @@ export default function LocalCapture() {
             accessibilityLabel="저장할 내용"
             className="gap-1"
           >
-            <Text className="font-semibold">저장할 내용</Text>
+            <Text className="text-sm text-muted-foreground">저장할 내용</Text>
             {(
               [
                 ["link", "링크만 저장", "주소와 메모만 보관합니다."],
@@ -271,18 +272,13 @@ export default function LocalCapture() {
           onChangeText={(value) => updateDraft({ note: value })}
           style={{ minHeight: 160, textAlignVertical: "top" }}
         />
-        <View className="gap-2 rounded-2xl bg-primary/5 p-4">
-          <Text className="font-semibold text-primary">
-            먼저 이 기기에 저장합니다.
-          </Text>
-          <Text className="text-sm text-muted-foreground">
-            {!url.trim()
-              ? "입력한 메모를 폰에 보관합니다."
-              : captureMode === "link"
-                ? "링크와 메모만 보관합니다. 본문은 나중에 추가할 수 있습니다."
-                : "링크와 메모를 보관한 뒤 원문과 코드 블록을 가져옵니다. 앱이 열려 있는 동안 진행합니다."}
-          </Text>
-        </View>
+        <Text className="text-sm text-muted-foreground">
+          {!url.trim()
+            ? "메모는 먼저 이 기기에 저장합니다."
+            : captureMode === "link"
+              ? "먼저 이 기기에 저장합니다. 본문은 나중에 추가할 수 있습니다."
+              : "먼저 이 기기에 저장합니다. 본문 수집은 앱이 열려 있는 동안 진행합니다."}
+        </Text>
         {!!draftError && (
           <Text accessibilityRole="alert" className="text-destructive">
             {draftError}
@@ -302,7 +298,7 @@ export default function LocalCapture() {
                 : "폰에 저장"}
           </Text>
         </Button>
-        <Button variant="secondary" onPress={() => router.replace("/local")}>
+        <Button variant="plain" onPress={() => router.replace("/local")}>
           <Text>보관함으로</Text>
         </Button>
       </KeyboardAwareScrollView>

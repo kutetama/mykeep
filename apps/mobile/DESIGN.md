@@ -2,42 +2,46 @@
 name: mykeep Android
 description: 모은 자료를 담고, 다시 찾고, 차분히 읽는 손안의 종이 서재
 colors:
-  paper: rgb(247, 248, 244)
-  ink: rgb(23, 45, 42)
+  paper: rgb(249, 249, 246)
+  ink: rgb(37, 44, 42)
   card: rgb(255, 255, 255)
-  teal: rgb(22, 115, 107)
+  teal: rgb(38, 105, 96)
   on-teal: rgb(255, 255, 255)
-  sage: rgb(232, 240, 235)
-  muted: rgb(237, 241, 236)
-  muted-ink: rgb(83, 103, 96)
-  rule: rgb(218, 227, 219)
-  field-line: rgb(186, 201, 191)
+  sage: rgb(236, 240, 237)
+  muted: rgb(239, 241, 237)
+  muted-ink: rgb(99, 110, 104)
+  rule: rgb(222, 227, 222)
+  field-line: rgb(132, 146, 139)
   danger: rgb(172, 46, 37)
-  dark-paper: rgb(23, 45, 42)
-  dark-ink: rgb(237, 244, 239)
-  dark-card: rgb(31, 55, 48)
-  dark-teal: rgb(87, 197, 181)
-  dark-on-teal: rgb(23, 45, 42)
-  dark-sage: rgb(42, 65, 57)
-  dark-muted-ink: rgb(183, 202, 191)
-  dark-rule: rgb(58, 82, 72)
-  dark-field-line: rgb(74, 100, 88)
+  dark-paper: rgb(24, 28, 27)
+  dark-ink: rgb(233, 236, 233)
+  dark-card: rgb(31, 36, 34)
+  dark-teal: rgb(119, 187, 172)
+  dark-on-teal: rgb(24, 28, 27)
+  dark-sage: rgb(39, 47, 43)
+  dark-muted-ink: rgb(165, 177, 170)
+  dark-rule: rgb(54, 65, 59)
+  dark-field-line: rgb(104, 124, 112)
   dark-danger: rgb(255, 155, 144)
   scrim: rgba(0, 0, 0, 0.3)
 typography:
   headline:
-    fontSize: 24px
-    fontWeight: 700
-    lineHeight: 32px
+    fontFamily: Pretendard-SemiBold, sans-serif
+    fontSize: 22px
+    fontWeight: 600
+    lineHeight: 28px
   title:
-    fontSize: 26px
-    fontWeight: 700
-    lineHeight: 36px
+    fontFamily: Pretendard-SemiBold, sans-serif
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 34px
   list-title:
+    fontFamily: Pretendard-SemiBold, sans-serif
     fontSize: 17px
     fontWeight: 600
     lineHeight: 24px
   body:
+    fontFamily: Pretendard-Regular, sans-serif
     fontSize: 17px
     fontWeight: 400
     lineHeight: 24px
@@ -46,21 +50,25 @@ typography:
     fontWeight: 400
     lineHeight: 28.05px
   support:
+    fontFamily: Pretendard-Regular, sans-serif
     fontSize: 14px
     fontWeight: 400
     lineHeight: 20px
   label:
+    fontFamily: Pretendard-Regular, sans-serif
     fontSize: 12px
     fontWeight: 400
     lineHeight: 16px
   action:
-    fontSize: 17px
-    fontWeight: 500
-    lineHeight: 28px
+    fontFamily: Pretendard-SemiBold, sans-serif
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 24px
   filter:
+    fontFamily: Pretendard-Regular, sans-serif
     fontSize: 15px
-    fontWeight: 500
-    lineHeight: 20px
+    fontWeight: 400
+    lineHeight: 24px
 rounded:
   sm: 8px
   media: 10px
@@ -81,21 +89,21 @@ components:
     backgroundColor: "{colors.teal}"
     textColor: "{colors.on-teal}"
     typography: "{typography.action}"
-    rounded: "{rounded.full}"
-    padding: 8px 20px
+    rounded: "{rounded.xl}"
+    padding: 8px 16px
     height: 48px
   button-primary-dark:
     backgroundColor: "{colors.dark-teal}"
     textColor: "{colors.dark-on-teal}"
     typography: "{typography.action}"
-    rounded: "{rounded.full}"
-    padding: 8px 20px
+    rounded: "{rounded.xl}"
+    padding: 8px 16px
     height: 48px
   button-secondary:
     textColor: "{colors.ink}"
     typography: "{typography.action}"
-    rounded: "{rounded.full}"
-    padding: 8px 20px
+    rounded: "{rounded.xl}"
+    padding: 8px 16px
     height: 48px
   button-capture:
     backgroundColor: "{colors.teal}"
@@ -104,32 +112,21 @@ components:
     rounded: "{rounded.xl}"
     padding: 10px 20px
     height: 56px
-  chip-selected:
-    backgroundColor: "{colors.teal}"
-    textColor: "{colors.on-teal}"
+  filter-selected:
+    textColor: "{colors.teal}"
     typography: "{typography.filter}"
-    rounded: "{rounded.full}"
-    padding: 4px 12px
+    padding: 8px 12px
     height: 48px
-  chip-tonal:
-    backgroundColor: rgb(22 115 107 / 0.15)
-    textColor: "{colors.ink}"
+  filter-idle:
+    textColor: "{colors.muted-ink}"
     typography: "{typography.filter}"
-    rounded: "{rounded.full}"
-    padding: 4px 12px
-    height: 48px
-  chip-tonal-dark:
-    backgroundColor: rgb(87 197 181 / 0.30)
-    textColor: "{colors.dark-ink}"
-    typography: "{typography.filter}"
-    rounded: "{rounded.full}"
-    padding: 4px 12px
+    padding: 8px 12px
     height: 48px
   button-delete:
     textColor: "{colors.danger}"
     typography: "{typography.action}"
-    rounded: "{rounded.full}"
-    padding: 8px 20px
+    rounded: "{rounded.xl}"
+    padding: 8px 16px
     height: 48px
   icon-button:
     rounded: "{rounded.full}"
@@ -148,16 +145,16 @@ components:
   library-row:
     textColor: "{colors.ink}"
     typography: "{typography.list-title}"
-    padding: 16px 0
+    padding: 20px 0
   library-card:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.2xl}"
+    rounded: "{rounded.xl}"
     padding: 16px
   settings-section:
-    backgroundColor: "{colors.card}"
+    backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    padding: 12px 16px
+    padding: 16px 0
     height: 64px
   reader-toolbar:
     backgroundColor: "{colors.paper}"
@@ -182,18 +179,19 @@ components:
 
 **Creative North Star: "손안의 종이 서재"**
 
-손안의 종이 서재는 따뜻한 바탕 위에 출처와 글을 차분하게 놓는다. 담기·다시 찾기·읽기는 동등한 핵심 작업이며, 종이·잉크·청록으로 이어온 mykeep의 기존 브랜드를 승인된 통합 시안으로 확장한다.
+손안의 종이 서재는 따뜻한 중립 바탕 위에 출처와 글을 차분하게 놓는다. 담기·다시 찾기·읽기는 동등한 핵심 작업이며, mykeep의 이름과 로고·종이·잉크·청록을 유지하면서 2026-10-26 사용자의 미니멀 디자인 요청에 맞춰 색 면과 반복 강조를 줄인다.
 
-텍스트 중심 목록과 얇은 구분선으로 자료의 맥락을 먼저 보여 준다. 사진은 사용자가 저장한 본문에 있을 때만 나타나며, 읽기 화면은 긴 원문과 사용자가 정한 서식을 중심에 둔다.
+텍스트 중심 목록과 얇은 구분선으로 자료의 맥락을 먼저 보여 준다. 주요 저장 행동과 선택 상태에 청록을 남기고 설정·읽기의 도구는 평평한 행과 간격으로 구분한다. UI는 프리텐다드, 읽기 본문은 사용자가 고른 글꼴과 간격을 따르며 이미지를 수집하거나 표시하지 않는다.
 
 **Key Characteristics:**
 
-- 종이색 바탕, 짙은 녹색 잉크, 절제한 청록색 선택 표시
+- 중립 종이색과 잉크색, 절제한 청록색 선택 표시
 - 그림자보다 여백·구분선·톤 차이로 구획
 - 48dp 이상 조작 영역과 의미가 드러나는 아이콘 이름
+- 프리텐다드 UI, 선택할 수 있는 프리텐다드·마루 부리 읽기 글꼴
 - 목록을 기본으로, 카드·읽기 서식·도구 배치는 사용자 선택 유지
 
-이 문서는 2026-10-24의 최종 소스에서 추출한 Android 시스템이다. 기준은 [승인 통합 시안](../../docs/design/mykeep-mobile-integrated-2026-10-24.png)과 [표면 계약](.impeccable/surfaces/apps-mobile-app-local-index-tsx.md)이다. 시안은 사용자가 고른 ImageGen 결과이며 실제 앱 캡처가 아니다. 시각 시스템 추출 기준은 0.5.8 / versionCode 21, 추출 기준 소스는 `f5ed9af623f14c808823440ddea54c03481f1e59`이다. 네이티브 시각 검수·실제 Google/Drive/ChatGPT OAuth·배포 승격의 통과를 이 문서가 증명하지 않는다.
+이 문서의 현재 규범은 2026-10-26 미니멀 개선 소스와 [표면 계약](.impeccable/surfaces/apps-mobile-app-local-index-tsx.md)이다. 기존 [승인 통합 시안](../../docs/design/mykeep-mobile-integrated-2026-10-24.png), 0.5.8 추출 소스 `f5ed9af623f14c808823440ddea54c03481f1e59`, 0.5.22 캡처는 이전 디자인의 비교 근거로 보존한다. 승인 시안은 ImageGen 결과로 실제 앱 캡처가 아니다. 이번 소스 변경은 APK에 아직 반영하지 않았으며 네이티브 시각 검수·실제 Google/Drive/ChatGPT OAuth·배포 승격의 통과를 뜻하지 않는다. [변경과 검증 범위](../../docs/research/MINIMAL-DESIGN-2026-10-26.md)에 후속 확인 항목을 기록한다.
 
 ## Colors
 
@@ -201,13 +199,13 @@ components:
 
 ### Primary
 
-- **깊은 청록 — teal:** 선택된 필터·주요 저장 행동·활성 탐색·본문 링크. on-teal을 함께 쓴다.
-- **밝은 청록 — dark-teal:** 어두운 화면의 같은 역할. dark-on-teal과 짝을 이룬다. 로고 표식도 어두운 화면에서 이 색으로 틴트한다.
+- **깊은 청록 — teal:** 선택된 필터·주요 저장 행동·활성 탐색·본문 링크. 채워진 행동 버튼 위에서는 on-teal을 쓴다.
+- **밝은 청록 — dark-teal:** 어두운 화면의 같은 역할. 채워진 버튼 위에는 dark-on-teal을 쓴다. 로고 표식도 어두운 화면에서 이 색으로 틴트한다.
 
 ### Neutral
 
-- **종이 — paper / dark-paper:** 전체 배경. 어두운 화면도 순수 검정보다 짙은 녹색으로 읽기 분위기를 잇는다.
-- **잉크 — ink / dark-ink:** 제목·본문·기본 아이콘. card / dark-card는 카드·입력·설정 묶음의 표면이다.
+- **종이 — paper / dark-paper:** 전체 배경. 밝은 종이색과 약하게 녹색 기운이 남은 짙은 중립색으로 긴 읽기를 받친다.
+- **잉크 — ink / dark-ink:** 제목·본문·기본 아이콘. card / dark-card는 입력과 사용자가 고른 카드 보기의 표면이며, 설정 묶음은 배경에 평평하게 놓는다.
 - **연한 세이지 — sage / dark-sage, muted:** 보조 영역과 눌림 상태. muted-ink / dark-muted-ink는 출처·날짜·도움말이다.
 - **구분선 — rule / dark-rule:** 목록과 고정 도구 경계. field-line / dark-field-line은 입력 외곽선이다.
 - **삭제 — danger / dark-danger:** 오류와 삭제 문구에만 사용한다. scrim은 더보기 모달 뒤 차광이다.
@@ -216,14 +214,18 @@ components:
 
 ## Typography
 
-**Display / Body Font:** Android 기본 시스템 산세리프. 별도 브랜드 글꼴은 로드하지 않는다. 본문은 기본·명조(serif)·고정폭(monospace) 중 선택할 수 있다. 프런트매터의 px는 스니펫 호환 표기이며, 네이티브 텍스트는 React Native 크기와 시스템 글꼴 확대를 따른다.
+**Display / UI Font:** 앱에 포함한 Pretendard Regular와 SemiBold. 로드 지연·실패 시 시스템 글꼴로 즉시 표시하며 실행을 막지 않는다. 일반 UI와 입력은 Regular, 강조는 별도 SemiBold 파일을 쓴다. UI의 500·600·700 요청은 로드된 SemiBold(600) 파일로 매핑한다. 프런트매터는 실제 글꼴의 시각 굵기를 기록하며, 등록한 정적 파일을 쓰는 네이티브 렌더링에는 `fontWeight: normal`을 지정해 중복 합성을 피한다. 글꼴을 명시한 코드·미리보기의 서식은 덮어쓰지 않는다.
+
+**Reader Font:** 시스템 / 프리텐다드 / 마루 부리 / 기본 명조 / 고정폭. 기존 기본값과 저장된 선택은 유지하며 새 글꼴을 강제로 적용하지 않는다. 프리텐다드·마루 부리는 Regular와 강조 파일을 함께 포함한다. 로드 실패 시 프리텐다드는 시스템, 마루 부리는 플랫폼 명조로 대체하고 설정에서 실패를 알린다. 코드 블록은 계속 고정폭이다. 프런트매터의 px는 스니펫 호환 표기이며, 네이티브 텍스트는 React Native 크기와 시스템 글꼴 확대를 따른다.
+
+글꼴 파일은 실행 중 다운로드하지 않는다. 네 파일의 압축 전 합계는 4,489,428바이트이며 라이선스 전문을 오프라인 설정에서 읽을 수 있다. 출처·버전·해시는 [글꼴 자산 기록](assets/fonts/README.md)에 있다.
 
 ### Hierarchy
 
 - **Headline:** 브랜드·화면 이름. **Title:** 읽기 제목. **List title:** 두 줄까지의 자료 제목.
 - **Body:** 설정과 일반 UI. **Reader body:** 기본 크기(17sp), 줄 간격 배수(1.65), 문단 아래 여백(16dp). 사용자는 크기(12–24), 줄 간격(1.2–2.5)을 바꾼다.
 - **Support / Label:** 미리보기·도움말과 출처·날짜·탐색 이름. 내용 길이는 줄 수와 유연한 너비로 처리한다.
-- **Action / Filter:** 동작 버튼과 필터. 굵기·선택 상태를 함께 써 계층을 만든다.
+- **Action / Filter:** 동작 버튼은 본문보다 작은 16/24 역할, 필터는 15/24 역할이다. 선택된 필터만 SemiBold·청록·밑줄을 함께 사용한다.
 
 **The Reader Owns the Rhythm Rule.** 읽기 본문은 사용자 크기·줄 간격·글꼴 설정을 따른다. 화면 정리를 위해 이 제어를 제거하지 않는다.
 
@@ -237,27 +239,27 @@ components:
 
 ## Elevation & Depth
 
-구현된 로컬 화면에는 표면 그림자가 없다. 카드와 설정 묶음은 바탕 톤, 목록은 얇은 하단 선으로 구획한다. 더보기는 위 모서리가 둥근 하단 모달이며 뒤 차광과 네이티브 fade로 계층을 표현한다. 버튼은 Android ripple, 일반 누름 영역은 muted 배경으로 반응한다. 별도의 커스텀 이동·확대 애니메이션이나 시간 토큰은 없다.
+구현된 로컬 화면에는 표면 그림자가 없다. 선택적 카드 보기는 바탕 톤, 목록과 설정 묶음은 얇은 하단 선과 간격으로 구획한다. 더보기는 위 모서리가 둥근 하단 모달이며 뒤 차광과 네이티브 fade로 계층을 표현한다. 버튼은 Android ripple, 일반 누름 영역은 muted 배경으로 반응한다. 별도의 커스텀 이동·확대 애니메이션이나 시간 토큰은 없다.
 
 **The Flat Paper Rule.** 정지한 자료 표면에는 그림자를 추가하지 않는다. 구분선·바탕 톤과 여백으로 경계를 만든다.
 
 ## Shapes
 
-입력·큰 버튼은 xl, 카드·메모·설정 묶음·모달 위 모서리는 2xl을 쓴다. 보통 버튼과 필터는 full 형태다. 목록 자체는 둥근 카드로 강제하지 않는다. 0.5.22의 이미지 미수집 정책에 맞춰 다음 수정에서는 목록 썸네일도 제거한다. 본문 코드 블록은 media 모서리·패딩(14dp), 짙은 잉크 바탕과 밝은 글자로 두 테마에서 일정하게 표시한다.
+입력·보통 버튼·큰 버튼·선택적 카드는 xl, 메모·모달 위 모서리는 2xl을 쓴다. 아이콘·작은 버튼은 full을 유지한다. 필터와 설정 묶음은 모서리 장식이 없는 평평한 행이다. 목록 자체를 카드로 강제하지 않으며 이미지 미수집 정책에 따라 썸네일을 표시하지 않는다. 본문 코드 블록은 media 모서리·패딩(14dp), 짙은 잉크 바탕과 밝은 글자로 두 테마에서 일정하게 표시한다.
 
 ## Components
 
 ### Buttons
 
-주요 행동은 청록색 채움, 보조 행동은 잉크색의 옅은 외곽선, 필터의 미선택은 청록색 틴트다. 기본·작은 버튼은 full, 담기는 xl이다. 비활성은 불투명도(0.5), 처리 중에는 진행 문구와 함께 중복 실행을 막는다. 아이콘만 있는 버튼에도 한국어 접근성 이름을 붙인다. 네이티브는 플랫폼 포커스와 ripple을 사용한다. sidecar의 HTML은 미리보기용 번역이며, :hover·:focus-visible는 미리보기 조작을 위한 표기다.
+주요 행동은 청록색 채움, 보조 행동은 field-line 외곽선, tonal 동작은 중립 muted 바탕이다. 기본·큰 버튼은 xl, 작은 버튼은 full을 쓴다. 담기 화면에서 보관함 복귀는 plain으로 두어 저장 행동을 먼저 보게 한다. 비활성은 불투명도(0.5), 처리 중에는 진행 문구와 함께 중복 실행을 막는다. 아이콘만 있는 버튼에도 한국어 접근성 이름을 붙인다. 네이티브는 플랫폼 포커스와 ripple을 사용한다. sidecar의 HTML은 미리보기용 번역이며, :hover·:focus-visible는 미리보기 조작을 위한 표기다. 패널에 글꼴 파일이 로드되지 않으면 스니펫의 시스템 대체 글꼴이 보인다.
 
 ### Chips
 
-보관함·검색 필터는 같은 최소 터치 영역을 유지한다. 선택은 primary 채움과 접근성 selected 상태, 미선택은 tonal로 구별한다. 필터를 작은 비조작 장식 태그처럼 만들지 않는다.
+보관함·검색·원문/번역 선택은 공통 LocalFilter를 사용한다. 최소 48×48dp 영역을 유지하며 선택은 청록 글자·SemiBold·밑줄·접근성 selected 상태로, 미선택은 muted-ink 글자로 구별한다. 색 면을 제거하더라도 터치 영역은 줄이지 않는다. 좁은 화면과 큰 글자에서는 줄바꿈한다.
 
 ### Cards / Containers
 
-목록은 출처·날짜, 제목, 문맥, 수집 상태, 선택적 메모·태그 순이다. 검색 중에는 일치 문맥과 청록색 강조를 보여 주고 장식 썸네일을 추가하지 않는다. 사용자가 카드 보기를 고르면 같은 정보에 card 표면·2xl 모서리·안쪽 여백을 적용한다. 빈 상태·수집 대기·수집 실패·다른 수정본은 독립된 문구다.
+목록은 출처·날짜, 제목, 문맥, 수집 상태, 선택적 메모·태그 순이다. 검색 중에는 일치 문맥에 중립 바탕과 굵기 강조를 사용한다. 반복되는 출처 장식 아이콘을 제거하고 제목과 상태를 남긴다. 사용자가 카드 보기를 고르면 같은 정보에 card 표면·xl 모서리·안쪽 여백을 적용한다. 이어서 읽기는 제목·출처·읽던 위치를 남기고 목록과 중복되는 본문 미리보기를 생략한다. 빈 상태·수집 대기·수집 실패·다른 수정본은 독립된 문구다.
 
 ### Inputs / Fields
 
@@ -272,6 +274,8 @@ card 표면과 field-line 외곽선, xl 모서리, 패딩(12×16dp)을 사용한
 ### Grouped settings
 
 계정과 보관 / 읽기와 화면 / 번역 / 데이터 관리로 묶고, 각 행은 아이콘·이름·상태 요약·펼침 표시를 갖는다. 한 섹션씩 펼치며 expanded 상태를 전달한다. 읽기·AI·Drive로 들어온 경로는 해당 섹션을 열고 보이게 이동한다. 글꼴·크기·줄 간격·도구 순서/숨김·테마·목록/카드·정렬·열기 방식·메모 기능을 접힌 구조 안에 유지한다. 이미지 화질은 이미지 미수집 정책에 따라 더 이상 제공하지 않는다.
+
+2026-10-26 미니멀 개선에서 섹션의 별도 색 면과 둘레 모서리를 제거하고 얇은 하단 선으로 묶는다. 번역 소요 시간은 짧게 표시하며 요청·보완·첫 응답 수치는 ‘번역 정보’를 눌러 펼친다. 숫자·날짜 확인 경고와 원문 비교는 계속 직접 보인다. 본문의 Markdown 제목은 사용자 본문 크기에 비례한 완만한 단계와 위 여백을 사용하고 링크에는 밑줄을 남긴다.
 
 ### Reader, ownership & deletion
 
@@ -299,7 +303,7 @@ Google 로그인은 스크롤을 지원하고, 일반 버튼은 긴 문구를 �
 
 원문만 저장되거나 번역 AI가 none인 상태는 정상 상태다. 원문을 읽게 하고 번역 AI 선택 진입을 제공한다. none / 직접 설정 API / ChatGPT는 명시적으로 선택하며, 로그인·실제 번역 성공·Drive 동기화 상태를 따로 표시한다. 0.5.11부터 ChatGPT 모델은 GPT-6 Luna로 고정하며 모델 목록과 선택 단계를 제공하지 않는다. 고정 모델 표시는 이용 가능 여부를 검증했다는 뜻이 아니다. ChatGPT 연결의 전송 범위 안내는 요청한 글의 텍스트이며 코드·이미지를 보내지 않는다는 현재 구현의 설명을 유지한다.
 
-개별 삭제는 더보기에서 확인 대화상자를 거치고 원문·번역·메모와 Drive 삭제 상태 범위를 알린다. 전체 삭제는 데이터 관리 안에 두며 원문·번역·이미지·메모 삭제와 로그인/설정 유지 범위를 알린다. 로그아웃과 Drive 끄기는 자료 삭제로 표현하지 않는다. 자료는 폰에 먼저 보관되고 앱을 삭제하면 폰 자료도 지워진다는 안내를 유지한다. 사진과 본문은 사용자 저장 콘텐츠이며 제품 장식 자산이 아니다. 정적 raster의 출처와 해시는 [provenance](../../docs/design/provenance.json)에 기록한다.
+개별 삭제는 더보기에서 확인 대화상자를 거치고 원문·번역·메모와 Drive 삭제 상태 범위를 알린다. 전체 삭제는 데이터 관리 안에 두며 원문·번역·메모·초안 삭제와 로그인/설정 유지 범위를 알린다. 로그아웃과 Drive 끄기는 자료 삭제로 표현하지 않는다. 자료는 폰에 먼저 보관되고 앱을 삭제하면 폰 자료도 지워진다는 안내를 유지한다. 정적 raster의 출처와 해시는 [provenance](../../docs/design/provenance.json)에 기록한다.
 
 ## Do's and Don'ts
 

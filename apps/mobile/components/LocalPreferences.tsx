@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Switch } from "react-native";
+import { View, Switch, Platform } from "react-native";
 import Slider from "@react-native-community/slider";
 import { ArrowUp } from "lucide-react-native";
 import { LocalIcon } from "@/components/local/LocalUI";
@@ -7,6 +7,12 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import useAppSettings from "@/lib/settings";
 import type { Settings, ToolbarActionId } from "@/lib/settings";
+import { useReaderFontStatus } from "@/lib/readerFontContext";
+import {
+  READER_FONT_OPTIONS,
+  resolveReaderFontFamily,
+} from "@/lib/readerFonts";
+import { FONT_LICENSES } from "@/lib/fontLicenses";
 import {
   LOCAL_ACTION_LABELS,
   localToolbar,
@@ -19,6 +25,8 @@ export default function LocalPreferences({
 }) {
   const { settings, setSettings } = useAppSettings();
   const [error, setError] = useState("");
+  const [showFontLicenses, setShowFontLicenses] = useState(false);
+  const fonts = useReaderFontStatus();
   function save(patch: Partial<Settings>) {
     void setSettings({ ...settings, ...patch })
       .then(() => setError(""))
@@ -114,11 +122,48 @@ export default function LocalPreferences({
               }
             />
           </View>
-          {choices("본문 글꼴", "readerFontFamily", [
-            ["sans", "기본"],
-            ["serif", "명조"],
-            ["mono", "고정폭"],
-          ])}
+          <View className="gap-2">
+            <Text className="font-semibold">본문 글꼴</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {READER_FONT_OPTIONS.map(([value, label]) => {
+                const selected =
+                  (settings.readerFontFamily ?? "sans") === value;
+                return (
+                  <Button
+                    key={value}
+                    size="sm"
+                    variant={selected ? "tonal" : "plain"}
+                    accessibilityLabel={`본문 글꼴, ${label}`}
+                    accessibilityState={{ selected }}
+                    onPress={() => save({ readerFontFamily: value })}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: resolveReaderFontFamily(
+                          value,
+                          fonts.loaded,
+                          Platform.OS,
+                        ),
+                        fontWeight: "normal",
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </Button>
+                );
+              })}
+            </View>
+            {fonts.error && (
+              <Text
+                variant="footnote"
+                color="tertiary"
+                accessibilityRole="alert"
+              >
+                추가 글꼴을 불러오지 못해 기본 글꼴로 표시합니다. 앱을 다시 열면
+                다시 시도합니다.
+              </Text>
+            )}
+          </View>
           <Text>글자 크기 · {settings.readerFontSize ?? 17}</Text>
           <Slider
             accessibilityLabel="본문 글자 크기"
@@ -145,16 +190,16 @@ export default function LocalPreferences({
               lineHeight:
                 (settings.readerFontSize ?? 17) *
                 (settings.readerLineHeight ?? 1.65),
-              fontFamily:
-                settings.readerFontFamily === "mono"
-                  ? "monospace"
-                  : settings.readerFontFamily === "serif"
-                    ? "serif"
-                    : undefined,
+              fontFamily: resolveReaderFontFamily(
+                settings.readerFontFamily,
+                fonts.loaded,
+                Platform.OS,
+              ),
+              fontWeight: "normal",
             }}
           >
             {
-              "필요한 글을 모으고, 다시 읽으며 생각을 쌓습니다.\n지금 설정한 크기와 줄 간격으로 본문을 표시합니다."
+              "필요한 글을 모으고, 천천히 다시 읽습니다.\nRead at your own pace. 123"
             }
           </Text>
           <Button
@@ -169,6 +214,29 @@ export default function LocalPreferences({
           >
             <Text>읽기 서식 기본값으로</Text>
           </Button>
+          <Button
+            variant="plain"
+            accessibilityState={{ expanded: showFontLicenses }}
+            onPress={() => setShowFontLicenses(!showFontLicenses)}
+          >
+            <Text>글꼴 정보 {showFontLicenses ? "닫기" : "보기"}</Text>
+          </Button>
+          {showFontLicenses && (
+            <View className="gap-4">
+              <Text variant="footnote" color="tertiary">
+                프리텐다드와 마루 부리는 앱에 포함되어 오프라인에서도 사용할 수
+                있습니다. SIL Open Font License 1.1로 제공됩니다.
+              </Text>
+              {FONT_LICENSES.map(({ name, license }) => (
+                <View key={name} className="gap-2">
+                  <Text className="font-semibold">{name}</Text>
+                  <Text variant="footnote" color="tertiary" selectable>
+                    {license}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
           <Text className="font-semibold">읽기 도구 모음</Text>
           <Text>
             최대 6개를 우선 표시하도록 정합니다. 화면 폭이나 글자 크기에 따라

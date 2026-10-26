@@ -54,7 +54,13 @@ import {
   LocalHeader,
   LocalIcon,
   LocalScreen,
+  LocalFilter,
 } from "@/components/local/LocalUI";
+import { useReaderFontStatus } from "@/lib/readerFontContext";
+import {
+  resolveReaderFontFamily,
+  resolveReaderBoldFontFamily,
+} from "@/lib/readerFonts";
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 import { TranslationReview } from "@/components/local/TranslationReview";
@@ -81,6 +87,7 @@ function Reader({
   openTranslation: boolean;
 }) {
   const { settings } = useAppSettings();
+  const { loaded: fontsLoaded } = useReaderFontStatus();
   const insets = useSafeAreaInsets();
   const provider = translationProvider(useLocalSetting("aiProvider"));
   const task = useTranslationTasks().find((item) => item.id === record.id);
@@ -241,7 +248,7 @@ function Reader({
             {sourceLabel(record)}
           </Text>
         </View>
-        <Text className="text-[26px] font-bold leading-9" selectable>
+        <Text className="text-2xl font-semibold leading-[34px]" selectable>
           {displayed.title}
         </Text>
         <Text className="text-xs text-muted-foreground">
@@ -306,25 +313,17 @@ function Reader({
         {record.original && hasSavedBody(record) && (
           <View className="gap-2">
             <View className="flex-row flex-wrap gap-2">
-              <Button
-                variant={
-                  !(translated && record.translation) ? "primary" : "secondary"
-                }
+              <LocalFilter
+                label="원문"
+                selected={!(translated && record.translation)}
                 onPress={() => setTranslated(false)}
-                accessibilityState={{
-                  selected: !(translated && record.translation),
-                }}
-              >
-                <Text>원문</Text>
-              </Button>
+              />
               {record.translation ? (
-                <Button
-                  variant={translated ? "primary" : "secondary"}
+                <LocalFilter
+                  label="한국어 번역"
+                  selected={translated}
                   onPress={() => setTranslated(true)}
-                  accessibilityState={{ selected: translated }}
-                >
-                  <Text>한국어 번역</Text>
-                </Button>
+                />
               ) : provider === "none" ? (
                 <Button
                   variant="secondary"
@@ -339,6 +338,7 @@ function Reader({
                 </Button>
               ) : (
                 <Button
+                  variant="secondary"
                   disabled={translating}
                   accessibilityState={{ busy: translating }}
                   onPress={() => {
@@ -404,25 +404,26 @@ function Reader({
               (settings.readerFontSize ?? 17) *
               (settings.readerLineHeight ?? 1.65)
             }
-            fontFamily={
-              settings.readerFontFamily === "mono"
-                ? "monospace"
-                : settings.readerFontFamily === "serif"
-                  ? "serif"
-                  : undefined
-            }
+            fontFamily={resolveReaderFontFamily(
+              settings.readerFontFamily,
+              fontsLoaded,
+            )}
+            strongFontFamily={resolveReaderBoldFontFamily(
+              settings.readerFontFamily,
+              fontsLoaded,
+            )}
           >
             {displayed.body}
           </GroupMarkdown>
         )}
         {!!record.summary && (
-          <View className="rounded-xl bg-muted p-4">
+          <View className="gap-2 border-t border-border pt-5">
             <Text className="font-semibold">핵심 요약</Text>
             <Text selectable>{record.summary}</Text>
           </View>
         )}
         {!!record.note && (
-          <View className="gap-2 rounded-2xl bg-muted p-4">
+          <View className="gap-2 border-t border-border pt-5">
             <Text className="font-semibold">내 메모</Text>
             <Text selectable>{record.note}</Text>
           </View>

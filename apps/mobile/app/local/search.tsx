@@ -7,6 +7,7 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import {
   IconButton,
+  LocalFilter,
   LocalHeader,
   LocalScreen,
 } from "@/components/local/LocalUI";
@@ -60,22 +61,18 @@ export default function LocalSearch() {
             />
           )}
         </View>
-        <View className="flex-row flex-wrap gap-2">
+        <View className="flex-row flex-wrap gap-x-4">
           {CONTENT_FILTERS.map(([value, label]) => (
-            <Button
+            <LocalFilter
               key={value}
-              size="sm"
-              accessibilityRole="button"
-              variant={filter === value ? "primary" : "tonal"}
-              accessibilityState={{ selected: filter === value }}
+              label={label}
+              selected={filter === value}
               onPress={() => setFilter(value)}
-            >
-              <Text>{label}</Text>
-            </Button>
+            />
           ))}
         </View>
         <Text
-          className="text-sm text-muted-foreground"
+          className="text-xs text-muted-foreground"
           accessibilityLiveRegion="polite"
         >
           {deferred !== query
