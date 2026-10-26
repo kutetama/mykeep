@@ -3,6 +3,7 @@ import { Image, Pressable, View } from "react-native";
 import type { ViewProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { returnToLocalLibrary } from "@/lib/localFirst/navigation";
 import {
   ArrowLeft,
   Bookmark,
@@ -75,9 +76,7 @@ export function LocalHeader({
         <IconButton
           icon={ArrowLeft}
           label="뒤로"
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/local")
-          }
+          onPress={returnToLocalLibrary}
         />
       )}
       {brand && (
@@ -149,7 +148,10 @@ export function LocalScreen({
   tab?: "library" | "search" | "settings";
 }) {
   return (
-    <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-background">
+    <SafeAreaView
+      edges={["top", "right", "bottom", "left"]}
+      className="flex-1 bg-background"
+    >
       <View className="flex-1">{children}</View>
       <TranslationTaskStatus />
       {tab && <LocalNav selected={tab} />}

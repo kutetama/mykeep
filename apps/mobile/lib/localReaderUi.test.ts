@@ -55,6 +55,7 @@ vi.mock("./localFirst/translationRuntime", () => ({
   useTranslationTasks: () => [],
 }));
 vi.mock("react-native", () => ({
+  useWindowDimensions: () => ({ width: 360, height: 800, fontScale: 1 }),
   View: (p: Props) => createElement("div", null, p.children),
   ScrollView: (p: Props) => createElement("div", null, p.children),
   Pressable: (p: Props) =>
@@ -247,6 +248,19 @@ it("restores Obsidian export and Markdown copy in More without requiring transla
     expect(mock.export).toHaveBeenCalledWith("clip", "r", "zip"),
   );
   expect(mock.translate).not.toHaveBeenCalled();
+});
+it("opens the complete management sheet from the bottom toolbar and keeps reading settings reachable", () => {
+  render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("읽기 도구 더보기"));
+  expect(screen.getByText("즐겨찾기")).toBeTruthy();
+  expect(screen.getByText("출처 열기")).toBeTruthy();
+  expect(screen.getByLabelText("Obsidian용 ZIP 내보내기")).toBeTruthy();
+  fireEvent.click(screen.getByText("닫기"));
+  fireEvent.click(screen.getByLabelText("글자와 읽기 설정"));
+  expect(mock.push).toHaveBeenCalledWith({
+    pathname: "/local/settings",
+    params: { section: "reading" },
+  });
 });
 it("offers AI selection with no translation request when unselected, while keeping saved translations readable", () => {
   mock.provider = undefined;

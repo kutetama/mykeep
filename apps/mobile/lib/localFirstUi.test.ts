@@ -52,6 +52,9 @@ vi.mock("@/components/local/LocalUI", () => ({
   LocalHeader: () => null,
   LocalIcon: () => null,
 }));
+vi.mock("@/components/local/LocalBackNavigation", () => ({
+  LocalBackNavigation: () => null,
+}));
 vi.mock("expo-router", () => ({
   Stack: Object.assign(
     ({ children }: Props) =>

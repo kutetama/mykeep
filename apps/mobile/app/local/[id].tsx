@@ -9,20 +9,12 @@ import {
   ScrollView,
 } from "react-native";
 import {
-  Archive,
-  Bookmark,
   ChevronRight,
-  ExternalLink,
   Copy,
   FileOutput,
   Globe,
-  Info,
   MoreVertical,
-  Share2,
-  Star,
-  StickyNote,
   Trash2,
-  Type,
   X,
 } from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -66,6 +58,10 @@ import {
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 import { TranslationReview } from "@/components/local/TranslationReview";
+import {
+  ReaderToolbar,
+  READER_ACTION_ICONS,
+} from "@/components/local/ReaderToolbar";
 import { useTranslationTasks } from "@/lib/localFirst/translationRuntime";
 import {
   hasSavedBody,
@@ -73,16 +69,6 @@ import {
   savedContentStatus,
   SAVED_CONTENT_LABELS,
 } from "@/lib/localFirst/savedContent";
-const ACTION_ICONS = {
-  tags: StickyNote,
-  info: Info,
-  favourite: Star,
-  archive: Archive,
-  browser: ExternalLink,
-  share: Share2,
-  delete: Trash2,
-  lists: Bookmark,
-};
 function Reader({
   record,
   openTranslation,
@@ -478,67 +464,19 @@ function Reader({
           )}
         </View>
       )}
-      <View className="flex-row items-center border-t border-border bg-background px-2">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="flex-1"
-        >
-          {toolbar.visible
-            .filter((id) => id !== "delete")
-            .map((id) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={LOCAL_ACTION_LABELS[id]}
-                accessibilityState={
-                  id === "favourite"
-                    ? { selected: record.favourite }
-                    : id === "archive"
-                      ? { selected: record.archived }
-                      : {}
-                }
-                onPress={() => action(id)}
-                className="min-h-16 min-w-16 items-center justify-center gap-1 px-2"
-              >
-                <LocalIcon
-                  icon={ACTION_ICONS[id]}
-                  active={
-                    (id === "favourite" && record.favourite) ||
-                    (id === "archive" && record.archived)
-                  }
-                />
-                <Text className="text-xs">
-                  {id === "tags"
-                    ? "메모"
-                    : id === "archive"
-                      ? record.archived
-                        ? "읽음"
-                        : "읽기 완료"
-                      : id === "browser"
-                        ? "출처"
-                        : id === "info"
-                          ? "정보"
-                          : LOCAL_ACTION_LABELS[id]}
-                </Text>
-              </Pressable>
-            ))}
-        </ScrollView>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="글자와 읽기 설정"
-          className="min-h-16 min-w-16 items-center justify-center gap-1 px-2"
-          onPress={() =>
-            router.push({
-              pathname: "/local/settings",
-              params: { section: "reading" },
-            })
-          }
-        >
-          <LocalIcon icon={Type} />
-          <Text className="text-xs">글자</Text>
-        </Pressable>
-      </View>
+      <ReaderToolbar
+        actions={toolbar.visible}
+        favourite={record.favourite}
+        archived={record.archived}
+        onAction={action}
+        onMore={() => setMore(true)}
+        onReadingSettings={() =>
+          router.push({
+            pathname: "/local/settings",
+            params: { section: "reading" },
+          })
+        }
+      />
       <Modal
         visible={more}
         transparent
@@ -608,7 +546,7 @@ function Reader({
                   }}
                   className="min-h-12 flex-row items-center gap-3 py-2"
                 >
-                  <LocalIcon icon={ACTION_ICONS[id]} />
+                  <LocalIcon icon={READER_ACTION_ICONS[id]} />
                   <Text className="flex-1">
                     {id === "archive"
                       ? record.archived
