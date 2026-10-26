@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FlatList, Image, Pressable, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { ChevronRight, Plus, Search } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
@@ -16,10 +16,12 @@ import {
 } from "@/components/local/LocalUI";
 import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
 import { plainExcerpt, sourceLabel } from "@/lib/localFirst/presentation";
+import { useColorScheme } from "@/lib/useColorScheme";
 
 export default function DeviceLibrary() {
   const records = useLocalRecords();
   const { settings } = useAppSettings();
+  const { colors, isDarkColorScheme } = useColorScheme();
   const [filter, setFilter] = useState<"all" | "favourite" | "archived">("all");
   const progress = useLocalJobStatus();
   const lastRead = useLocalSetting("lastRead");
@@ -47,6 +49,9 @@ export default function DeviceLibrary() {
       r.id === lastRead && !r.deleted && !r.archived && r.state === "ready",
   );
   const counts = new Map<string, number>();
+  const hasArchived = records.some(
+    (record) => !record.deleted && record.archived,
+  );
   records.forEach((record) => {
     if (!record.deleted)
       counts.set(record.id, (counts.get(record.id) ?? 0) + 1);
@@ -60,10 +65,10 @@ export default function DeviceLibrary() {
           onPress={() => router.push("/local/search")}
         />
       </LocalHeader>
-      <View className="flex-row gap-2 px-5 pb-2">
+      <View className="flex-row flex-wrap gap-2 px-5 pb-2">
         {(
           [
-            ["all", "전체"],
+            ["all", "안 읽은 글"],
             ["favourite", "즐겨찾기"],
             ["archived", "읽은 글"],
           ] as const
@@ -71,6 +76,7 @@ export default function DeviceLibrary() {
           <Button
             key={value}
             size="sm"
+            accessibilityRole="button"
             variant={filter === value ? "primary" : "tonal"}
             accessibilityState={{ selected: filter === value }}
             onPress={() => setFilter(value)}
@@ -117,16 +123,6 @@ export default function DeviceLibrary() {
                   </Text>
                 </View>
                 <View className="flex-row items-start gap-3">
-                  {!!Object.values(continuing.images ?? {})[0] && (
-                    <Image
-                      source={{
-                        uri: Object.values(continuing.images ?? {})[0],
-                      }}
-                      style={{ width: 48, height: 56, borderRadius: 8 }}
-                      resizeMode="cover"
-                      accessibilityLabel="저장된 본문 이미지"
-                    />
-                  )}
                   <View className="flex-1 gap-1">
                     <Text className="text-base font-semibold" numberOfLines={2}>
                       {continuing.title}
@@ -143,10 +139,10 @@ export default function DeviceLibrary() {
                 </View>
               </Pressable>
             )}
-            <View className="flex-row items-center justify-between">
+            <View className="flex-row flex-wrap items-center justify-between gap-2">
               <Text className="font-semibold">
                 {filter === "all"
-                  ? "최근 저장"
+                  ? "안 읽은 글"
                   : filter === "favourite"
                     ? "즐겨찾기"
                     : "읽은 글"}
@@ -185,16 +181,29 @@ export default function DeviceLibrary() {
           <View className="flex-1 justify-center gap-3 py-16">
             <Text className="text-center text-xl font-semibold">
               {filter === "all"
-                ? "다시 읽고 싶은 글을 담아 보세요"
+                ? hasArchived
+                  ? "보관함의 글을 모두 읽었습니다"
+                  : "다시 읽고 싶은 글을 담아 보세요"
                 : filter === "favourite"
                   ? "즐겨찾기한 글이 없습니다"
                   : "읽은 글이 없습니다"}
             </Text>
             <Text className="text-center text-muted-foreground">
               {filter === "all"
-                ? "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
+                ? hasArchived
+                  ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
+                  : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
                 : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
             </Text>
+            {filter === "all" && hasArchived ? (
+              <Button variant="secondary" onPress={() => setFilter("archived")}>
+                <Text>읽은 글 보기</Text>
+              </Button>
+            ) : filter !== "all" ? (
+              <Button variant="secondary" onPress={() => setFilter("all")}>
+                <Text>안 읽은 글 보기</Text>
+              </Button>
+            ) : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -203,7 +212,10 @@ export default function DeviceLibrary() {
       />
       <View className="absolute bottom-5 right-5">
         <Button size="lg" onPress={() => router.push("/local/capture")}>
-          <Plus size={22} color="white" />
+          <Plus
+            size={22}
+            color={isDarkColorScheme ? colors.background : "white"}
+          />
           <Text>담기</Text>
         </Button>
       </View>

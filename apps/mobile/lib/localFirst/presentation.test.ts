@@ -54,17 +54,31 @@ it("does not leak image payloads, markdown image URLs or link destinations into 
     searchContext({ ...record, url: null, body: "" }, "").excerpt,
   ).toContain(record.note);
 });
-it("uses actual saved code and attachments for content filters", () => {
+it("distinguishes actual bodies, links and notes after image collection is retired", () => {
   expect(matchesContent(record, "code")).toBe(true);
   expect(matchesContent({ ...record, body: "prose" }, "code")).toBe(false);
-  expect(matchesContent(record, "images")).toBe(false);
+  expect(matchesContent(record, "article")).toBe(true);
+  expect(matchesContent({ ...record, body: "" }, "link")).toBe(true);
+  expect(matchesContent({ ...record, state: "pending" }, "article")).toBe(
+    false,
+  );
+  expect(matchesContent({ ...record, state: "error", body: "" }, "link")).toBe(
+    true,
+  );
+  expect(matchesContent({ ...record, url: null }, "note")).toBe(true);
+  expect(matchesContent({ ...record, url: null }, "article")).toBe(false);
   expect(
-    matchesContent(
-      { ...record, images: { image_0: "data:image/png;base64,AAAA" } },
-      "images",
-    ),
+    matchesContent({ ...record, body: "~~~js\nsave();\n~~~" }, "code"),
   ).toBe(true);
-  expect(matchesContent({ ...record, url: null }, "web")).toBe(false);
+  expect(
+    matchesContent({ ...record, body: "Mention ``` in a sentence" }, "code"),
+  ).toBe(false);
+});
+it("shows the matching address when a result is found through the URL path", () => {
+  expect(searchContext(record, "guide")).toEqual({
+    label: "출처에서 찾음",
+    excerpt: record.url,
+  });
 });
 it("highlights matches at the beginning and escapes search punctuation", () => {
   expect(highlightParts("Offline and offline", "offline")).toEqual([

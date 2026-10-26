@@ -269,11 +269,17 @@ export function setLocalSetting(key: string, value: string) {
   storage.set(`setting:${key}`, value);
   if (!key.startsWith("reading:")) notify();
 }
+export function removeLocalSetting(key: string) {
+  if (!account) throw new Error("Google 로그인이 필요합니다.");
+  storage.remove(`setting:${key}`);
+  notify();
+}
 
 export function deleteLocal(id: string) {
   const heads = localRecords().filter((r) => r.id === id);
   if (!heads.some((r) => !r.deleted)) return false;
   commitLocal([deletionRevision(heads, randomUUID())]);
+  removeLocalSetting(`draft:reader:${id}`);
   return true;
 }
 export function clearLocalClips() {
@@ -287,5 +293,8 @@ export function clearLocalClips() {
       ),
     ),
   );
+  for (const key of storage.getAllKeys())
+    if (key.startsWith("setting:draft:")) storage.remove(key);
+  notify();
   return ids.length;
 }

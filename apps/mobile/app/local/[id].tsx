@@ -18,10 +18,10 @@ import {
   X,
 } from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { GroupMarkdown } from "@/components/groups/GroupUI";
 import { Text } from "@/components/ui/Text";
-import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import {
   localGeneration,
@@ -59,6 +59,10 @@ import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
 import { TranslationReview } from "@/components/local/TranslationReview";
 import {
+  ReaderEditor,
+  ReaderDraftResume,
+} from "@/components/local/ReaderEditor";
+import {
   ReaderToolbar,
   READER_ACTION_ICONS,
 } from "@/components/local/ReaderToolbar";
@@ -77,6 +81,7 @@ function Reader({
   openTranslation: boolean;
 }) {
   const { settings } = useAppSettings();
+  const insets = useSafeAreaInsets();
   const provider = translationProvider(useLocalSetting("aiProvider"));
   const task = useTranslationTasks().find((item) => item.id === record.id);
   const [chosenTranslation, setTranslated] = useState<boolean>();
@@ -90,25 +95,23 @@ function Reader({
     settings.toolbarActions,
     settings.overflowActions,
   );
-  useEffect(() => {
-    let cancelled = false;
-    if (settings.keepScreenOnWhileReading)
-      void activateKeepAwakeAsync("mykeep-reader")
-        .then(() => {
-          if (cancelled)
-            void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
-        })
-        .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
-    };
-  }, [settings.keepScreenOnWhileReading]);
-  const [note, setNote] = useState(record.note);
-  const [title, setTitle] = useState(record.title);
-  const [tags, setTags] = useState(record.tags.join(", "));
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (settings.keepScreenOnWhileReading)
+        void activateKeepAwakeAsync("mykeep-reader")
+          .then(() => {
+            if (cancelled)
+              void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
+          })
+          .catch(() => undefined);
+      return () => {
+        cancelled = true;
+        void deactivateKeepAwake("mykeep-reader").catch(() => undefined);
+      };
+    }, [settings.keepScreenOnWhileReading]),
+  );
   const [editing, setEditing] = useState(false);
-  const [editBase, setEditBase] = useState(record);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
@@ -141,7 +144,7 @@ function Reader({
     setError(message);
     if (message) Alert.alert("본문 링크", message);
   }, []);
-  const progress = useLocalJobStatus();
+  const progress = useLocalJobStatus(record.id);
   useEffect(() => {
     setLocalSetting("lastRead", record.id);
   }, [record.id]);
@@ -149,9 +152,10 @@ function Reader({
     try {
       editLocal(base, patch);
       router.setParams({ revision: undefined });
-      setEditing(false);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      return false;
     }
   }
   function action(id: ToolbarActionId) {
@@ -159,11 +163,7 @@ function Reader({
     if (id === "favourite") update({ favourite: !record.favourite });
     else if (id === "archive") update({ archived: !record.archived });
     else if (id === "tags") {
-      setEditBase(record);
-      setNote(record.note);
-      setTitle(record.title);
-      setTags(record.tags.join(", "));
-      setEditing(!editing);
+      setEditing(true);
     } else if (id === "info")
       Alert.alert(
         "글 정보",
@@ -227,7 +227,7 @@ function Reader({
           paddingBottom: 40,
           gap: 16,
         }}
-        enabled={editing}
+        enabled={false}
         contentOffset={position.contentOffset}
         onScrollBeginDrag={position.onScrollBeginDrag}
         onScroll={position.onScroll}
@@ -237,7 +237,7 @@ function Reader({
       >
         <View className="flex-row items-center gap-2">
           <LocalIcon icon={Globe} size={15} />
-          <Text className="text-sm text-muted-foreground">
+          <Text className="flex-1 text-sm text-muted-foreground">
             {sourceLabel(record)}
           </Text>
         </View>
@@ -251,38 +251,52 @@ function Reader({
         {record.state !== "ready" && (
           <>
             <Text>
-              {progress || record.error || "본문 수집을 기다리고 있습니다."}
+              {record.state === "error"
+                ? record.error ||
+                  "본문을 가져오지 못했습니다. 다시 시도해 주세요."
+                : progress ||
+                  "본문 수집을 기다리고 있습니다. 다른 화면을 열어도 계속됩니다."}
             </Text>
-            <Button
-              onPress={() => {
-                update({
-                  captureMode: "article",
-                  state: "pending",
-                  error: undefined,
-                });
-                void processLocalQueue().catch(() => undefined);
-              }}
-            >
-              <Text>본문 다시 가져오기</Text>
-            </Button>
+            {record.state === "error" && (
+              <Button
+                onPress={() => {
+                  if (
+                    update({
+                      captureMode: "article",
+                      state: "pending",
+                      error: undefined,
+                    })
+                  )
+                    void processLocalQueue().catch(() => undefined);
+                }}
+              >
+                <Text>본문 다시 가져오기</Text>
+              </Button>
+            )}
           </>
         )}
         {record.url && record.state === "ready" && !hasSavedBody(record) && (
           <View className="gap-2">
-            <Text selectable className="text-sm text-primary">
+            <Text selectable className="text-sm text-muted-foreground">
               {record.url}
             </Text>
+            <Button onPress={() => action("browser")}>
+              <Text>출처 열기</Text>
+            </Button>
             <Text className="text-sm text-muted-foreground">
               링크와 메모를 보관 중입니다. 필요할 때 본문을 추가할 수 있습니다.
             </Text>
             <Button
+              variant="secondary"
               onPress={() => {
-                update({
-                  captureMode: "article",
-                  state: "pending",
-                  error: undefined,
-                });
-                void processLocalQueue().catch(() => undefined);
+                if (
+                  update({
+                    captureMode: "article",
+                    state: "pending",
+                    error: undefined,
+                  })
+                )
+                  void processLocalQueue().catch(() => undefined);
               }}
             >
               <Text>본문 가져오기</Text>
@@ -297,6 +311,9 @@ function Reader({
                   !(translated && record.translation) ? "primary" : "secondary"
                 }
                 onPress={() => setTranslated(false)}
+                accessibilityState={{
+                  selected: !(translated && record.translation),
+                }}
               >
                 <Text>원문</Text>
               </Button>
@@ -304,6 +321,7 @@ function Reader({
                 <Button
                   variant={translated ? "primary" : "secondary"}
                   onPress={() => setTranslated(true)}
+                  accessibilityState={{ selected: translated }}
                 >
                   <Text>한국어 번역</Text>
                 </Button>
@@ -322,6 +340,7 @@ function Reader({
               ) : (
                 <Button
                   disabled={translating}
+                  accessibilityState={{ busy: translating }}
                   onPress={() => {
                     setError("");
                     setTranslated(true);
@@ -371,45 +390,7 @@ function Reader({
             )}
           </View>
         )}
-        {editing ? (
-          <>
-            <Input
-              accessibilityLabel="제목 수정"
-              value={title}
-              onChangeText={setTitle}
-            />
-            <Input
-              accessibilityLabel="메모 수정"
-              value={note}
-              onChangeText={setNote}
-              multiline
-              style={{ minHeight: 130, textAlignVertical: "top" }}
-            />
-            <Input
-              accessibilityLabel="태그 수정"
-              placeholder="태그를 쉼표로 구분"
-              value={tags}
-              onChangeText={setTags}
-            />
-            <Button
-              onPress={() =>
-                update(
-                  {
-                    title,
-                    note,
-                    tags: tags
-                      .split(",")
-                      .map((t) => t.trim())
-                      .filter(Boolean),
-                  },
-                  editBase,
-                )
-              }
-            >
-              <Text>수정 저장</Text>
-            </Button>
-          </>
-        ) : null}
+        <ReaderDraftResume id={record.id} onPress={() => setEditing(true)} />
         {!!error && error !== task?.message && (
           <Text className="text-destructive">{error}</Text>
         )}
@@ -440,7 +421,7 @@ function Reader({
             <Text selectable>{record.summary}</Text>
           </View>
         )}
-        {!editing && !!record.note && (
+        {!!record.note && (
           <View className="gap-2 rounded-2xl bg-muted p-4">
             <Text className="font-semibold">내 메모</Text>
             <Text selectable>{record.note}</Text>
@@ -477,6 +458,17 @@ function Reader({
           })
         }
       />
+      {editing && (
+        <ReaderEditor
+          record={record}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            router.setParams({ revision: undefined });
+            setEditing(false);
+            setError("");
+          }}
+        />
+      )}
       <Modal
         visible={more}
         transparent
@@ -495,7 +487,7 @@ function Reader({
             contentContainerStyle={{
               paddingHorizontal: 20,
               paddingTop: 16,
-              paddingBottom: 32,
+              paddingBottom: Math.max(24, insets.bottom + 16),
               gap: 4,
             }}
           >

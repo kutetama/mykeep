@@ -14,33 +14,36 @@ import { COLORS } from "@/theme/colors";
 import * as Slot from "@rn-primitives/slot";
 import { cva } from "class-variance-authority";
 
-const buttonVariants = cva("flex-row items-center justify-center gap-2", {
-  variants: {
-    variant: {
-      primary: "ios:active:opacity-80 bg-primary",
-      secondary:
-        "ios:border-primary ios:active:bg-primary/5 border border-foreground/40",
-      tonal:
-        "ios:bg-primary/10 dark:ios:bg-primary/10 ios:active:bg-primary/15 bg-primary/15 dark:bg-primary/30",
-      plain: "ios:active:opacity-70",
-      destructive:
-        "ios:bg-destructive border border-destructive/5 bg-destructive/80",
+const buttonVariants = cva(
+  "min-w-0 max-w-full flex-row items-center justify-center gap-2",
+  {
+    variants: {
+      variant: {
+        primary: "ios:active:opacity-80 bg-primary",
+        secondary:
+          "ios:border-primary ios:active:bg-primary/5 border border-foreground/40",
+        tonal:
+          "ios:bg-primary/10 dark:ios:bg-primary/10 ios:active:bg-primary/15 bg-primary/15 dark:bg-primary/30",
+        plain: "ios:active:opacity-70",
+        destructive:
+          "ios:bg-destructive border border-destructive/5 bg-destructive/80",
+      },
+      size: {
+        none: "",
+        sm: "min-h-12 min-w-12 rounded-full px-3 py-1",
+        md: "ios:rounded-lg ios:py-1.5 ios:px-3.5 min-h-12 rounded-full px-5 py-2",
+        lg: "ios:py-2 min-h-14 gap-2 rounded-xl px-5 py-2.5",
+        icon: "ios:rounded-lg h-12 w-12 rounded-full",
+      },
     },
-    size: {
-      none: "",
-      sm: "min-h-12 min-w-12 rounded-full px-3 py-1",
-      md: "ios:rounded-lg ios:py-1.5 ios:px-3.5 min-h-12 rounded-full px-5 py-2",
-      lg: "ios:py-2 min-h-14 gap-2 rounded-xl px-5 py-2.5",
-      icon: "ios:rounded-lg h-12 w-12 rounded-full",
+    defaultVariants: {
+      variant: "primary",
+      size: "md",
     },
   },
-  defaultVariants: {
-    variant: "primary",
-    size: "md",
-  },
-});
+);
 
-const androidRootVariants = cva("overflow-hidden", {
+const androidRootVariants = cva("max-w-full overflow-hidden", {
   variants: {
     size: {
       none: "",
@@ -55,7 +58,7 @@ const androidRootVariants = cva("overflow-hidden", {
   },
 });
 
-const buttonTextVariants = cva("font-medium", {
+const buttonTextVariants = cva("min-w-0 shrink text-center font-medium", {
   variants: {
     variant: {
       primary: "text-primary-foreground",
@@ -161,17 +164,21 @@ const Button = React.forwardRef<
       size,
       style = BORDER_CURVE,
       androidRootClassName,
+      accessibilityRole = "button",
+      accessibilityState,
+      disabled,
       ...props
     },
     ref,
   ) => {
     const { colorScheme } = useColorScheme();
+    const isDisabled = disabled ?? accessibilityState?.disabled;
 
     return (
       <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
         <Root
           className={Platform.select({
-            ios: androidRootClassName,
+            ios: cn("max-w-full", androidRootClassName),
             default: androidRootVariants({
               size,
               className: androidRootClassName,
@@ -180,12 +187,15 @@ const Button = React.forwardRef<
         >
           <Pressable
             className={cn(
-              props.disabled && "opacity-50",
+              isDisabled && "opacity-50",
               buttonVariants({ variant, size, className }),
             )}
             ref={ref}
             style={style}
             android_ripple={ANDROID_RIPPLE[colorScheme][variant]}
+            accessibilityRole={accessibilityRole}
+            accessibilityState={{ ...accessibilityState, disabled: isDisabled }}
+            disabled={isDisabled}
             {...props}
           />
         </Root>

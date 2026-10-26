@@ -43,6 +43,12 @@ const mock = vi.hoisted(() => ({
   blur: undefined as (() => void) | undefined,
   provider: "custom" as string | undefined,
   push: vi.fn(),
+  dismiss: vi.fn(),
+  openUrl: vi.fn(),
+  draft: new Map<string, string>(),
+  failDraft: false,
+  jobStatus: vi.fn(),
+  modalClose: undefined as (() => void) | undefined,
 }));
 interface Props {
   children?: ReactNode;
@@ -50,6 +56,7 @@ interface Props {
   disabled?: boolean;
   accessibilityLabel?: string;
   visible?: boolean;
+  onRequestClose?: () => void;
 }
 vi.mock("./localFirst/translationRuntime", () => ({
   useTranslationTasks: () => [],
@@ -64,10 +71,12 @@ vi.mock("react-native", () => ({
       { onClick: p.onPress, "aria-label": p.accessibilityLabel },
       p.children,
     ),
-  Modal: (p: Props) =>
-    p.visible ? createElement("div", null, p.children) : null,
+  Modal: (p: Props) => {
+    if (p.visible) mock.modalClose = p.onRequestClose;
+    return p.visible ? createElement("div", null, p.children) : null;
+  },
   Alert: { alert: mock.alert },
-  Linking: { openURL: async () => undefined },
+  Linking: { openURL: mock.openUrl },
   Share: { share: async () => undefined },
   AppState: {
     addEventListener: (_type: string, listener: (state: string) => void) => {
@@ -89,7 +98,12 @@ vi.mock("react-native-keyboard-controller", () => ({
 vi.mock("expo-router", async () => {
   const { useEffect } = await import("react");
   return {
-    router: { setParams: mock.params, replace: vi.fn(), push: mock.push },
+    router: {
+      setParams: mock.params,
+      replace: vi.fn(),
+      push: mock.push,
+      dismissTo: mock.dismiss,
+    },
     useLocalSearchParams: () => ({ id: "clip" }),
     useFocusEffect: (effect: () => (() => void) | void) =>
       useEffect(() => {
@@ -103,10 +117,29 @@ vi.mock("expo-keep-awake", () => ({
   activateKeepAwakeAsync: async () => undefined,
   deactivateKeepAwake: async () => undefined,
 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }),
+  SafeAreaView: (p: Props) => createElement("div", null, p.children),
+}));
 vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
 }));
-vi.mock("@/components/ui/Input", () => ({ Input: () => null }));
+vi.mock("@/components/ui/Input", () => ({
+  Input: (
+    p: Props & {
+      value: string;
+      onChangeText: (value: string) => void;
+      editable?: boolean;
+    },
+  ) =>
+    createElement("input", {
+      "aria-label": p.accessibilityLabel,
+      value: p.value,
+      disabled: p.editable === false,
+      onChange: (e: { target: { value: string } }) =>
+        p.onChangeText(e.target.value),
+    }),
+}));
 vi.mock("@/components/local/LocalUI", () => ({
   LocalScreen: (p: Props) => createElement("div", null, p.children),
   LocalHeader: (p: Props) => createElement("div", null, p.children),
@@ -169,11 +202,21 @@ vi.mock("@/lib/settings", () => ({
 vi.mock("@/lib/localFirst/store", () => ({
   useLocalRecords: () => [mock.record],
   useLocalRecord: () => mock.record,
-  useLocalSetting: () => mock.provider,
+  useLocalSetting: (key: string) =>
+    key === "aiProvider" ? mock.provider : mock.draft.get(key),
   localGeneration: () => mock.generation,
-  localSetting: () => mock.position,
+  localSetting: (key: string) =>
+    key.startsWith("reading:") ? mock.position : mock.draft.get(key),
   setLocalSetting: (key: string, value: string) => {
     if (key.startsWith("reading:")) mock.savePosition(key, value);
+    if (key.startsWith("draft:")) {
+      if (mock.failDraft) throw new Error("disk full");
+      mock.draft.set(key, value);
+    }
+  },
+  removeLocalSetting: (key: string) => {
+    if (mock.failDraft) throw new Error("disk full");
+    mock.draft.delete(key);
   },
   editLocal: mock.edit,
   deleteLocal: mock.remove,
@@ -182,7 +225,7 @@ vi.mock("@/lib/localFirst/obsidianNative", () => ({
   exportLocalObsidian: mock.export,
 }));
 vi.mock("@/lib/localFirst/native", () => ({
-  useLocalJobStatus: () => "",
+  useLocalJobStatus: mock.jobStatus,
   processLocalQueue: async () => mock.queue(),
   translateLocalRecord: mock.translate,
 }));
@@ -219,6 +262,12 @@ beforeEach(() => {
   mock.provider = "custom";
   mock.push.mockClear();
   mock.position = "40";
+  mock.draft.clear();
+  mock.failDraft = false;
+  mock.dismiss.mockClear();
+  mock.openUrl.mockReset().mockResolvedValue(undefined);
+  mock.jobStatus.mockReset().mockReturnValue("");
+  mock.modalClose = undefined;
   mock.savePosition
     .mockReset()
     .mockImplementation((_key: string, value: string) => {
@@ -449,4 +498,107 @@ it("distinguishes a failed body request from an intentionally link-only save", (
   expect(screen.getByText(/링크 저장됨 · 본문 수집 실패/)).toBeTruthy();
   expect(screen.queryByText("링크만 저장됨")).toBeNull();
   expect(screen.getByText("본문 다시 가져오기")).toBeTruthy();
+});
+
+function openEditor() {
+  fireEvent.click(screen.getByLabelText("읽기 도구 더보기"));
+  fireEvent.click(screen.getByText("메모"));
+}
+it("keeps an editing draft across navigation and favourites, then saves only its changed fields", () => {
+  const first = render(createElement(Reader));
+  openEditor();
+  fireEvent.change(screen.getByLabelText("메모 수정"), {
+    target: { value: "Keep this draft" },
+  });
+  fireEvent.click(screen.getByLabelText("수정 화면 닫기"));
+  fireEvent.click(screen.getByLabelText("읽기 도구 더보기"));
+  fireEvent.click(screen.getByText("즐겨찾기"));
+  expect(mock.edit).toHaveBeenCalledWith(mock.record, { favourite: true });
+  first.unmount();
+  mock.record = { ...mock.record, favourite: true, revision: "later" };
+  render(createElement(Reader));
+  fireEvent.click(screen.getByText("작성 중인 메모 이어서 수정"));
+  expect((screen.getByLabelText("메모 수정") as HTMLInputElement).value).toBe(
+    "Keep this draft",
+  );
+  fireEvent.click(screen.getByText("수정 저장"));
+  expect(mock.edit).toHaveBeenLastCalledWith(mock.record, {
+    note: "Keep this draft",
+  });
+  expect(mock.draft.has("draft:reader:clip")).toBe(false);
+  expect(screen.queryByLabelText("메모 수정")).toBeNull();
+});
+it("keeps the draft on conflicting remote edits instead of overwriting the newer note", () => {
+  const view = render(createElement(Reader));
+  openEditor();
+  fireEvent.change(screen.getByLabelText("메모 수정"), {
+    target: { value: "My draft" },
+  });
+  mock.record = {
+    ...mock.record,
+    note: "Changed on another device",
+    revision: "new",
+  };
+  view.rerender(createElement(Reader));
+  fireEvent.click(screen.getByText("수정 저장"));
+  expect(screen.getByText(/메모가 다른 곳에서 변경/)).toBeTruthy();
+  expect(mock.edit).not.toHaveBeenCalled();
+  expect(mock.draft.get("draft:reader:clip")).toContain("My draft");
+});
+it("returns to the library from Android editor Back with its draft retained", () => {
+  render(createElement(Reader));
+  openEditor();
+  fireEvent.change(screen.getByLabelText("메모 수정"), {
+    target: { value: "Draft" },
+  });
+  act(() => mock.modalClose?.());
+  expect(mock.dismiss).toHaveBeenCalledWith("/local");
+  expect(mock.draft.get("draft:reader:clip")).toContain("Draft");
+});
+it("warns before leaving when a draft could not be written, and allows continuing edits", () => {
+  render(createElement(Reader));
+  openEditor();
+  mock.failDraft = true;
+  fireEvent.change(screen.getByLabelText("메모 수정"), {
+    target: { value: "Not durable" },
+  });
+  fireEvent.click(screen.getByLabelText("수정 화면 닫기"));
+  expect(screen.getByLabelText("메모 수정")).toBeTruthy();
+  expect(mock.alert).toHaveBeenCalledWith(
+    "초안이 아직 보관되지 않았습니다",
+    expect.any(String),
+    expect.any(Array),
+  );
+  mock.failDraft = false;
+  fireEvent.click(screen.getByText("수정 저장"));
+  expect(mock.edit).toHaveBeenCalledWith(mock.record, { note: "Not durable" });
+});
+it("never saves a draft into an account switched while the editor is open", () => {
+  render(createElement(Reader));
+  openEditor();
+  fireEvent.change(screen.getByLabelText("메모 수정"), {
+    target: { value: "Private draft" },
+  });
+  mock.generation++;
+  fireEvent.click(screen.getByText("수정 저장"));
+  expect(mock.edit).not.toHaveBeenCalled();
+  expect(screen.getByText(/계정이 변경되었습니다/)).toBeTruthy();
+});
+it("offers direct source opening for a bookmark and hides retry for pending capture", () => {
+  mock.record = { ...mock.record, body: "", captureMode: "link" };
+  const view = render(createElement(Reader));
+  fireEvent.click(screen.getByText("출처 열기"));
+  expect(mock.openUrl).toHaveBeenCalledWith(mock.record.url);
+  mock.record = { ...mock.record, state: "pending", captureMode: "article" };
+  view.rerender(createElement(Reader));
+  expect(mock.jobStatus).toHaveBeenLastCalledWith("clip");
+  expect(screen.queryByText("본문 다시 가져오기")).toBeNull();
+  expect(screen.getByText(/본문 수집을 기다리고 있습니다/)).toBeTruthy();
+});
+it("prioritizes the failed article's own error over progress", () => {
+  mock.record = { ...mock.record, state: "error", error: "이 글의 수집 실패" };
+  mock.jobStatus.mockReturnValue("다른 글을 가져오는 중");
+  render(createElement(Reader));
+  expect(screen.getByText("이 글의 수집 실패")).toBeTruthy();
+  expect(screen.queryByText("다른 글을 가져오는 중")).toBeNull();
 });

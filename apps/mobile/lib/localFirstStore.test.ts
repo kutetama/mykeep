@@ -72,8 +72,13 @@ import {
   editLocal,
   localRecords,
   commitLocal,
+  localAccount,
 } from "./localFirst/store";
-import { translateLocalRecord, processLocalQueue } from "./localFirst/native";
+import {
+  translateLocalRecord,
+  processLocalQueue,
+  localJobStatus,
+} from "./localFirst/native";
 beforeEach(() => {
   mocks.values.clear();
   mocks.failIndex = false;
@@ -535,4 +540,142 @@ it("does not reintroduce image payloads from edits or a newly captured result", 
   expect(saved.images).toBeUndefined();
   expect(saved.body).toBe("Original text\n\n");
   expect(saved.state).toBe("ready");
+});
+
+it("removes the deleted clip's reader draft while preserving other drafts and account settings", () => {
+  const first = createLocal(null, "First saved note");
+  const second = createLocal(null, "Second saved note");
+  setLocalSetting(`draft:reader:${first.id}`, "unsaved private first note");
+  setLocalSetting(`draft:reader:${second.id}`, "unsaved second note");
+  setLocalSetting("draft:capture", "unsaved capture");
+  setLocalSetting("aiProvider", "none");
+  setLocalSetting("driveEnabled", "true");
+  expect(deleteLocal(first.id)).toBe(true);
+  expect(localSetting(`draft:reader:${first.id}`)).toBeUndefined();
+  expect([...mocks.values.values()]).not.toContain(
+    "unsaved private first note",
+  );
+  expect(localSetting(`draft:reader:${second.id}`)).toBe("unsaved second note");
+  expect(localSetting("draft:capture")).toBe("unsaved capture");
+  expect(localSetting("aiProvider")).toBe("none");
+  expect(localSetting("driveEnabled")).toBe("true");
+  expect(localAccount()).toBe("account-a");
+  expect(localRecords().find((item) => item.id === second.id)?.deleted).toBe(
+    false,
+  );
+});
+
+it("clears all current-account reader and capture drafts, including orphan drafts, while retaining settings and other accounts", () => {
+  const sharedId = "shared-clip-id";
+  const first = createLocal(null, "Account A saved note", sharedId);
+  setLocalSetting(`draft:reader:${first.id}`, "Account A reader draft");
+  setLocalSetting("draft:reader:missing-record", "Account A orphan draft");
+  setLocalSetting("draft:capture", "Account A capture draft");
+  setLocalSetting("draft:future-editor", "Account A future draft");
+  setLocalSetting("aiProvider", "chatgpt");
+  setLocalSetting("driveEnabled", "true");
+  setLocalSetting("driveEmail", "account-a@example.test");
+  activateLocalAccount("account-b");
+  const other = createLocal(null, "Account B saved note", sharedId);
+  setLocalSetting(`draft:reader:${sharedId}`, "Account B reader draft");
+  setLocalSetting("draft:capture", "Account B capture draft");
+  setLocalSetting("aiProvider", "custom");
+  activateLocalAccount("account-a");
+  expect(clearLocalClips()).toBe(1);
+  expect(localRecords().filter((item) => !item.deleted)).toEqual([]);
+  for (const key of [
+    `draft:reader:${sharedId}`,
+    "draft:reader:missing-record",
+    "draft:capture",
+    "draft:future-editor",
+  ])
+    expect(localSetting(key)).toBeUndefined();
+  expect(
+    [...mocks.values.keys()].some((key) =>
+      key.startsWith("mykeep-account-account-a/setting:draft:"),
+    ),
+  ).toBe(false);
+  expect(localSetting("aiProvider")).toBe("chatgpt");
+  expect(localSetting("driveEnabled")).toBe("true");
+  expect(localSetting("driveEmail")).toBe("account-a@example.test");
+  expect(localAccount()).toBe("account-a");
+  activateLocalAccount("account-b");
+  expect(localRecords()).toEqual([other]);
+  expect(localSetting(`draft:reader:${sharedId}`)).toBe(
+    "Account B reader draft",
+  );
+  expect(localSetting("draft:capture")).toBe("Account B capture draft");
+  expect(localSetting("aiProvider")).toBe("custom");
+});
+
+it("clears orphan draft content even when no live clips remain", () => {
+  setLocalSetting("draft:capture", "Only unsaved capture");
+  setLocalSetting("draft:reader:missing-record", "Only unsaved reader note");
+  setLocalSetting("aiProvider", "none");
+  expect(clearLocalClips()).toBe(0);
+  expect(localSetting("draft:capture")).toBeUndefined();
+  expect(localSetting("draft:reader:missing-record")).toBeUndefined();
+  expect(localSetting("aiProvider")).toBe("none");
+  expect(localAccount()).toBe("account-a");
+});
+
+it("exposes capture progress only on its own reader and on the library, then clears it on completion", async () => {
+  const own = createLocal("https://example.test/progress");
+  const other = createLocal(null, "Unrelated note");
+  let progress!: (message: string) => void;
+  let finish!: (result: { title: string; body: string }) => void;
+  mocks.capture.mockImplementation(
+    (_url: string, report: (message: string) => void) => {
+      progress = report;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  );
+  const job = processLocalQueue();
+  expect(localJobStatus()).toBe("본문을 가져오고 있습니다…");
+  expect(localJobStatus(own.id)).toBe(localJobStatus());
+  expect(localJobStatus(other.id)).toBe("");
+  progress("본문 문단을 정리하고 있습니다.");
+  expect(localJobStatus(own.id)).toBe("본문 문단을 정리하고 있습니다.");
+  expect(localJobStatus()).toBe(localJobStatus(own.id));
+  expect(localJobStatus(other.id)).toBe("");
+  finish({ title: "Captured title", body: "Captured body" });
+  await job;
+  expect(localJobStatus()).toBe("");
+  expect(localJobStatus(own.id)).toBe("");
+  expect(localRecords().find((item) => item.id === own.id)?.state).toBe(
+    "ready",
+  );
+});
+
+it("hides stale capture status immediately after account change and ignores late old-account progress", async () => {
+  const own = createLocal("https://example.test/account-progress");
+  let progress!: (message: string) => void;
+  let finish!: (result: { title: string; body: string }) => void;
+  mocks.capture.mockImplementation(
+    (_url: string, report: (message: string) => void) => {
+      progress = report;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  );
+  const job = processLocalQueue();
+  expect(localJobStatus(own.id)).not.toBe("");
+  activateLocalAccount("account-b");
+  createLocal(null, "Account B note", own.id);
+  expect(localJobStatus()).toBe("");
+  expect(localJobStatus(own.id)).toBe("");
+  progress("Account A private status");
+  expect(localJobStatus()).toBe("");
+  expect(localJobStatus(own.id)).toBe("");
+  finish({ title: "Account A title", body: "Account A body" });
+  await job;
+  expect(localJobStatus()).toBe("");
+  expect(localRecords()[0]).toMatchObject({
+    id: own.id,
+    note: "Account B note",
+    body: "",
+  });
 });

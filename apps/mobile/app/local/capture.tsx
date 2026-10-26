@@ -5,7 +5,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { createLocal } from "@/lib/localFirst/store";
+import {
+  createLocal,
+  localAccount,
+  localGeneration,
+  localSetting,
+  setLocalSetting,
+} from "@/lib/localFirst/store";
 import { safeUrl } from "@/lib/localFirst/extract";
 import { processLocalQueue } from "@/lib/localFirst/native";
 import { getPendingCapture, clearPendingCapture } from "@/lib/pendingCapture";
@@ -16,15 +22,33 @@ import {
 } from "@/components/local/LocalUI";
 import { Circle, CircleDot } from "lucide-react-native";
 import type { CaptureMode } from "@/lib/localFirst/model";
+import {
+  CAPTURE_DRAFT_KEY,
+  CAPTURE_NOTE_LIMIT,
+  CAPTURE_URL_LIMIT,
+  readCaptureDraft,
+} from "@/lib/localFirst/captureDraft";
+import type { CaptureDraft } from "@/lib/localFirst/captureDraft";
 export default function LocalCapture() {
   const { shared, invalid } = useLocalSearchParams<{
     shared?: string;
     invalid?: string;
   }>();
-  const [url, setUrl] = useState("");
-  const [note, setNote] = useState("");
-  const [captureMode, setCaptureMode] = useState<CaptureMode>("article");
+  const [owner] = useState(() => ({
+    account: localAccount(),
+    generation: localGeneration(),
+  }));
+  const [draft, setDraft] = useState(() =>
+    readCaptureDraft(localSetting(CAPTURE_DRAFT_KEY)),
+  );
+  const { url, note, captureMode } = draft;
+  const [restored] = useState(!!draft.url || !!draft.note);
+  const edited = useRef(restored);
+  const [sharedUrl, setSharedUrl] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState("");
+  const savedId = useRef<string | null>(null);
   const saving = useRef(false);
+  const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     invalid === "1"
@@ -32,10 +56,82 @@ export default function LocalCapture() {
       : "",
   );
   useEffect(() => {
-    if (shared) void getPendingCapture().then((value) => setUrl(value ?? ""));
-  }, [shared]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let current = true;
+    if (shared)
+      void getPendingCapture()
+        .then((value) => {
+          if (
+            !current ||
+            localAccount() !== owner.account ||
+            localGeneration() !== owner.generation
+          )
+            return;
+          setSharedUrl(value);
+          if (value && !edited.current) {
+            const next = { ...readCaptureDraft(), url: value };
+            setDraft(next);
+            try {
+              setLocalSetting(CAPTURE_DRAFT_KEY, JSON.stringify(next));
+            } catch {
+              setDraftError(
+                "작성 중인 내용을 임시 저장하지 못했습니다. 화면을 나가기 전에 저장해 주세요.",
+              );
+            }
+          }
+        })
+        .catch(() => {
+          if (current)
+            setError(
+              "공유한 링크를 불러오지 못했습니다. 주소를 직접 붙여 넣어 주세요.",
+            );
+        });
+    return () => {
+      current = false;
+    };
+  }, [shared, owner]);
+  function updateDraft(
+    patch: Partial<Pick<CaptureDraft, "url" | "note" | "captureMode">>,
+  ) {
+    if (
+      localAccount() !== owner.account ||
+      localGeneration() !== owner.generation
+    )
+      return;
+    edited.current = true;
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    setError("");
+    try {
+      setLocalSetting(CAPTURE_DRAFT_KEY, JSON.stringify(next));
+      setDraftError("");
+    } catch {
+      setDraftError(
+        "작성 중인 내용을 임시 저장하지 못했습니다. 화면을 나가기 전에 저장해 주세요.",
+      );
+    }
+  }
   async function save() {
     if (saving.current) return;
+    if (
+      localAccount() !== owner.account ||
+      localGeneration() !== owner.generation
+    ) {
+      setError("계정이 바뀌었습니다. 보관함에서 다시 담기를 열어 주세요.");
+      return;
+    }
+    if (savedId.current) {
+      router.replace({
+        pathname: "/local/[id]",
+        params: { id: savedId.current },
+      });
+      return;
+    }
     saving.current = true;
     setBusy(true);
     setError("");
@@ -46,33 +142,77 @@ export default function LocalCapture() {
       if (!normalized && !note.trim())
         throw new Error("링크나 메모를 입력해 주세요.");
       const record = createLocal(normalized, note, undefined, captureMode);
-      if (shared) await clearPendingCapture();
+      savedId.current = record.id;
       if (normalized && captureMode === "article")
         void processLocalQueue().catch(() => undefined);
+      try {
+        setLocalSetting(CAPTURE_DRAFT_KEY, "");
+        if (sharedUrl && normalized === safeUrl(sharedUrl))
+          await clearPendingCapture();
+      } catch {
+        if (mounted.current)
+          setError(
+            "자료는 저장했습니다. 임시 입력을 정리하지 못했으니 저장한 글을 열어 확인해 주세요.",
+          );
+        return;
+      }
+      if (
+        !mounted.current ||
+        localAccount() !== owner.account ||
+        localGeneration() !== owner.generation
+      )
+        return;
       router.replace({ pathname: "/local/[id]", params: { id: record.id } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "폰에 저장하지 못했습니다.");
+      if (mounted.current)
+        setError(e instanceof Error ? e.message : "폰에 저장하지 못했습니다.");
     } finally {
       saving.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
   return (
     <LocalScreen>
-      <LocalHeader title="링크 저장" back />
+      <LocalHeader title="링크·메모 담기" back />
       <KeyboardAwareScrollView
         className="flex-1 bg-background"
         contentContainerStyle={{ padding: 20, gap: 18 }}
         keyboardShouldPersistTaps="handled"
       >
+        {(restored || !!url || !!note) && !draftError && (
+          <Text className="text-sm text-muted-foreground">
+            {restored ? "작성 중이던 내용을 불러왔습니다. " : ""}보관함으로
+            돌아가도 입력한 내용은 이 기기에 남습니다.
+          </Text>
+        )}
+        {!!sharedUrl && sharedUrl !== url && (
+          <View className="gap-2 rounded-xl bg-muted p-3">
+            <Text className="text-sm">
+              공유한 링크가 있습니다. 입력한 메모는 유지합니다.
+            </Text>
+            <Text className="text-sm text-muted-foreground" numberOfLines={2}>
+              {sharedUrl}
+            </Text>
+            <Button
+              variant="secondary"
+              disabled={busy || !!savedId.current}
+              onPress={() => updateDraft({ url: sharedUrl })}
+            >
+              <Text>공유한 링크 넣기</Text>
+            </Button>
+          </View>
+        )}
         <Input
-          label="URL"
+          label="링크 (선택)"
           accessibilityLabel="저장할 링크"
-          placeholder="https://… (메모만 저장할 때는 비워 두세요)"
+          placeholder="https://…"
           autoCapitalize="none"
           keyboardType="url"
+          autoCorrect={false}
+          editable={!busy && !savedId.current}
+          maxLength={CAPTURE_URL_LIMIT}
           value={url}
-          onChangeText={setUrl}
+          onChangeText={(value) => updateDraft({ url: value })}
         />
         {!!url.trim() && (
           <View
@@ -98,10 +238,12 @@ export default function LocalCapture() {
                 accessibilityHint={description}
                 accessibilityState={{
                   checked: captureMode === value,
-                  disabled: busy,
+                  disabled: busy || !!savedId.current,
                 }}
-                disabled={busy}
-                onPress={() => setCaptureMode(value)}
+                disabled={busy || !!savedId.current}
+                onPress={() =>
+                  updateDraft({ captureMode: value as CaptureMode })
+                }
                 className="min-h-16 flex-row items-center gap-3 rounded-xl px-3 py-3 active:bg-muted"
               >
                 <LocalIcon
@@ -123,8 +265,10 @@ export default function LocalCapture() {
           accessibilityLabel="내 메모"
           placeholder="기억할 내용"
           multiline
+          editable={!busy && !savedId.current}
+          maxLength={CAPTURE_NOTE_LIMIT}
           value={note}
-          onChangeText={setNote}
+          onChangeText={(value) => updateDraft({ note: value })}
           style={{ minHeight: 160, textAlignVertical: "top" }}
         />
         <View className="gap-2 rounded-2xl bg-primary/5 p-4">
@@ -139,13 +283,24 @@ export default function LocalCapture() {
                 : "링크와 메모를 보관한 뒤 원문과 코드 블록을 가져옵니다. 앱이 열려 있는 동안 진행합니다."}
           </Text>
         </View>
+        {!!draftError && (
+          <Text accessibilityRole="alert" className="text-destructive">
+            {draftError}
+          </Text>
+        )}
         {!!error && (
           <Text accessibilityRole="alert" className="text-destructive">
             {error}
           </Text>
         )}
         <Button size="lg" disabled={busy} onPress={() => void save()}>
-          <Text>{busy ? "저장 중…" : "폰에 저장"}</Text>
+          <Text>
+            {busy
+              ? "저장 중…"
+              : savedId.current
+                ? "저장한 글 열기"
+                : "폰에 저장"}
+          </Text>
         </Button>
         <Button variant="secondary" onPress={() => router.replace("/local")}>
           <Text>보관함으로</Text>

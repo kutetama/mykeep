@@ -1,4 +1,4 @@
-import { Image, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { Bookmark, Globe, Star, StickyNote } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
@@ -62,12 +62,23 @@ export function LibraryRow({
   const excerpt =
     context.excerpt ||
     (savedContentKind(item) === "link" ? (item.url ?? "") : "");
-  const thumbnail = !query ? Object.values(item.images ?? {})[0] : undefined;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title} · ${sourceLabel(item)}`}
-      onPress={() => openLocalArticle(item, settings.defaultBookmarkView)}
+      accessibilityLabel={`${item.title} · ${sourceLabel(item)} · ${savedContentStatus(item)}${item.favourite ? " · 즐겨찾기" : ""}${item.archived ? " · 읽은 글" : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
+      accessibilityHint={
+        item.state === "error"
+          ? "글을 열어 본문 수집을 다시 시도할 수 있습니다."
+          : undefined
+      }
+      onPress={() =>
+        openLocalArticle(
+          item,
+          item.state !== "ready" || conflicts
+            ? "reader"
+            : settings.defaultBookmarkView,
+        )
+      }
       className={
         settings.bookmarkLayout === "card"
           ? "mb-3 gap-2 rounded-2xl bg-card p-4 active:bg-muted"
@@ -112,14 +123,6 @@ export function LibraryRow({
             </Text>
           )}
         </View>
-        {!!thumbnail && (
-          <Image
-            source={{ uri: thumbnail }}
-            style={{ width: 60, height: 64, borderRadius: 10 }}
-            accessibilityLabel="저장된 본문 이미지"
-            resizeMode="cover"
-          />
-        )}
       </View>
       <Text
         className={
@@ -129,6 +132,7 @@ export function LibraryRow({
         }
       >
         {savedContentStatus(item)}
+        {item.archived ? " · 읽은 글" : ""}
         {item.state === "error" ? " · 열어서 재시도" : ""}
       </Text>
       {conflicts && (

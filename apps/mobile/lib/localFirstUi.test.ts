@@ -13,6 +13,11 @@ const mock = vi.hoisted(() => ({
   replace: vi.fn(),
   create: vi.fn(),
   pending: null as string | null,
+  pendingPromise: undefined as Promise<string | null> | undefined,
+  settings: new Map<string, string>(),
+  setSetting: vi.fn(),
+  account: "account-a",
+  generation: 1,
   clear: vi.fn(),
   queue: vi.fn(),
   session: null as { id: string } | null | undefined,
@@ -25,6 +30,7 @@ interface Props {
   accessibilityLabel?: string;
   accessibilityRole?: string;
   accessibilityState?: { checked?: boolean };
+  disabled?: boolean;
 }
 vi.mock("react-native", () => ({
   View: (p: Props) => createElement("div", null, p.children),
@@ -33,6 +39,7 @@ vi.mock("react-native", () => ({
       "button",
       {
         onClick: p.onPress,
+        disabled: p.disabled,
         role: p.accessibilityRole,
         "aria-label": p.accessibilityLabel,
         "aria-checked": p.accessibilityState?.checked,
@@ -83,17 +90,25 @@ vi.mock("@/components/ui/Text", () => ({
 }));
 vi.mock("@/components/ui/Button", () => ({
   Button: (p: Props) =>
-    createElement("button", { onClick: p.onPress }, p.children),
+    createElement(
+      "button",
+      { onClick: p.onPress, disabled: p.disabled },
+      p.children,
+    ),
 }));
 vi.mock("@/components/ui/FullPageSpinner", () => ({ default: () => null }));
 vi.mock("@/lib/localFirst/store", () => ({
   createLocal: (...args: unknown[]) => mock.create(...args),
+  localAccount: () => mock.account,
+  localGeneration: () => mock.generation,
+  localSetting: (key: string) => mock.settings.get(key),
+  setLocalSetting: (key: string, value: string) => mock.setSetting(key, value),
 }));
 vi.mock("@/lib/localFirst/native", () => ({
   processLocalQueue: async () => mock.queue(),
 }));
 vi.mock("@/lib/pendingCapture", () => ({
-  getPendingCapture: async () => mock.pending,
+  getPendingCapture: () => mock.pendingPromise ?? Promise.resolve(mock.pending),
   clearPendingCapture: async () => mock.clear(),
 }));
 import Capture from "../app/local/capture";
@@ -105,7 +120,144 @@ beforeEach(() => {
   mock.clear.mockReset();
   mock.queue.mockReset();
   mock.pending = null;
+  mock.pendingPromise = undefined;
+  mock.account = "account-a";
+  mock.generation = 1;
+  mock.settings.clear();
+  mock.setSetting
+    .mockReset()
+    .mockImplementation((key: string, value: string) =>
+      mock.settings.set(key, value),
+    );
   mock.session = null;
+});
+
+it("restores unfinished input and the capture choice after going home", () => {
+  const first = render(createElement(Capture));
+  fireEvent.change(screen.getByLabelText("저장할 링크"), {
+    target: { value: "https://example.test/draft" },
+  });
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "계속 작성할 내용" },
+  });
+  fireEvent.click(screen.getByRole("radio", { name: "링크만 저장" }));
+  first.unmount();
+  render(createElement(Capture));
+  expect((screen.getByLabelText("저장할 링크") as HTMLInputElement).value).toBe(
+    "https://example.test/draft",
+  );
+  expect((screen.getByLabelText("내 메모") as HTMLInputElement).value).toBe(
+    "계속 작성할 내용",
+  );
+  expect(
+    screen
+      .getByRole("radio", { name: "링크만 저장" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+});
+
+it("keeps manual input when the shared URL arrives late", async () => {
+  let resolve!: (value: string) => void;
+  mock.pendingPromise = new Promise((done) => {
+    resolve = done;
+  });
+  render(createElement(Capture));
+  fireEvent.change(screen.getByLabelText("저장할 링크"), {
+    target: { value: "https://example.test/typed" },
+  });
+  resolve("https://example.test/shared");
+  await waitFor(() =>
+    expect(screen.getByText("공유한 링크 넣기")).toBeTruthy(),
+  );
+  expect((screen.getByLabelText("저장할 링크") as HTMLInputElement).value).toBe(
+    "https://example.test/typed",
+  );
+  fireEvent.click(screen.getByText("공유한 링크 넣기"));
+  expect((screen.getByLabelText("저장할 링크") as HTMLInputElement).value).toBe(
+    "https://example.test/shared",
+  );
+});
+
+it("does not carry an old form into a newly activated account", async () => {
+  render(createElement(Capture));
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "private draft" },
+  });
+  mock.setSetting.mockClear();
+  mock.account = "account-b";
+  mock.generation++;
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "late input" },
+  });
+  fireEvent.click(screen.getByText("폰에 저장"));
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        "계정이 바뀌었습니다. 보관함에서 다시 담기를 열어 주세요.",
+      ),
+    ).toBeTruthy(),
+  );
+  expect(mock.setSetting).not.toHaveBeenCalled();
+  expect(mock.create).not.toHaveBeenCalled();
+});
+
+it("shows draft persistence errors without blocking return to the library", () => {
+  mock.setSetting.mockImplementation(() => {
+    throw new Error("disk full");
+  });
+  render(createElement(Capture));
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "unsaved input" },
+  });
+  expect(
+    screen.getByText(
+      "작성 중인 내용을 임시 저장하지 못했습니다. 화면을 나가기 전에 저장해 주세요.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText("보관함으로"));
+  expect(mock.replace).toHaveBeenCalledWith("/local");
+});
+
+it("does not create a second memo if draft cleanup fails after the first save", async () => {
+  mock.create.mockReturnValue({ id: "saved-note" });
+  render(createElement(Capture));
+  fireEvent.change(screen.getByLabelText("내 메모"), {
+    target: { value: "one memo" },
+  });
+  mock.setSetting.mockImplementation(() => {
+    throw new Error("disk full");
+  });
+  fireEvent.click(screen.getByText("폰에 저장"));
+  await waitFor(() => expect(screen.getByText("저장한 글 열기")).toBeTruthy());
+  fireEvent.click(screen.getByText("저장한 글 열기"));
+  expect(mock.create).toHaveBeenCalledOnce();
+  expect(mock.replace).toHaveBeenCalledWith({
+    pathname: "/local/[id]",
+    params: { id: "saved-note" },
+  });
+});
+
+it("does not reopen the reader after the user has already returned home during cleanup", async () => {
+  mock.pending = "https://example.test/shared";
+  mock.create.mockReturnValue({ id: "saved-shared" });
+  let resolve!: () => void;
+  mock.clear.mockReturnValue(
+    new Promise<void>((done) => {
+      resolve = done;
+    }),
+  );
+  const view = render(createElement(Capture));
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("저장할 링크") as HTMLInputElement).value,
+    ).toBe(mock.pending),
+  );
+  fireEvent.click(screen.getByText("폰에 저장"));
+  expect(mock.clear).toHaveBeenCalledOnce();
+  view.unmount();
+  resolve();
+  await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
+  expect(mock.replace).not.toHaveBeenCalled();
 });
 afterEach(cleanup);
 it("opens the device library without loading server authentication", async () => {

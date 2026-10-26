@@ -87,6 +87,8 @@ export default function LocalSettings() {
   const [apiOpen, setApiOpen] = useState(provider === "custom");
   const driveEnabled = useLocalSetting("driveEnabled") === "true";
   const driveEmail = useLocalSetting("driveEmail");
+  const driveLastSync = useLocalSetting("driveLastSync");
+  const driveSyncError = useLocalSetting("driveSyncError");
   function toggle(id: string) {
     pendingReveal.current = open === id ? undefined : id;
     setOpen(open === id ? "" : id);
@@ -95,23 +97,39 @@ export default function LocalSettings() {
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const actionPending = useRef(false);
+  const [aiLoading, setAiLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeSection, setNoticeSection] = useState("");
   useEffect(() => {
+    let mounted = true;
     void getLocalAi()
       .then((value) => {
+        if (!mounted) return;
         setEndpoint(value.endpoint);
         setModel(value.model);
         setKey(value.key ?? "");
       })
-      .catch(() =>
-        setNotice(
+      .catch(() => {
+        if (!mounted) return;
+        setApiError(
           "번역 설정을 읽지 못했습니다. 주소와 모델을 다시 저장해 주세요.",
-        ),
-      );
+        );
+      })
+      .finally(() => {
+        if (mounted) setAiLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
-  async function run(fn: () => Promise<string>) {
+  async function run(id: string, pending: string, fn: () => Promise<string>) {
+    if (actionPending.current) return;
+    actionPending.current = true;
     setBusy(true);
-    setNotice("처리 중입니다.");
+    setNoticeSection(id);
+    setNotice(pending);
     try {
       setNotice(await fn());
     } catch (e) {
@@ -121,17 +139,19 @@ export default function LocalSettings() {
           : "연결 또는 처리를 완료하지 못했습니다. 기존 폰 자료는 유지됩니다.",
       );
     } finally {
+      actionPending.current = false;
       setBusy(false);
     }
   }
+  const operationNotice = (id: string) =>
+    noticeSection === id && !!notice ? (
+      <Text selectable accessibilityLiveRegion="polite">
+        {notice}
+      </Text>
+    ) : null;
   return (
     <LocalScreen tab="settings">
       <LocalHeader title="설정" />
-      {!!notice && (
-        <View className="mx-5 mb-2 rounded-xl bg-muted p-3">
-          <Text accessibilityLiveRegion="polite">{notice}</Text>
-        </View>
-      )}
       <KeyboardAwareScrollView
         ref={scroll}
         onContentSizeChange={scheduleReveal}
@@ -169,10 +189,14 @@ export default function LocalSettings() {
                     {
                       text: "로그아웃",
                       onPress: () =>
-                        void run(async () => {
-                          await logoutGoogle();
-                          return "로그아웃했습니다.";
-                        }),
+                        void run(
+                          "account",
+                          "로그아웃하고 있습니다.",
+                          async () => {
+                            await logoutGoogle();
+                            return "로그아웃했습니다.";
+                          },
+                        ),
                     },
                   ],
                 )
@@ -180,13 +204,18 @@ export default function LocalSettings() {
             >
               <Text>로그아웃 · 계정 변경</Text>
             </Button>
+            {operationNotice("account")}
           </SettingsSection>
           <SettingsSection
             onLayout={rowLayout("drive", "account")}
             title="Google Drive"
             summary={
               driveEnabled
-                ? `연결됨 · ${driveEmail || "동기화 사용"}`
+                ? driveSyncError
+                  ? "연결됨 · 동기화 확인 필요"
+                  : driveLastSync
+                    ? `연결됨 · ${driveEmail || "동기화 사용"}`
+                    : "연결됨 · 아직 동기화 기록 없음"
                 : "연결 안 함 · 선택 사항"
             }
             icon={Cloud}
@@ -197,34 +226,51 @@ export default function LocalSettings() {
               내 폰에 먼저 저장하고, 연결하면 앱을 사용하는 동안 Drive와
               동기화합니다. 같은 글을 따로 수정하면 수정본을 모두 보관합니다.
             </Text>
-            <Text>{localSetting("driveEmail") || "연결하지 않음"}</Text>
-            {!!localSetting("driveLastSync") && (
+            <Text>{driveEmail || "연결하지 않음"}</Text>
+            {!!driveLastSync && Number.isFinite(Date.parse(driveLastSync)) && (
               <Text>
-                최근 동기화:{" "}
-                {new Date(localSetting("driveLastSync")!).toLocaleString()}
+                최근 동기화: {new Date(driveLastSync).toLocaleString()}
+              </Text>
+            )}
+            {driveEnabled && !!driveSyncError && (
+              <Text
+                accessibilityLiveRegion="polite"
+                className="text-destructive"
+              >
+                {driveSyncError}
               </Text>
             )}
             <Button
+              variant={driveEnabled ? "secondary" : "primary"}
               disabled={busy}
               onPress={() =>
-                void run(async () =>
-                  (await connectLocalDrive())
-                    ? "Google Drive에 연결했습니다."
-                    : "연결을 취소했습니다.",
+                void run(
+                  "drive",
+                  "Google Drive 연결을 확인하고 있습니다.",
+                  async () =>
+                    (await connectLocalDrive())
+                      ? "Google Drive에 연결했습니다. 동기화 상태는 ‘최근 동기화’에서 확인하세요."
+                      : "연결을 취소했습니다.",
                 )
               }
             >
-              <Text>Drive 동기화 연결</Text>
+              <Text>
+                {driveEnabled ? "Drive 다시 연결" : "Drive 동기화 연결"}
+              </Text>
             </Button>
-            {localSetting("driveEnabled") === "true" && (
+            {driveEnabled && (
               <>
                 <Button
                   disabled={busy}
                   onPress={() =>
-                    void run(async () => {
-                      const result = await syncLocalDrive();
-                      return `${result.hasMore ? "일부 동기화 · 나머지는 이어 받습니다" : "동기화 완료"} · ${result.uploaded}개 업로드${result.conflicts ? ` · ${result.conflicts}개 다른 수정본 보존` : ""}`;
-                    })
+                    void run(
+                      "drive",
+                      "폰과 Drive의 자료를 동기화하고 있습니다.",
+                      async () => {
+                        const result = await syncLocalDrive();
+                        return `${result.hasMore ? "일부 동기화 · 나머지는 이어 받습니다" : "동기화 완료"} · ${result.uploaded}개 업로드${result.conflicts ? ` · ${result.conflicts}개 다른 수정본 보존` : ""}`;
+                      },
+                    )
                   }
                 >
                   <Text>지금 동기화</Text>
@@ -234,6 +280,7 @@ export default function LocalSettings() {
                   disabled={busy}
                   onPress={() => {
                     disconnectLocalDrive();
+                    setNoticeSection("drive");
                     setNotice(
                       "Drive 동기화를 껐습니다. 폰과 Drive의 자료는 유지됩니다.",
                     );
@@ -243,6 +290,7 @@ export default function LocalSettings() {
                 </Button>
               </>
             )}
+            {operationNotice("drive")}
           </SettingsSection>
         </View>
         <Text className="pt-2 text-sm font-semibold text-muted-foreground">
@@ -298,7 +346,7 @@ export default function LocalSettings() {
             open={open === "ai"}
             onPress={() => toggle("ai")}
           >
-            <ChatGptSettings />
+            <ChatGptSettings onSelectCustom={() => setApiOpen(true)} />
             <Button
               variant="tonal"
               accessibilityState={{ expanded: apiOpen }}
@@ -314,42 +362,89 @@ export default function LocalSettings() {
                   네트워크에 연결되어야 합니다.
                 </Text>
                 <Input
+                  label="번역 API 주소"
                   accessibilityLabel="번역 API 주소"
                   placeholder="https://…/v1"
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  editable={!busy && !aiLoading}
                   value={endpoint}
                   onChangeText={setEndpoint}
                 />
                 <Input
+                  label="모델명"
                   accessibilityLabel="번역 모델"
                   placeholder="모델명"
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!busy && !aiLoading}
                   value={model}
                   onChangeText={setModel}
                 />
                 <Input
+                  label="API 키 · 필요한 경우만 입력"
                   accessibilityLabel="번역 API 키"
                   placeholder="API 키 (필요한 경우)"
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!busy && !aiLoading}
                   secureTextEntry
                   value={key}
                   onChangeText={setKey}
                 />
+                {!!apiError && (
+                  <Text accessibilityRole="alert" className="text-destructive">
+                    {apiError}
+                  </Text>
+                )}
                 <Button
-                  disabled={busy}
-                  onPress={() =>
-                    void run(async () => {
-                      await setLocalAi({
-                        endpoint: endpoint.trim(),
-                        model: model.trim(),
-                        key: key.trim(),
-                      });
-                      return "API 설정을 폰에 저장했습니다. ‘직접 설정한 API 사용’을 선택하면 번역에 적용됩니다.";
-                    })
-                  }
+                  disabled={busy || aiLoading}
+                  onPress={() => {
+                    let validEndpoint = false;
+                    try {
+                      const url = new URL(endpoint.trim());
+                      validEndpoint =
+                        (url.protocol === "http:" ||
+                          url.protocol === "https:") &&
+                        !!url.hostname;
+                    } catch {
+                      /* Show the correction beside the fields. */
+                    }
+                    if (!validEndpoint) {
+                      setApiError(
+                        "API 주소를 http:// 또는 https://로 시작하는 주소로 입력해 주세요.",
+                      );
+                      return;
+                    }
+                    if (!model.trim()) {
+                      setApiError("번역에 사용할 모델명을 입력해 주세요.");
+                      return;
+                    }
+                    setApiError("");
+                    void run(
+                      "ai",
+                      "API 설정을 폰에 저장하고 있습니다.",
+                      async () => {
+                        await setLocalAi({
+                          endpoint: endpoint.trim(),
+                          model: model.trim(),
+                          key: key.trim(),
+                        });
+                        return provider === "custom"
+                          ? "API 설정을 폰에 저장했습니다. 다음 번역 요청부터 적용됩니다."
+                          : "API 설정을 폰에 저장했습니다. ‘직접 설정한 API 사용’을 선택하면 번역에 적용됩니다.";
+                      },
+                    );
+                  }}
                 >
-                  <Text>번역 설정 저장</Text>
+                  <Text>
+                    {aiLoading
+                      ? "저장된 API 설정 불러오는 중…"
+                      : "번역 설정 저장"}
+                  </Text>
                 </Button>
+                {operationNotice("ai")}
               </>
             )}
           </SettingsSection>
@@ -361,12 +456,12 @@ export default function LocalSettings() {
           <SettingsSection
             onLayout={rowLayout("data", "data")}
             title="데이터 관리"
-            summary={`${records.filter((r) => !r.deleted).length}개 보관 · 저장 공간 · 전체 삭제`}
+            summary={`${records.filter((r) => !r.deleted).length}개 보관 · 저장 상태 · 전체 삭제`}
             icon={Database}
             open={open === "data"}
             onPress={() => toggle("data")}
           >
-            <Text className="font-semibold">저장 공간 · 사용 현황</Text>
+            <Text className="font-semibold">저장 상태</Text>
             <Text>
               {records.filter((r) => !r.deleted).length}개 보관 ·{" "}
               {
@@ -392,34 +487,40 @@ export default function LocalSettings() {
                   account = localAccount();
                 Alert.alert(
                   "클리핑을 모두 삭제할까요?",
-                  "원문·번역문·이미지·메모를 모두 삭제합니다. 로그인과 화면·번역 API 설정은 유지됩니다.",
+                  driveEnabled
+                    ? "이 계정의 원문·번역문·메모를 모두 삭제합니다. Drive와 동기화하면 Drive에서도 삭제됩니다. 로그인과 설정은 유지됩니다."
+                    : "이 계정의 원문·번역문·메모를 모두 삭제합니다. 나중에 Drive와 동기화하면 Drive에도 삭제가 반영됩니다. 로그인과 설정은 유지됩니다.",
                   [
                     { text: "취소", style: "cancel" },
                     {
                       text: "전체 삭제",
                       style: "destructive",
                       onPress: () =>
-                        void run(async () => {
-                          if (
-                            generation !== localGeneration() ||
-                            account !== localAccount()
-                          )
-                            throw new Error(
-                              "계정이 변경되었습니다. 다시 시도해 주세요.",
-                            );
-                          const count = clearLocalClips();
-                          if (localSetting("driveEnabled") === "true") {
-                            try {
-                              await syncLocalDrive();
-                            } catch {
-                              return (
-                                count +
-                                "개를 폰에서 삭제했습니다. Drive 연결 후 삭제 상태를 동기화합니다."
+                        void run(
+                          "data",
+                          "클리핑을 삭제하고 있습니다.",
+                          async () => {
+                            if (
+                              generation !== localGeneration() ||
+                              account !== localAccount()
+                            )
+                              throw new Error(
+                                "계정이 변경되었습니다. 다시 시도해 주세요.",
                               );
+                            const count = clearLocalClips();
+                            if (localSetting("driveEnabled") === "true") {
+                              try {
+                                await syncLocalDrive();
+                              } catch {
+                                return (
+                                  count +
+                                  "개를 폰에서 삭제했습니다. Drive 연결 후 삭제 상태를 동기화합니다."
+                                );
+                              }
                             }
-                          }
-                          return count + "개를 삭제했습니다.";
-                        }),
+                            return count + "개를 삭제했습니다.";
+                          },
+                        ),
                     },
                   ],
                 );
@@ -427,6 +528,7 @@ export default function LocalSettings() {
             >
               <Text className="text-destructive">클리핑 전체 삭제</Text>
             </Button>
+            {operationNotice("data")}
           </SettingsSection>
         </View>
         <Text className="text-xs text-muted-foreground">

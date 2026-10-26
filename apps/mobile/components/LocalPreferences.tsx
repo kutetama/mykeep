@@ -36,11 +36,12 @@ export default function LocalPreferences({
           {options.map(([value, label]) => (
             <Button
               key={String(value)}
+              androidRootClassName="max-w-full"
               variant={settings[field] === value ? "primary" : "secondary"}
               accessibilityState={{ selected: settings[field] === value }}
               onPress={() => save({ [field]: value })}
             >
-              <Text>{label}</Text>
+              <Text className="min-w-0 shrink text-center">{label}</Text>
             </Button>
           ))}
         </View>
@@ -91,8 +92,8 @@ export default function LocalPreferences({
             ["browser", "앱 내 브라우저"],
             ["externalBrowser", "외부 브라우저"],
           ])}
-          <View className="flex-row items-center justify-between">
-            <Text>목록에서 내 메모 표시</Text>
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="min-w-0 flex-1">목록에서 내 메모 표시</Text>
             <Switch
               accessibilityLabel="목록에서 내 메모 표시"
               value={settings.showNotes}
@@ -103,8 +104,8 @@ export default function LocalPreferences({
       )}
       {(group === "all" || group === "reading") && (
         <>
-          <View className="flex-row items-center justify-between">
-            <Text>읽는 동안 화면 켜두기</Text>
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="min-w-0 flex-1">읽는 동안 화면 켜두기</Text>
             <Switch
               accessibilityLabel="읽는 동안 화면 켜두기"
               value={settings.keepScreenOnWhileReading}
@@ -170,7 +171,8 @@ export default function LocalPreferences({
           </Button>
           <Text className="font-semibold">읽기 도구 모음</Text>
           <Text>
-            최대 6개를 바로 표시하고, 나머지는 ‘더보기’에서 사용합니다.
+            최대 6개를 우선 표시하도록 정합니다. 화면 폭이나 글자 크기에 따라
+            일부 도구는 ‘더보기’로 이동합니다.
           </Text>
           {toolbar.visible.map((id, index) => (
             <View key={id} className="flex-row flex-wrap items-center gap-2">
@@ -192,6 +194,7 @@ export default function LocalPreferences({
               </Button>
               <Button
                 variant="secondary"
+                accessibilityLabel={`${LOCAL_ACTION_LABELS[id]} 더보기로 이동`}
                 onPress={() =>
                   toolbarSave(
                     toolbar.visible.filter((v) => v !== id),

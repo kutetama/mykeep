@@ -13,7 +13,15 @@ export interface InputProps extends TextInputProps {
 
 export const Input = forwardRef<TextInput, InputProps>(
   (
-    { className, label, labelClasses, inputClasses, loading, ...props },
+    {
+      className,
+      label,
+      labelClasses,
+      inputClasses,
+      loading,
+      accessibilityLabel,
+      ...props
+    },
     ref,
   ) => {
     return (
@@ -23,6 +31,7 @@ export const Input = forwardRef<TextInput, InputProps>(
         )}
         <TextInput
           ref={ref}
+          accessibilityLabel={accessibilityLabel ?? label}
           className={cn(
             "flex min-h-12 w-full min-w-0 flex-row items-center bg-card text-base leading-6 text-foreground",
             "rounded-xl border border-input px-4 py-3 placeholder:text-muted-foreground",

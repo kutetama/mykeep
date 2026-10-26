@@ -1,4 +1,5 @@
 import type { LocalRecord } from "./model";
+import { savedContentKind } from "./savedContent";
 
 export function sourceLabel(record: Pick<LocalRecord, "url">) {
   try {
@@ -26,7 +27,7 @@ export function searchContext(record: LocalRecord, query: string) {
     ["제목에서 찾음", record.title],
     ["내 메모에서 찾음", record.note],
     ["태그에서 찾음", record.tags.join(" ")],
-    ["출처에서 찾음", sourceLabel(record)],
+    ["출처에서 찾음", record.url ?? sourceLabel(record)],
     ["본문에서 찾음", record.body],
     ["번역문에서 찾음", record.translation?.body ?? ""],
     ["번역 제목에서 찾음", record.translation?.title ?? ""],
@@ -37,12 +38,15 @@ export function searchContext(record: LocalRecord, query: string) {
         terms.some((term) => normalized(value).includes(term)),
       )
     : undefined;
-  const text = plainExcerpt(
-    match?.[1] ||
-      record.summary ||
-      record.body ||
-      (record.url ? "" : record.note),
-  );
+  const text =
+    match?.[0] === "출처에서 찾음"
+      ? match[1]
+      : plainExcerpt(
+          match?.[1] ||
+            record.summary ||
+            record.body ||
+            (record.url ? "" : record.note),
+        );
   const index = terms.length
     ? normalized(text).indexOf(
         terms.find((term) => normalized(text).includes(term)) ?? "",
@@ -54,13 +58,20 @@ export function searchContext(record: LocalRecord, query: string) {
     excerpt: `${start ? "… " : ""}${text.slice(start, start + 180)}`,
   };
 }
-export type ContentFilter = "all" | "web" | "code" | "images";
+export type ContentFilter = "all" | "article" | "link" | "note" | "code";
+export const CONTENT_FILTERS = [
+  ["all", "전체"],
+  ["article", "본문"],
+  ["link", "링크만"],
+  ["note", "메모"],
+  ["code", "코드"],
+] as const satisfies readonly (readonly [ContentFilter, string])[];
 export function matchesContent(record: LocalRecord, filter: ContentFilter) {
   return (
     filter === "all" ||
-    (filter === "web" && !!record.url) ||
-    (filter === "code" && /```/.test(record.body)) ||
-    (filter === "images" && !!Object.keys(record.images ?? {}).length)
+    savedContentKind(record) === filter ||
+    (filter === "code" &&
+      /^(?: {0,3})(?:`{3,}|~{3,})[^\n]*\n/m.test(record.body))
   );
 }
 export function highlightParts(

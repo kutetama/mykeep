@@ -91,12 +91,16 @@ export function LocalHeader({
           accessibilityIgnoresInvertColors
         />
       )}
-      <Text
-        accessibilityRole="header"
-        className="flex-1 px-1 text-2xl font-bold"
-      >
-        {brand ? "mykeep" : title}
-      </Text>
+      {brand || title ? (
+        <Text
+          accessibilityRole="header"
+          className="flex-1 px-1 text-2xl font-bold"
+        >
+          {brand ? "mykeep" : title}
+        </Text>
+      ) : (
+        <View className="flex-1" />
+      )}
       {children}
     </View>
   );

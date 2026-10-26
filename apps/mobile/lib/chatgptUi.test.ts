@@ -7,6 +7,7 @@ import {
   fireEvent,
   waitFor,
   cleanup,
+  act,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatGptAccount } from "./localFirst/chatgpt";
@@ -14,6 +15,7 @@ import { ChatGptError } from "./localFirst/chatgpt";
 
 const mock = vi.hoisted(() => ({
   accounts: [] as ChatGptAccount[],
+  accountsError: undefined as Error | undefined,
   active: undefined as string | undefined,
   listener: undefined as (() => void) | undefined,
   provider: "custom" as string | undefined,
@@ -29,6 +31,7 @@ interface Props {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityState?: { selected?: boolean };
+  accessibilityRole?: string;
 }
 vi.mock("react-native", () => ({
   View: (p: Props) => createElement("div", null, p.children),
@@ -41,7 +44,8 @@ vi.mock("lucide-react-native", () => ({
 }));
 vi.mock("@/components/local/LocalUI", () => ({ LocalIcon: () => null }));
 vi.mock("@/components/ui/Text", () => ({
-  Text: (p: Props) => createElement("span", null, p.children),
+  Text: (p: Props) =>
+    createElement("span", { role: p.accessibilityRole }, p.children),
 }));
 vi.mock("@/components/ui/Button", () => ({
   Button: (p: Props) =>
@@ -64,7 +68,10 @@ vi.mock("@/lib/localFirst/store", () => ({
 }));
 vi.mock("@/lib/localFirst/chatgptNative", () => ({
   getChatGptClient: () => ({
-    accounts: async () => ({ accounts: mock.accounts, active: mock.active }),
+    accounts: async () => {
+      if (mock.accountsError) throw mock.accountsError;
+      return { accounts: mock.accounts, active: mock.active };
+    },
     subscribe: (listener: () => void) => {
       mock.listener = listener;
       return () => {
@@ -85,6 +92,7 @@ import ChatGptSettings from "../components/ChatGptSettings";
 beforeEach(() => {
   vi.clearAllMocks();
   mock.accounts = [];
+  mock.accountsError = undefined;
   mock.active = undefined;
   mock.provider = "custom";
   mock.connect.mockImplementation(async () => {
@@ -197,6 +205,87 @@ it("does not expose raw network error text or auto-switch AI after failure", asy
   );
   expect(screen.queryByText(/sensitive provider/)).toBeNull();
   expect(mock.provider).toBe("custom");
+  expect(
+    screen.getByText(/인터넷 연결을 확인/).previousElementSibling?.textContent,
+  ).toBe("Continue with ChatGPT");
+});
+
+it("keeps account-loading errors visible before opening connection settings", async () => {
+  mock.accountsError = new ChatGptError(
+    "저장된 ChatGPT 연결을 읽지 못했습니다.",
+  );
+  render(createElement(ChatGptSettings));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "저장된 ChatGPT 연결을 읽지 못했습니다.",
+  );
+  expect(screen.queryByText("Continue with ChatGPT")).toBeNull();
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정 접기"));
+  expect(screen.getByRole("alert").textContent).toBe(
+    "저장된 ChatGPT 연결을 읽지 못했습니다.",
+  );
+});
+
+it("keeps test progress and the single result beside the test button, including after reopening the panel", async () => {
+  mock.provider = "chatgpt";
+  mock.active = "oaiapp_test";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "test account",
+      connected: true,
+      planEnabled: true,
+    },
+  ];
+  let resolve!: (value: string) => void;
+  mock.complete.mockImplementation(
+    () =>
+      new Promise<string>((done) => {
+        resolve = done;
+      }),
+  );
+  render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  const button = (await screen.findByText("ChatGPT 번역 테스트")).closest(
+    "button",
+  )!;
+  fireEvent.click(button);
+  await waitFor(() => expect(mock.complete).toHaveBeenCalledOnce());
+  expect(button.nextElementSibling?.textContent).toBe(
+    "짧은 예문을 번역하고 있습니다. 완료되면 결과를 표시합니다.",
+  );
+  const input = JSON.parse(mock.complete.mock.calls[0][1]) as {
+    segments: { id: number }[];
+  };
+  await act(async () =>
+    resolve(
+      JSON.stringify({
+        segments: input.segments.map(({ id }) => ({
+          id,
+          text: "테스트 문장입니다.",
+        })),
+      }),
+    ),
+  );
+  const result = await screen.findByText(
+    /번역 연결을 확인했습니다: 테스트 문장입니다/,
+  );
+  expect(button.nextElementSibling).toBe(result);
+  expect(
+    screen.getAllByText(/번역 연결을 확인했습니다: 테스트 문장입니다/),
+  ).toHaveLength(1);
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정 접기"));
+  expect(
+    screen.getAllByText(/번역 연결을 확인했습니다: 테스트 문장입니다/),
+  ).toHaveLength(1);
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  expect(
+    screen.getByText("ChatGPT 번역 테스트").closest("button")
+      ?.nextElementSibling?.textContent,
+  ).toContain("번역 연결을 확인했습니다");
+  expect(
+    screen.getAllByText(/번역 연결을 확인했습니다: 테스트 문장입니다/),
+  ).toHaveLength(1);
 });
 it("tests fixed GPT-6 Luna with the real article translation path only after a press", async () => {
   mock.provider = "chatgpt";

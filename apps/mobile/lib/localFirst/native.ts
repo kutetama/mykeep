@@ -47,19 +47,30 @@ export async function setLocalAi(value: AiSettings) {
   );
 }
 let status = "";
+let statusRecordId: string | undefined;
+let statusGeneration = -1;
 const listeners = new Set<() => void>();
-function report(value: string) {
+function report(value: string, recordId?: string) {
   status = value;
+  statusRecordId = recordId;
+  statusGeneration = localGeneration();
   listeners.forEach((f) => f());
 }
-export function useLocalJobStatus() {
+export function localJobStatus(recordId?: string) {
+  return statusGeneration === localGeneration() &&
+    (!recordId || recordId === statusRecordId)
+    ? status
+    : "";
+}
+export function useLocalJobStatus(recordId?: string) {
+  const snapshot = () => localJobStatus(recordId);
   return useSyncExternalStore(
     (f) => {
       listeners.add(f);
       return () => listeners.delete(f);
     },
-    () => status,
-    () => status,
+    snapshot,
+    snapshot,
   );
 }
 let captureJob: Promise<void> | undefined;
@@ -81,9 +92,10 @@ export function processLocalQueue(active: () => boolean = () => true) {
       );
       if (!record?.url) break;
       attempted.add(record.id);
+      report("본문을 가져오고 있습니다…", record.id);
       try {
         const result = await captureOnDevice(record.url, (value) => {
-          if (currentAccount()) report(value);
+          if (currentAccount()) report(value, record.id);
         });
         if (!currentAccount()) return;
         // Preserve edits made while awaiting the network; do not revive deletes.

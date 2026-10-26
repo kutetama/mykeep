@@ -117,6 +117,12 @@ vi.mock("@/components/ui/Button", () => ({
     ),
 }));
 vi.mock("@/lib/localFirst/native", () => ({ useLocalJobStatus: () => "" }));
+vi.mock("@/lib/useColorScheme", () => ({
+  useColorScheme: () => ({
+    colors: { background: "#172d2a" },
+    isDarkColorScheme: false,
+  }),
+}));
 vi.mock("@/lib/localFirst/store", () => ({
   useLocalSetting: () => undefined,
   localSetting: () => undefined,

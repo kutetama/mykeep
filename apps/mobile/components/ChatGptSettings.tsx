@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
@@ -20,11 +20,28 @@ import type { ChatGptAccount } from "@/lib/localFirst/chatgpt";
 import { translateSavedArticle } from "@/lib/localFirst/capture";
 import { TranslationValidationError } from "@/lib/localFirst/translationValidation";
 
-export default function ChatGptSettings() {
+type NoticeTarget =
+  | "provider"
+  | "connect"
+  | `select:${string}`
+  | "reconnect"
+  | "test"
+  | "disconnect"
+  | "usage";
+
+export default function ChatGptSettings({
+  onSelectCustom,
+}: {
+  onSelectCustom?: () => void;
+}) {
   const [accounts, setAccounts] = useState<ChatGptAccount[]>([]);
   const [active, setActive] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const actionPending = useRef(false);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [noticeTarget, setNoticeTarget] = useState<NoticeTarget>("provider");
+  const [loadError, setLoadError] = useState("");
   const [showConnection, setShowConnection] = useState(false);
   const selected = accounts.find((account) => account.clientId === active);
   const provider = translationProvider(useLocalSetting("aiProvider"));
@@ -38,10 +55,14 @@ export default function ChatGptSettings() {
           if (mounted) {
             setAccounts(value.accounts);
             setActive(value.active);
+            setLoadError("");
           }
         })
         .catch((error: unknown) => {
-          if (mounted) setNotice(chatGptMessage(error));
+          if (mounted) setLoadError(chatGptMessage(error));
+        })
+        .finally(() => {
+          if (mounted) setLoading(false);
         });
     };
     load();
@@ -51,9 +72,16 @@ export default function ChatGptSettings() {
       unsubscribe();
     };
   }, []);
-  async function run(action: () => Promise<string>) {
+  async function run(
+    target: NoticeTarget,
+    action: () => Promise<string>,
+    pendingMessage = "ChatGPT 연결을 확인하고 있습니다.",
+  ) {
+    if (actionPending.current) return;
+    actionPending.current = true;
     setBusy(true);
-    setNotice("ChatGPT 연결을 확인하고 있습니다.");
+    setNoticeTarget(target);
+    setNotice(pendingMessage);
     try {
       setNotice(await action());
     } catch (error) {
@@ -63,9 +91,16 @@ export default function ChatGptSettings() {
           : chatGptMessage(error),
       );
     } finally {
+      actionPending.current = false;
       setBusy(false);
     }
   }
+  const operationNotice = (target: NoticeTarget) =>
+    noticeTarget === target && !!notice ? (
+      <Text selectable accessibilityLiveRegion="polite">
+        {notice}
+      </Text>
+    ) : null;
   return (
     <View className="gap-3">
       <Text className="text-sm text-muted-foreground">
@@ -79,8 +114,9 @@ export default function ChatGptSettings() {
         disabled={busy}
         onPress={() => {
           setLocalSetting("aiProvider", "none");
+          setNoticeTarget("provider");
           setNotice(
-            "번역 AI를 사용하지 않습니다. 원문과 이미지는 계속 저장하고 읽을 수 있습니다.",
+            "번역 AI를 사용하지 않습니다. 저장한 원문과 코드, 기존 번역문은 계속 읽을 수 있습니다.",
           );
         }}
       >
@@ -111,6 +147,8 @@ export default function ChatGptSettings() {
         disabled={busy}
         onPress={() => {
           setLocalSetting("aiProvider", "custom");
+          onSelectCustom?.();
+          setNoticeTarget("provider");
           setNotice("직접 설정한 API로 번역합니다.");
         }}
       >
@@ -127,6 +165,7 @@ export default function ChatGptSettings() {
         accessibilityState={{ selected: provider === "chatgpt" }}
         onPress={() => {
           setLocalSetting("aiProvider", "chatgpt");
+          setNoticeTarget("provider");
           setNotice(
             "앞으로 번역 요청에 ChatGPT 구독의 GPT-6 Luna를 사용합니다.",
           );
@@ -141,6 +180,29 @@ export default function ChatGptSettings() {
       <Text className="text-sm text-muted-foreground">
         ChatGPT 번역 모델: {CHATGPT_TRANSLATION_MODEL_NAME} · 고정
       </Text>
+      {loading ? (
+        <Text accessibilityLiveRegion="polite">
+          저장된 ChatGPT 연결을 확인하는 중입니다.
+        </Text>
+      ) : (
+        (!selected?.connected || !selected.planEnabled) && (
+          <Text>
+            {provider === "chatgpt"
+              ? "ChatGPT가 선택되어 있지만 연결을 확인해야 번역할 수 있습니다. "
+              : "ChatGPT로 번역하려면 먼저 계정을 연결하고 구독 사용을 허용해 주세요. "}
+            아래 ‘ChatGPT 연결 설정’에서 시작합니다.
+          </Text>
+        )
+      )}
+      {!!loadError && (
+        <Text selectable accessibilityRole="alert" className="text-destructive">
+          {loadError}
+        </Text>
+      )}
+      {operationNotice("provider")}
+      {!showConnection &&
+        noticeTarget !== "provider" &&
+        operationNotice(noticeTarget)}
       <Button
         variant="tonal"
         accessibilityState={{ expanded: showConnection }}
@@ -169,7 +231,7 @@ export default function ChatGptSettings() {
               variant="secondary"
               disabled={busy}
               onPress={() =>
-                void run(async () => {
+                void run("connect", async () => {
                   const client = getChatGptClient();
                   await client.connect();
                   return "ChatGPT 계정을 연결했습니다. ‘ChatGPT로 번역하기’를 누르면 GPT-6 Luna를 사용합니다.";
@@ -179,28 +241,31 @@ export default function ChatGptSettings() {
               <Text>Continue with ChatGPT</Text>
             </Button>
           )}
+          {operationNotice("connect")}
           {accounts.map((account) => (
-            <Button
-              key={account.clientId}
-              variant={account.clientId === active ? "primary" : "secondary"}
-              disabled={busy}
-              accessibilityState={{ selected: account.clientId === active }}
-              onPress={() =>
-                void run(async () => {
-                  await getChatGptClient().select(account.clientId);
-                  return "ChatGPT 계정을 선택했습니다. 번역 모델은 GPT-6 Luna로 고정됩니다.";
-                })
-              }
-            >
-              <Text>
-                {account.label}
-                {!account.connected
-                  ? " · 연결 해제됨"
-                  : !account.planEnabled
-                    ? " · 구독 사용 미허용"
-                    : ""}
-              </Text>
-            </Button>
+            <View key={account.clientId} className="gap-3">
+              <Button
+                variant={account.clientId === active ? "primary" : "secondary"}
+                disabled={busy}
+                accessibilityState={{ selected: account.clientId === active }}
+                onPress={() =>
+                  void run(`select:${account.clientId}`, async () => {
+                    await getChatGptClient().select(account.clientId);
+                    return "ChatGPT 계정을 선택했습니다. 번역 모델은 GPT-6 Luna로 고정됩니다.";
+                  })
+                }
+              >
+                <Text className="min-w-0 shrink text-center">
+                  {account.label}
+                  {!account.connected
+                    ? " · 연결 해제됨"
+                    : !account.planEnabled
+                      ? " · 구독 사용 미허용"
+                      : ""}
+                </Text>
+              </Button>
+              {operationNotice(`select:${account.clientId}`)}
+            </View>
           ))}
           {selected && (
             <>
@@ -209,7 +274,7 @@ export default function ChatGptSettings() {
                 variant="secondary"
                 disabled={busy}
                 onPress={() =>
-                  void run(async () => {
+                  void run("reconnect", async () => {
                     await getChatGptClient().connect(
                       selected.clientId,
                       !selected.planEnabled,
@@ -224,36 +289,45 @@ export default function ChatGptSettings() {
                     : "계정 연결 · 구독 사용 허용"}
                 </Text>
               </Button>
-              {selected.connected && selected.planEnabled && (
+              {operationNotice("reconnect")}
+              {((selected.connected && selected.planEnabled) ||
+                noticeTarget === "test") && (
                 <>
-                  <Button
-                    variant="secondary"
-                    disabled={busy || provider !== "chatgpt"}
-                    onPress={() =>
-                      void run(async () => {
-                        const translator =
-                          await getChatGptClient().translator();
-                        const result = await translateSavedArticle(
-                          "Translation test",
-                          "This is a test.",
-                          "https://mykeep.invalid/translation-test",
-                          {
-                            endpoint: OPENAI_RESOURCE,
-                            model: translator.model,
+                  {selected.connected && selected.planEnabled && (
+                    <Button
+                      variant="secondary"
+                      disabled={busy || provider !== "chatgpt"}
+                      onPress={() =>
+                        void run(
+                          "test",
+                          async () => {
+                            const translator =
+                              await getChatGptClient().translator();
+                            const result = await translateSavedArticle(
+                              "Translation test",
+                              "This is a test.",
+                              "https://mykeep.invalid/translation-test",
+                              {
+                                endpoint: OPENAI_RESOURCE,
+                                model: translator.model,
+                              },
+                              undefined,
+                              undefined,
+                              translator.complete,
+                            );
+                            translator.check();
+                            if (result.review)
+                              return `번역 응답을 받았습니다. 숫자·날짜 ${result.review.count}부분 확인이 필요합니다.\n${result.body}`;
+                            return `번역 연결을 확인했습니다: ${result.body}${result.stats ? `\n${Math.ceil(result.stats.elapsedMs / 1000)}초 · ${result.stats.requests}회 요청` : ""}`;
                           },
-                          undefined,
-                          undefined,
-                          translator.complete,
-                        );
-                        translator.check();
-                        if (result.review)
-                          return `번역 응답을 받았습니다. 숫자·날짜 ${result.review.count}부분 확인이 필요합니다.\n${result.body}`;
-                        return `번역 연결을 확인했습니다: ${result.body}${result.stats ? `\n${Math.ceil(result.stats.elapsedMs / 1000)}초 · ${result.stats.requests}회 요청` : ""}`;
-                      })
-                    }
-                  >
-                    <Text>ChatGPT 번역 테스트</Text>
-                  </Button>
+                          "짧은 예문을 번역하고 있습니다. 완료되면 결과를 표시합니다.",
+                        )
+                      }
+                    >
+                      <Text>ChatGPT 번역 테스트</Text>
+                    </Button>
+                  )}
+                  {operationNotice("test")}
                   <Text>
                     {provider !== "chatgpt" &&
                       "번역 AI로 ChatGPT를 선택하면 테스트할 수 있습니다. "}
@@ -267,7 +341,7 @@ export default function ChatGptSettings() {
                   variant="secondary"
                   disabled={busy}
                   onPress={() =>
-                    void run(async () => {
+                    void run("disconnect", async () => {
                       const revoked = await getChatGptClient().disconnect(
                         selected.clientId,
                       );
@@ -282,11 +356,15 @@ export default function ChatGptSettings() {
               )}
             </>
           )}
+          {!selected &&
+            (noticeTarget === "test" || noticeTarget === "reconnect") &&
+            operationNotice(noticeTarget)}
+          {operationNotice("disconnect")}
           <Button
             variant="secondary"
             disabled={busy}
             onPress={() =>
-              void run(async () => {
+              void run("usage", async () => {
                 await Linking.openURL(CHATGPT_USAGE);
                 return "ChatGPT에서 앱별 사용량과 한도를 확인할 수 있습니다.";
               })
@@ -294,16 +372,12 @@ export default function ChatGptSettings() {
           >
             <Text>ChatGPT 사용량 · 연결 관리</Text>
           </Button>
+          {operationNotice("usage")}
           <Text>
             한도 초과나 연결 실패 시 다른 유료 API로 자동 전환하지 않습니다.
             저장한 원문은 유지됩니다.
           </Text>
         </View>
-      )}
-      {!!notice && (
-        <Text selectable accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
       )}
     </View>
   );
