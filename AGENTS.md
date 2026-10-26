@@ -9,6 +9,14 @@ This document provides context about the Karakeep project for the different agen
 - Do not sign, package, publish, or promote new app binaries before that instruction. The user decides when enough improvements have accumulated.
 - When verification needs a newly built binary, record it as pending for the next requested build. Do not repeatedly ask for build permission during ordinary improvement work.
 
+## Legacy local server retirement (user instruction, 2026-10-26)
+
+- The current phone-first Android app stores data, fetches article text, and optionally syncs with Drive directly. It does not require the legacy Karakeep web, workers, or Meilisearch services.
+- The user requested stopping the notebook server. Its local-service explicit-stop marker is set; the workspace-owned `Karakeep-Local-d9cba28e337d` and `Karakeep-Backup-d9cba28e337d` scheduled tasks are disabled. Do not restart the server or reinstall/enable these tasks for mobile development, APK builds, or phone use unless the user explicitly requests restoring the server.
+- Preserve legacy data, backups, configuration, signing keys, and release files. The previous server-hosted APK download URL is retired; do not silently start the server to distribute an APK.
+- Google authentication/Drive and the selected translation provider remain separate online connections. Do not stop or modify the custom Qwen inference server, Tailscale, or network settings as part of this retirement.
+- Before/after host state and the original scheduled-task definitions are saved locally under `.local/backups/server-retirement-2026-10-26/`; these runtime files must remain untracked.
+
 ## Project Overview
 
 Karakeep is a monorepo project managed with Turborepo. It is a "read-it-later" bookmarking application with a focus on collecting and organizing information. The project is built with a modern tech stack, including:
