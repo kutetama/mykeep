@@ -20,6 +20,11 @@ export function captureModeFor(record: LocalRecord): CaptureMode {
     (record.state === "ready" && !hasSavedBody(record) ? "link" : "article")
   );
 }
+export function isLinkOnly(record: LocalRecord) {
+  return (
+    !!record.url && !hasSavedBody(record) && captureModeFor(record) === "link"
+  );
+}
 export function savedContentStatus(record: LocalRecord) {
   if (!record.url) return "메모 저장됨";
   if (hasSavedBody(record)) return "본문 저장됨";

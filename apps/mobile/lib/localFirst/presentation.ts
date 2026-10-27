@@ -1,5 +1,5 @@
 import type { LocalRecord } from "./model";
-import { savedContentKind } from "./savedContent";
+import { isLinkOnly, savedContentKind } from "./savedContent";
 
 export function sourceLabel(record: Pick<LocalRecord, "url">) {
   try {
@@ -67,6 +67,7 @@ export const CONTENT_FILTERS = [
   ["code", "코드"],
 ] as const satisfies readonly (readonly [ContentFilter, string])[];
 export function matchesContent(record: LocalRecord, filter: ContentFilter) {
+  if (filter === "link") return isLinkOnly(record);
   return (
     filter === "all" ||
     savedContentKind(record) === filter ||

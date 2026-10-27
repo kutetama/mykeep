@@ -233,3 +233,114 @@ it("explains where read items went and gives direct access instead of a first-us
   fireEvent.click(screen.getByRole("button", { name: "안 읽은 글 보기" }));
   expect(screen.getByText("보관함의 글을 모두 읽었습니다")).toBeTruthy();
 });
+
+it.each([
+  ["library", Library],
+  ["search", Search],
+] as const)(
+  "%s collects intentional and legacy link-only clips including read links, without mixing unfinished articles",
+  (_name, Component) => {
+    const link = { ...saved, body: "", captureMode: "link" as const };
+    mock.records = [
+      { ...link, revision: "explicit", title: "Saved link", createdAt: 6 },
+      {
+        ...link,
+        revision: "read",
+        title: "Read link",
+        archived: true,
+        createdAt: 5,
+      },
+      {
+        ...link,
+        revision: "legacy",
+        title: "Older link",
+        captureMode: undefined,
+        createdAt: 4,
+      },
+      {
+        ...link,
+        revision: "restored",
+        title: "Restored link",
+        state: "pending",
+        createdAt: 3,
+      },
+      { ...link, revision: "deleted", title: "Deleted", deleted: true },
+      { ...link, revision: "note", title: "Note", url: null },
+      saved,
+      {
+        ...link,
+        revision: "pending",
+        title: "Waiting article",
+        captureMode: "article",
+        state: "pending",
+      },
+      {
+        ...link,
+        revision: "failed",
+        title: "Failed article",
+        captureMode: undefined,
+        state: "error",
+      },
+      {
+        ...link,
+        revision: "body",
+        title: "Already has body",
+        body: "Retained body takes precedence over old metadata",
+      },
+    ];
+    render(createElement(Component));
+    fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+    expect(
+      screen.getAllByTestId("saved-row").map((row) => row.textContent),
+    ).toEqual(["Saved link", "Read link", "Older link", "Restored link"]);
+    expect(
+      screen
+        .getByRole("button", { name: "링크만" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  },
+);
+
+it("updates the link collection after adding a body or deleting a link, while retaining unread navigation", () => {
+  const view = render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  expect(screen.getByTestId("saved-row").textContent).toBe("A link");
+  expect(screen.getByText(/읽은 링크 포함/)).toBeTruthy();
+  mock.records = mock.records.map((record) =>
+    record.id === "link"
+      ? { ...record, body: "Newly collected body", captureMode: "article" }
+      : record,
+  );
+  view.rerender(createElement(Library));
+  expect(screen.queryByTestId("saved-row")).toBeNull();
+  expect(screen.getByText("링크만 저장한 항목이 없습니다")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "안 읽은 글 보기" }));
+  expect(screen.getAllByTestId("saved-row")).toHaveLength(2);
+  mock.records = mock.records.map((record) =>
+    record.id === "link" ? { ...record, body: "", deleted: true } : record,
+  );
+  view.rerender(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  expect(screen.queryByTestId("saved-row")).toBeNull();
+});
+
+it("keeps conflict awareness when only the link revision belongs in the collection", () => {
+  mock.records = [saved, { ...saved, revision: "link-version", body: "" }];
+  render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  expect(screen.getAllByTestId("saved-row")).toHaveLength(1);
+  expect(screen.getByTestId("saved-row").getAttribute("data-conflicts")).toBe(
+    "true",
+  );
+});
+
+it("explains how to save link-only items and keeps capture available in an empty collection", () => {
+  mock.records = [];
+  render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  expect(
+    screen.getByText("담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "담기" }));
+  expect(mock.push).toHaveBeenCalledWith("/local/capture");
+});

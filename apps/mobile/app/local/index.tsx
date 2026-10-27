@@ -17,13 +17,16 @@ import {
 } from "@/components/local/LocalUI";
 import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
 import { sourceLabel } from "@/lib/localFirst/presentation";
+import { isLinkOnly } from "@/lib/localFirst/savedContent";
 import { useColorScheme } from "@/lib/useColorScheme";
 
 export default function DeviceLibrary() {
   const records = useLocalRecords();
   const { settings } = useAppSettings();
   const { colors, isDarkColorScheme } = useColorScheme();
-  const [filter, setFilter] = useState<"all" | "favourite" | "archived">("all");
+  const [filter, setFilter] = useState<
+    "all" | "link" | "favourite" | "archived"
+  >("all");
   const progress = useLocalJobStatus();
   const lastRead = useLocalSetting("lastRead");
   const lastPosition = useLocalSetting(`reading:${lastRead ?? ""}`);
@@ -32,11 +35,13 @@ export default function DeviceLibrary() {
     () =>
       searchLocal(records, "")
         .filter((r) =>
-          filter === "favourite"
-            ? r.favourite
-            : filter === "archived"
-              ? r.archived
-              : !r.archived,
+          filter === "link"
+            ? isLinkOnly(r)
+            : filter === "favourite"
+              ? r.favourite
+              : filter === "archived"
+                ? r.archived
+                : !r.archived,
         )
         .sort((a, b) =>
           settings.bookmarkSortOrder === "asc"
@@ -70,6 +75,7 @@ export default function DeviceLibrary() {
         {(
           [
             ["all", "안 읽은 글"],
+            ["link", "링크만"],
             ["favourite", "즐겨찾기"],
             ["archived", "읽은 글"],
           ] as const
@@ -128,6 +134,7 @@ export default function DeviceLibrary() {
               <Text className="text-xs text-muted-foreground">
                 {articles.length}개 ·{" "}
                 {settings.bookmarkSortOrder === "asc" ? "오래된 순" : "최신순"}
+                {filter === "link" ? " · 읽은 링크 포함" : ""}
               </Text>
             </View>
             {!!progress && (
@@ -163,16 +170,20 @@ export default function DeviceLibrary() {
                 ? hasArchived
                   ? "보관함의 글을 모두 읽었습니다"
                   : "다시 읽고 싶은 글을 담아 보세요"
-                : filter === "favourite"
-                  ? "즐겨찾기한 글이 없습니다"
-                  : "읽은 글이 없습니다"}
+                : filter === "link"
+                  ? "링크만 저장한 항목이 없습니다"
+                  : filter === "favourite"
+                    ? "즐겨찾기한 글이 없습니다"
+                    : "읽은 글이 없습니다"}
             </Text>
             <Text className="text-center text-muted-foreground">
               {filter === "all"
                 ? hasArchived
                   ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
                   : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
-                : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
+                : filter === "link"
+                  ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
+                  : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
             </Text>
             {filter === "all" && hasArchived ? (
               <Button variant="secondary" onPress={() => setFilter("archived")}>

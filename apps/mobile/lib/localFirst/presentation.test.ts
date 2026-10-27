@@ -63,7 +63,7 @@ it("distinguishes actual bodies, links and notes after image collection is retir
     false,
   );
   expect(matchesContent({ ...record, state: "error", body: "" }, "link")).toBe(
-    true,
+    false,
   );
   expect(matchesContent({ ...record, url: null }, "note")).toBe(true);
   expect(matchesContent({ ...record, url: null }, "article")).toBe(false);
