@@ -1,0 +1,56 @@
+[
+  {
+    "method": "Live mobile web screenshot via Firecrawl, first viewport, 390x844",
+    "publisher": "Aeon",
+    "sha256": "92fd830165a6a74eaf9f2d0a49572416d37b72672b10b447d4cc2c348e2d96b6",
+    "visuallyInspected": true,
+    "use": "Research comparison and critique only; not shipped app assets; rights remain with source publisher",
+    "file": "aeon-mobile.png",
+    "page": "https://aeon.co/essays/what-we-think-is-a-decline-in-literacy-is-a-design-problem",
+    "retrievedAt": "2026-10-27"
+  },
+  {
+    "method": "Official composite iPhone marketing image, downloaded unchanged",
+    "publisher": "Bear / Shiny Frog",
+    "asset": "https://bear.app/images/home/hero_iphone.jpg",
+    "visuallyInspected": true,
+    "use": "Research comparison and critique only; not shipped app assets; rights remain with source publisher",
+    "sha256": "aa213c17180da41fe82d4a601727d40b4234a420e56ad6b6f9e7f4fefc2a743d",
+    "file": "bear-iphone.jpg",
+    "page": "https://bear.app/",
+    "retrievedAt": "2026-10-27"
+  },
+  {
+    "method": "Official iOS 10 image, downloaded unchanged; not Android evidence",
+    "publisher": "Instapaper",
+    "asset": "https://blog.instapaper.com/img/ios-10.png",
+    "visuallyInspected": true,
+    "use": "Research comparison and critique only; not shipped app assets; rights remain with source publisher",
+    "sha256": "efb929fee2f33cabd1a2331b9092e273af487c5633f2817663b19e3a0e034387",
+    "file": "instapaper-ios.png",
+    "page": "https://blog.instapaper.com/2026/07/28/instapaper-10/",
+    "retrievedAt": "2026-10-27"
+  },
+  {
+    "method": "Official reader vignette, downloaded unchanged; viewport unknown",
+    "publisher": "Karakeep",
+    "asset": "https://karakeep.com/screenshots/reader-vignette.webp",
+    "visuallyInspected": true,
+    "use": "Research comparison and critique only; not shipped app assets; rights remain with source publisher",
+    "sha256": "40513558c9be98defe0ce3c110214cfab421c2b73c665212daf7203d02f94276",
+    "file": "karakeep-reader.webp",
+    "page": "https://karakeep.com/",
+    "retrievedAt": "2026-10-27"
+  },
+  {
+    "method": "Official theme swatches, downloaded unchanged",
+    "publisher": "Readwise",
+    "asset": "https://docs.readwise.io/images/reader-appearance_themes-light.png",
+    "visuallyInspected": true,
+    "use": "Research comparison and critique only; not shipped app assets; rights remain with source publisher",
+    "sha256": "c49d667e1f6908c391e0a76873f8ff5c6974136c0e4462f84e5f82a94590bc02",
+    "file": "readwise-light.png",
+    "page": "https://docs.readwise.io/reader/docs/faqs/appearance",
+    "retrievedAt": "2026-10-27"
+  }
+]
