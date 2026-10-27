@@ -4,8 +4,16 @@ import { router } from "expo-router";
 import { ChevronRight, Plus, Search } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { useLocalRecords, useLocalSetting } from "@/lib/localFirst/store";
+import {
+  localAccount,
+  localGeneration,
+  localSetting,
+  setLocalSetting,
+  useLocalRecords,
+  useLocalSetting,
+} from "@/lib/localFirst/store";
 import { searchLocal } from "@/lib/localFirst/model";
+import type { LocalRecord } from "@/lib/localFirst/model";
 import { useLocalJobStatus } from "@/lib/localFirst/native";
 import useAppSettings from "@/lib/settings";
 import {
@@ -19,14 +27,54 @@ import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { isLinkOnly } from "@/lib/localFirst/savedContent";
 import { useColorScheme } from "@/lib/useColorScheme";
+import {
+  LIBRARY_FILTERS,
+  libraryDay,
+  libraryFilter,
+} from "@/lib/localFirst/libraryView";
+import type { LibraryFilter } from "@/lib/localFirst/libraryView";
+import { useLibraryPosition } from "@/lib/localFirst/libraryPosition";
 
 export default function DeviceLibrary() {
+  "use no memo";
+  // Account/generation are external-store reads. The compiler must not cache
+  // them independently of the useLocalRecords subscription that triggers us.
   const records = useLocalRecords();
+  // Account activation notifies useLocalRecords. Remount before reading the new
+  // account's filter/position, so a late callback cannot carry an old view over.
+  return (
+    <AccountLibrary
+      key={`${localAccount()}:${localGeneration()}`}
+      records={records}
+    />
+  );
+}
+
+function AccountLibrary({ records }: { records: LocalRecord[] }) {
   const { settings } = useAppSettings();
   const { colors, isDarkColorScheme } = useColorScheme();
-  const [filter, setFilter] = useState<
-    "all" | "link" | "favourite" | "archived"
-  >("all");
+  const [filter, updateFilter] = useState(() =>
+    libraryFilter(localSetting("libraryFilter")),
+  );
+  const account = localAccount();
+  const generation = localGeneration();
+  const view = `${filter}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}`;
+  const position = useLibraryPosition(view);
+  function setFilter(value: LibraryFilter) {
+    if (
+      account !== localAccount() ||
+      generation !== localGeneration() ||
+      value === filter
+    )
+      return;
+    position.pause();
+    updateFilter(value);
+    try {
+      setLocalSetting("libraryFilter", value);
+    } catch {
+      // Keep the filter usable even when this optional preference cannot save.
+    }
+  }
   const progress = useLocalJobStatus();
   const lastRead = useLocalSetting("lastRead");
   const lastPosition = useLocalSetting(`reading:${lastRead ?? ""}`);
@@ -72,14 +120,7 @@ export default function DeviceLibrary() {
         />
       </LocalHeader>
       <View className="flex-row flex-wrap gap-x-4 px-5">
-        {(
-          [
-            ["all", "안 읽은 글"],
-            ["link", "링크만"],
-            ["favourite", "즐겨찾기"],
-            ["archived", "읽은 글"],
-          ] as const
-        ).map(([value, label]) => (
+        {LIBRARY_FILTERS.map(([value, label]) => (
           <LocalFilter
             key={value}
             label={label}
@@ -89,6 +130,8 @@ export default function DeviceLibrary() {
         ))}
       </View>
       <FlatList
+        key={view}
+        ref={position.list}
         data={articles}
         keyExtractor={(r) => r.revision}
         contentContainerStyle={{
@@ -97,6 +140,14 @@ export default function DeviceLibrary() {
           flexGrow: 1,
         }}
         keyboardShouldPersistTaps="handled"
+        contentOffset={position.contentOffset}
+        onLayout={position.onLayout}
+        onContentSizeChange={position.onContentSizeChange}
+        onScrollBeginDrag={position.onScrollBeginDrag}
+        onScroll={position.onScroll}
+        onScrollEndDrag={position.onScrollEndDrag}
+        onMomentumScrollEnd={position.onMomentumScrollEnd}
+        scrollEventThrottle={32}
         ListHeaderComponent={
           <View className="gap-4 pb-1 pt-5">
             {!!continuing && filter === "all" && (
@@ -196,8 +247,27 @@ export default function DeviceLibrary() {
             ) : null}
           </View>
         }
-        renderItem={({ item }) => (
-          <LibraryRow item={item} conflicts={(counts.get(item.id) ?? 0) > 1} />
+        renderItem={({ item, index }) => (
+          <View>
+            {(index === 0 ||
+              libraryDay(articles[index - 1].createdAt) !==
+                libraryDay(item.createdAt)) && (
+              <View className="flex-row items-center gap-3 pb-2 pt-6">
+                <Text
+                  accessibilityRole="header"
+                  className="text-xs text-muted-foreground"
+                >
+                  {libraryDay(item.createdAt)} 저장
+                </Text>
+                <View className="h-px flex-1 bg-border" />
+              </View>
+            )}
+            <LibraryRow
+              item={item}
+              showDate={false}
+              conflicts={(counts.get(item.id) ?? 0) > 1}
+            />
+          </View>
         )}
       />
       <View className="absolute bottom-5 right-5">

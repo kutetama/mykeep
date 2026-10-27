@@ -105,6 +105,7 @@ it("applies a reading face to prose and emphasis while keeping code monospace an
     fontFamily: "MaruBuri-Regular",
     fontSize: 20,
     lineHeight: 34,
+    textAlign: "left",
   });
   expect(style.strong).toMatchObject({
     fontFamily: "MaruBuri-Bold",
@@ -117,4 +118,50 @@ it("applies a reading face to prose and emphasis while keeping code monospace an
   expect(style.code_inline.fontFamily).toBe("monospace");
   expect(style.code_block.fontFamily).toBe("monospace");
   expect(style.fence.fontFamily).toBe("monospace");
+});
+
+it("keeps paragraph, heading, list and quote rhythm at the smallest and largest reading settings without rewriting code", () => {
+  const body =
+    '# 한글과 English\n\n문단을 읽습니다.\n\n- First\n- 둘째\n\n> 인용문\n\n```js\nconst image = "![keep](https://example.com/image.png)";\n```';
+  const smallInput = { children: body, fontSize: 12, lineHeight: 12 * 1.2 };
+  const view = render(createElement(GroupMarkdown, smallInput));
+  const small = mock.markdown.mock.calls.at(-1)![0].style;
+  const largeInput = { children: body, fontSize: 24, lineHeight: 24 * 2.5 };
+  view.rerender(createElement(GroupMarkdown, largeInput));
+  const largeProps = mock.markdown.mock.calls.at(-1)![0];
+  const large = largeProps.style;
+  expect(largeProps.children).toBe(body);
+  expect(large.body).toMatchObject({
+    fontSize: 24,
+    lineHeight: 60,
+    textAlign: "left",
+  });
+  expect(large.paragraph.marginBottom).toBeGreaterThan(
+    small.paragraph.marginBottom,
+  );
+  expect(large.heading2.marginTop).toBeGreaterThan(
+    large.paragraph.marginBottom,
+  );
+  expect(large.heading2.marginBottom).toBeLessThan(large.heading2.marginTop);
+  expect(large.heading2.marginTop).toBeGreaterThan(small.heading2.marginTop);
+  expect(large.list_item.marginBottom).toBeGreaterThan(
+    small.list_item.marginBottom,
+  );
+  expect(large.list_item.marginBottom).toBeLessThan(
+    large.paragraph.marginBottom,
+  );
+  expect(large.blockquote.paddingHorizontal).toBeGreaterThan(
+    small.blockquote.paddingHorizontal,
+  );
+  expect(large.blockquote.borderLeftWidth).toBe(1);
+  for (const level of [1, 2, 3, 4, 5, 6]) {
+    const heading = large[`heading${level}`];
+    expect(heading.fontSize).toBeGreaterThanOrEqual(24);
+    expect(heading.lineHeight).toBeGreaterThan(heading.fontSize);
+    expect(heading.height).toBeUndefined();
+  }
+  for (const code of ["code_inline", "code_block", "fence"]) {
+    expect(large[code].fontFamily).toBe("monospace");
+    expect(large[code].fontSize).toBeGreaterThan(small[code].fontSize);
+  }
 });

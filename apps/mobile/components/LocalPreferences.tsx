@@ -14,6 +14,11 @@ import {
 } from "@/lib/readerFonts";
 import { FONT_LICENSES } from "@/lib/fontLicenses";
 import {
+  READING_PRESETS,
+  readerTypography,
+  selectedReadingPreset,
+} from "@/lib/editorialTypography";
+import {
   LOCAL_ACTION_LABELS,
   localToolbar,
 } from "@/lib/localFirst/preferences";
@@ -27,6 +32,10 @@ export default function LocalPreferences({
   const [error, setError] = useState("");
   const [showFontLicenses, setShowFontLicenses] = useState(false);
   const fonts = useReaderFontStatus();
+  const selectedPreset = selectedReadingPreset(settings);
+  const previewSize = settings.readerFontSize ?? 17;
+  const previewLineHeight = previewSize * (settings.readerLineHeight ?? 1.65);
+  const previewTypography = readerTypography(previewSize, previewLineHeight);
   function save(patch: Partial<Settings>) {
     void setSettings({ ...settings, ...patch })
       .then(() => setError(""))
@@ -123,6 +132,36 @@ export default function LocalPreferences({
             />
           </View>
           <View className="gap-2">
+            <Text className="font-semibold">읽기 서식</Text>
+            <Text variant="footnote" color="tertiary">
+              {selectedPreset
+                ? `${selectedPreset.label} 사용 중`
+                : "직접 설정 · 현재 글꼴과 간격을 사용합니다"}
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {READING_PRESETS.map((preset) => {
+                const selected = selectedPreset?.id === preset.id;
+                return (
+                  <Button
+                    key={preset.id}
+                    androidRootClassName="max-w-full"
+                    variant={selected ? "tonal" : "secondary"}
+                    accessibilityLabel={`읽기 서식, ${preset.label}`}
+                    accessibilityHint={preset.description}
+                    accessibilityState={{ selected }}
+                    onPress={() => save(preset.settings)}
+                  >
+                    <Text>{preset.label}</Text>
+                  </Button>
+                );
+              })}
+            </View>
+            <Text variant="footnote" color="tertiary">
+              출판형은 마루 부리 18 · 줄 간격 1.70, 담백형은 프리텐다드 17 · 줄
+              간격 1.65로 바뀝니다. 아래에서 자유롭게 조절할 수 있습니다.
+            </Text>
+          </View>
+          <View className="gap-2">
             <Text className="font-semibold">본문 글꼴</Text>
             <View className="flex-row flex-wrap gap-2">
               {READER_FONT_OPTIONS.map(([value, label]) => {
@@ -184,24 +223,41 @@ export default function LocalPreferences({
             value={settings.readerLineHeight ?? 1.65}
             onSlidingComplete={(value) => save({ readerLineHeight: value })}
           />
-          <Text
-            style={{
-              fontSize: settings.readerFontSize ?? 17,
-              lineHeight:
-                (settings.readerFontSize ?? 17) *
-                (settings.readerLineHeight ?? 1.65),
-              fontFamily: resolveReaderFontFamily(
-                settings.readerFontFamily,
-                fonts.loaded,
-                Platform.OS,
-              ),
-              fontWeight: "normal",
-            }}
-          >
-            {
-              "필요한 글을 모으고, 천천히 다시 읽습니다.\nRead at your own pace. 123"
-            }
-          </Text>
+          <View className="gap-3 border-y border-border py-5">
+            <Text variant="footnote" color="tertiary">
+              미리 보기
+            </Text>
+            <Text
+              style={{
+                fontSize: previewSize,
+                lineHeight: previewLineHeight,
+                fontFamily: resolveReaderFontFamily(
+                  settings.readerFontFamily,
+                  fonts.loaded,
+                  Platform.OS,
+                ),
+                fontWeight: "normal",
+                textAlign: "left",
+              }}
+            >
+              {
+                "필요한 글을 모으고, 천천히 다시 읽습니다.\nRead at your own pace. 123"
+              }
+            </Text>
+            <Text
+              style={{
+                fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+                fontWeight: "normal",
+                fontSize: previewTypography.codeSize,
+                lineHeight: previewTypography.codeLineHeight,
+                textAlign: "left",
+              }}
+            >
+              {
+                'const note = "Keep the original.";\n// 코드는 그대로 보관합니다.'
+              }
+            </Text>
+          </View>
           <Button
             variant="secondary"
             onPress={() =>

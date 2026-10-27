@@ -1,21 +1,15 @@
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Bookmark, Star } from "lucide-react-native";
+import { Star } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { LocalIcon } from "./LocalUI";
 import type { LocalRecord } from "@/lib/localFirst/model";
-import {
-  highlightParts,
-  searchContext,
-  sourceLabel,
-} from "@/lib/localFirst/presentation";
+import { highlightParts, sourceLabel } from "@/lib/localFirst/presentation";
 import useAppSettings from "@/lib/settings";
 import { Linking } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import {
-  savedContentKind,
-  savedContentStatus,
-} from "@/lib/localFirst/savedContent";
+import { savedContentStatus } from "@/lib/localFirst/savedContent";
+import { libraryPreview } from "@/lib/localFirst/libraryView";
 
 export function openLocalArticle(item: LocalRecord, mode = "reader") {
   const openReader = () =>
@@ -52,16 +46,16 @@ export function LibraryRow({
   item,
   query = "",
   conflicts = false,
+  showDate = true,
 }: {
   item: LocalRecord;
   query?: string;
   conflicts?: boolean;
+  showDate?: boolean;
 }) {
   const { settings } = useAppSettings();
-  const context = searchContext(item, query);
-  const excerpt =
-    context.excerpt ||
-    (savedContentKind(item) === "link" ? (item.url ?? "") : "");
+  const context = libraryPreview(item, query, settings.showNotes);
+  const excerpt = context.excerpt;
   return (
     <Pressable
       accessibilityRole="button"
@@ -85,43 +79,42 @@ export function LibraryRow({
           : "gap-2 border-b border-border py-5 active:bg-muted"
       }
     >
-      <View className="flex-row items-center gap-2">
+      <View className="flex-row items-start gap-2">
+        <Text
+          className="flex-1 text-[17px] font-semibold leading-6"
+          numberOfLines={2}
+        >
+          {item.title}
+        </Text>
+        {item.favourite && <LocalIcon icon={Star} active size={15} />}
+      </View>
+      {!!query && !!context.label && (
+        <Text className="text-xs text-muted-foreground">{context.label}</Text>
+      )}
+      {!!excerpt && (
+        <Text
+          className="text-sm leading-5 text-muted-foreground"
+          numberOfLines={query ? 3 : 2}
+        >
+          {!query && context.label === "내 메모" ? "내 메모 · " : ""}
+          {query ? <Highlight text={excerpt} query={query} /> : excerpt}
+        </Text>
+      )}
+      <View className="flex-row items-center gap-2 pt-1">
         <Text
           className="flex-1 text-xs text-muted-foreground"
           numberOfLines={1}
         >
           {sourceLabel(item)}
         </Text>
-        {item.favourite && <LocalIcon icon={Star} active size={15} />}
-        <Text className="text-xs text-muted-foreground">
-          {new Date(item.createdAt).toLocaleDateString("ko-KR", {
-            month: "short",
-            day: "numeric",
-          })}
-        </Text>
-      </View>
-      <View className="flex-row gap-3">
-        <View className="flex-1 gap-1.5">
-          <Text
-            className="text-[17px] font-semibold leading-6"
-            numberOfLines={2}
-          >
-            {item.title}
+        {showDate && (
+          <Text className="text-xs text-muted-foreground">
+            {new Date(item.createdAt).toLocaleDateString("ko-KR", {
+              month: "short",
+              day: "numeric",
+            })}
           </Text>
-          {!!query && !!context.label && (
-            <Text className="text-xs text-muted-foreground">
-              {context.label}
-            </Text>
-          )}
-          {!!excerpt && (
-            <Text
-              className="text-sm leading-5 text-muted-foreground"
-              numberOfLines={query ? 3 : 2}
-            >
-              {query ? <Highlight text={excerpt} query={query} /> : excerpt}
-            </Text>
-          )}
-        </View>
+        )}
       </View>
       <Text
         className={
@@ -136,17 +129,6 @@ export function LibraryRow({
       </Text>
       {conflicts && (
         <Text className="text-xs font-medium">다른 수정본 있음</Text>
-      )}
-      {settings.showNotes && !!item.url && !!item.note && !query && (
-        <View className="flex-row items-start gap-1.5">
-          <LocalIcon icon={Bookmark} size={14} />
-          <Text
-            className="flex-1 text-xs text-muted-foreground"
-            numberOfLines={2}
-          >
-            내 메모 · {item.note}
-          </Text>
-        </View>
       )}
       {!!item.tags.length && (
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>

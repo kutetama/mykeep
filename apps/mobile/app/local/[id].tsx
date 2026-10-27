@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Copy,
   FileOutput,
-  Globe,
   MoreVertical,
   Trash2,
   X,
@@ -36,6 +35,8 @@ import {
   translationProvider,
 } from "@/lib/localFirst/aiProvider";
 import { useLocalReaderPosition } from "@/lib/localFirst/readerPosition";
+import { readerDisplayBody } from "@/lib/localFirst/readerBody";
+import { readerTypography } from "@/lib/editorialTypography";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
 import {
   translateLocalRecord,
@@ -97,6 +98,19 @@ function Reader({
   const translationProgress = translating ? task.message : "";
   const displayed =
     translated && record.translation ? record.translation : record;
+  const displayBody = readerDisplayBody(displayed.body, displayed.title);
+  const fontSize = settings.readerFontSize ?? 17;
+  const lineHeight = fontSize * (settings.readerLineHeight ?? 1.65);
+  const typography = readerTypography(fontSize, lineHeight);
+  const fontFamily = resolveReaderFontFamily(
+    settings.readerFontFamily,
+    fontsLoaded,
+  );
+  const strongFontFamily = resolveReaderBoldFontFamily(
+    settings.readerFontFamily,
+    fontsLoaded,
+  );
+  const [focusReading, setFocusReading] = useState(false);
   const [more, setMore] = useState(false);
   const toolbar = localToolbar(
     settings.toolbarActions,
@@ -177,7 +191,8 @@ function Reader({
         [
           record.url || "내 메모",
           `저장 내용: ${SAVED_CONTENT_LABELS[savedContentKind(record)]}`,
-          new Date(record.createdAt).toLocaleString(),
+          `저장: ${new Date(record.createdAt).toLocaleString("ko-KR")}`,
+          `번역 AI: ${TRANSLATION_PROVIDERS[provider]}`,
           record.tags.map((t) => "#" + t).join(" "),
         ].join("\n"),
       );
@@ -220,6 +235,21 @@ function Reader({
   return (
     <LocalScreen>
       <LocalHeader back>
+        <Button
+          size="sm"
+          variant="plain"
+          accessibilityLabel={
+            focusReading ? "집중 읽기 끄기" : "집중 읽기 켜기"
+          }
+          accessibilityState={{ selected: focusReading }}
+          onPress={() => setFocusReading((value) => !value)}
+        >
+          <Text
+            className={focusReading ? "text-primary" : "text-muted-foreground"}
+          >
+            {focusReading ? "일반 읽기" : "집중 읽기"}
+          </Text>
+        </Button>
         <IconButton
           icon={MoreVertical}
           label="더보기"
@@ -242,19 +272,27 @@ function Reader({
         onMomentumScrollEnd={position.onMomentumScrollEnd}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="flex-row items-center gap-2">
-          <LocalIcon icon={Globe} size={15} />
-          <Text className="flex-1 text-sm text-muted-foreground">
-            {sourceLabel(record)}
+        <View className="gap-4 pb-2">
+          <Text
+            accessibilityRole="header"
+            selectable
+            style={{
+              fontFamily: strongFontFamily ?? fontFamily,
+              fontWeight: strongFontFamily ? "normal" : "600",
+              fontSize: typography.titleSize,
+              lineHeight: typography.titleLineHeight,
+              textAlign: "left",
+            }}
+          >
+            {displayed.title}
+          </Text>
+          <Text className="text-xs leading-5 text-muted-foreground">
+            {sourceLabel(record)} ·{" "}
+            {new Date(record.createdAt).toLocaleDateString("ko-KR")} 저장
+            {" · "}
+            {savedContentStatus(record)}
           </Text>
         </View>
-        <Text className="text-2xl font-semibold leading-[34px]" selectable>
-          {displayed.title}
-        </Text>
-        <Text className="text-xs text-muted-foreground">
-          {new Date(record.createdAt).toLocaleDateString("ko-KR")} ·{" "}
-          {savedContentStatus(record)}
-        </Text>
         {record.state !== "ready" && (
           <>
             <Text>
@@ -369,9 +407,6 @@ function Reader({
                 </Button>
               )}
             </View>
-            <Text className="text-xs text-muted-foreground">
-              번역 AI: {TRANSLATION_PROVIDERS[provider]}
-            </Text>
             {translated && record.translation && (
               <TranslationReview translation={record.translation} />
             )}
@@ -399,21 +434,12 @@ function Reader({
             images={record.images}
             sourceUrl={record.url}
             onLinkError={onLinkError}
-            fontSize={settings.readerFontSize ?? 17}
-            lineHeight={
-              (settings.readerFontSize ?? 17) *
-              (settings.readerLineHeight ?? 1.65)
-            }
-            fontFamily={resolveReaderFontFamily(
-              settings.readerFontFamily,
-              fontsLoaded,
-            )}
-            strongFontFamily={resolveReaderBoldFontFamily(
-              settings.readerFontFamily,
-              fontsLoaded,
-            )}
+            fontSize={fontSize}
+            lineHeight={lineHeight}
+            fontFamily={fontFamily}
+            strongFontFamily={strongFontFamily}
           >
-            {displayed.body}
+            {displayBody}
           </GroupMarkdown>
         )}
         {!!record.summary && (
@@ -447,7 +473,7 @@ function Reader({
         </View>
       )}
       <ReaderToolbar
-        actions={toolbar.visible}
+        actions={focusReading ? ["tags"] : toolbar.visible}
         favourite={record.favourite}
         archived={record.archived}
         onAction={action}
@@ -493,6 +519,28 @@ function Reader({
             }}
           >
             <Text className="pb-2 font-semibold">글 관리</Text>
+            {record.original && hasSavedBody(record) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="번역 AI 설정"
+                onPress={() => {
+                  setMore(false);
+                  router.push({
+                    pathname: "/local/settings",
+                    params: { section: "ai" },
+                  });
+                }}
+                className="min-h-12 flex-row items-center gap-3 py-2"
+              >
+                <View className="flex-1">
+                  <Text>번역 AI 설정</Text>
+                  <Text className="text-xs text-muted-foreground">
+                    {TRANSLATION_PROVIDERS[provider]}
+                  </Text>
+                </View>
+                <LocalIcon icon={ChevronRight} size={16} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Obsidian용 ZIP 내보내기"
@@ -571,6 +619,9 @@ function Reader({
   );
 }
 export default function LocalArticle() {
+  "use no memo";
+  // This external account epoch must be read on every subscribed record render.
+  // Compiler caching would keep the previous account's reader state alive.
   const { id, revision, translated } = useLocalSearchParams<{
     id: string;
     revision?: string;

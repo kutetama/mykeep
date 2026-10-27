@@ -11,6 +11,7 @@ import {
   act,
 } from "@testing-library/react";
 import type { LocalRecord } from "./localFirst/model";
+import type { TranslationTask } from "./localFirst/translationTasks";
 const mock = vi.hoisted(() => ({
   record: {} as LocalRecord,
   translate: vi.fn(),
@@ -42,6 +43,13 @@ const mock = vi.hoisted(() => ({
   appState: undefined as ((state: string) => void) | undefined,
   blur: undefined as (() => void) | undefined,
   provider: "custom" as string | undefined,
+  tasks: [] as TranslationTask[],
+  fontsLoaded: false,
+  typography: {
+    readerFontFamily: undefined as "maruBuri" | "pretendard" | undefined,
+    readerFontSize: undefined as number | undefined,
+    readerLineHeight: undefined as number | undefined,
+  },
   push: vi.fn(),
   dismiss: vi.fn(),
   openUrl: vi.fn(),
@@ -57,9 +65,14 @@ interface Props {
   accessibilityLabel?: string;
   visible?: boolean;
   onRequestClose?: () => void;
+  style?: Record<string, string | number | undefined>;
+  accessibilityRole?: string;
 }
 vi.mock("./localFirst/translationRuntime", () => ({
-  useTranslationTasks: () => [],
+  useTranslationTasks: () => mock.tasks,
+}));
+vi.mock("./readerFontContext", () => ({
+  useReaderFontStatus: () => ({ loaded: mock.fontsLoaded, error: false }),
 }));
 vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ width: 360, height: 800, fontScale: 1 }),
@@ -122,7 +135,15 @@ vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: (p: Props) => createElement("div", null, p.children),
 }));
 vi.mock("@/components/ui/Text", () => ({
-  Text: (p: Props) => createElement("span", null, p.children),
+  Text: (p: Props) =>
+    createElement(
+      "span",
+      {
+        style: p.style,
+        role: p.accessibilityRole === "header" ? "heading" : undefined,
+      },
+      p.children,
+    ),
 }));
 vi.mock("@/components/ui/Input", () => ({
   Input: (
@@ -202,6 +223,7 @@ vi.mock("@/lib/settings", () => ({
       toolbarActions: ["tags", "info", "delete"],
       overflowActions: [],
       keepScreenOnWhileReading: false,
+      ...mock.typography,
     },
   }),
 }));
@@ -266,6 +288,13 @@ beforeEach(() => {
   mock.markdown.mockClear();
   mock.generation = 1;
   mock.provider = "custom";
+  mock.tasks = [];
+  mock.fontsLoaded = false;
+  mock.typography = {
+    readerFontFamily: undefined,
+    readerFontSize: undefined,
+    readerLineHeight: undefined,
+  };
   mock.push.mockClear();
   mock.position = "40";
   mock.draft.clear();
@@ -317,10 +346,134 @@ it("opens the complete management sheet from the bottom toolbar and keeps readin
     params: { section: "reading" },
   });
 });
+it("reduces focus tools without losing management actions, reading settings, or scroll position", () => {
+  render(createElement(Reader));
+  const offset = mock.scroll.contentOffset;
+  expect(screen.getByLabelText("글 정보")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
+  expect(screen.queryByLabelText("글 정보")).toBeNull();
+  expect(screen.getByLabelText("태그·메모 수정")).toBeTruthy();
+  expect(screen.getByLabelText("글자와 읽기 설정")).toBeTruthy();
+  expect(mock.scroll.contentOffset).toBe(offset);
+  fireEvent.click(screen.getByLabelText("읽기 도구 더보기"));
+  expect(screen.getByText("즐겨찾기")).toBeTruthy();
+  expect(screen.getByLabelText("이 글 삭제")).toBeTruthy();
+  expect(screen.getByLabelText("Obsidian용 ZIP 내보내기")).toBeTruthy();
+  fireEvent.click(screen.getByText("글 정보"));
+  expect(mock.alert).toHaveBeenCalledWith(
+    "글 정보",
+    expect.stringContaining("번역 AI:"),
+  );
+  fireEvent.click(screen.getByLabelText("집중 읽기 끄기"));
+  expect(screen.getByLabelText("글 정보")).toBeTruthy();
+  expect(mock.edit).not.toHaveBeenCalled();
+  expect(mock.translate).not.toHaveBeenCalled();
+});
+it("hides only duplicate display titles in both versions while keeping saved bodies and export intact", async () => {
+  mock.record.body =
+    "# Original title\n\nOriginal prose\n\n```ts\nconst n = 1;\n```";
+  mock.record.translation = {
+    title: "번역 제목",
+    body: "번역 제목\n===\n\n번역 본문\n\n```ts\nconst n = 1;\n```",
+    model: "test",
+    translatedAt: 1,
+  };
+  const saved = structuredClone(mock.record);
+  render(createElement(Reader));
+  expect(screen.getByTestId("body").textContent).toBe(
+    "\nOriginal prose\n\n```ts\nconst n = 1;\n```",
+  );
+  fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByTestId("body").textContent).toBe(
+    "\n번역 본문\n\n```ts\nconst n = 1;\n```",
+  );
+  fireEvent.click(screen.getByLabelText("더보기"));
+  fireEvent.click(screen.getByLabelText("Markdown 텍스트 복사"));
+  await waitFor(() =>
+    expect(mock.export).toHaveBeenCalledWith("clip", "r", "copy"),
+  );
+  expect(mock.record).toEqual(saved);
+  expect(mock.edit).not.toHaveBeenCalled();
+});
+it("uses the selected reader typeface for the title and body with a separate real bold face", () => {
+  mock.fontsLoaded = true;
+  mock.typography = {
+    readerFontFamily: "maruBuri",
+    readerFontSize: 18,
+    readerLineHeight: 1.7,
+  };
+  render(createElement(Reader));
+  const title = screen.getByRole("heading", { name: "Original title" });
+  expect(title.style.fontFamily).toBe("MaruBuri-Bold");
+  expect(title.style.fontWeight).toBe("normal");
+  expect(title.style.fontSize).toBe("27px");
+  expect(mock.markdown.mock.calls.at(-1)?.[0]).toMatchObject({
+    fontFamily: "MaruBuri-Regular",
+    strongFontFamily: "MaruBuri-Bold",
+    fontSize: 18,
+    lineHeight: 18 * 1.7,
+  });
+});
+it.each(["running", "failed", "interrupted"] as const)(
+  "keeps %s translation status visible in focus reading",
+  (state) => {
+    mock.tasks = [
+      {
+        id: "clip",
+        title: "Original title",
+        provider: "custom",
+        state,
+        message: "번역 작업 상태 안내",
+      },
+    ];
+    render(createElement(Reader));
+    fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
+    expect(screen.getByText("번역 작업 상태 안내")).toBeTruthy();
+    expect(screen.getByTestId("body").textContent).toBe(mock.record.body);
+    if (state === "running")
+      expect(
+        screen.getByText("다른 화면을 열어도 번역은 계속됩니다."),
+      ).toBeTruthy();
+  },
+);
+it("keeps saved translation review warnings and their original comparison reachable in focus reading", () => {
+  mock.record.translation = {
+    title: "번역 제목",
+    body: "번역 본문",
+    model: "test",
+    translatedAt: 1,
+    review: {
+      count: 1,
+      examples: [{ id: 1, source: "15 resources", text: "16개 자료" }],
+    },
+  };
+  render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
+  fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByText("숫자·날짜 1부분 확인 필요")).toBeTruthy();
+  fireEvent.click(screen.getByText("원문과 비교"));
+  expect(screen.getByText("15 resources")).toBeTruthy();
+  expect(screen.getByText("16개 자료")).toBeTruthy();
+});
+it("keeps the current AI choice and settings reachable from More", () => {
+  mock.provider = "chatgpt";
+  render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("더보기"));
+  expect(screen.getByText("ChatGPT 구독")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("번역 AI 설정"));
+  expect(mock.push).toHaveBeenCalledWith({
+    pathname: "/local/settings",
+    params: { section: "ai" },
+  });
+  expect(mock.translate).not.toHaveBeenCalled();
+});
 it("offers AI selection with no translation request when unselected, while keeping saved translations readable", () => {
   mock.provider = undefined;
   const view = render(createElement(Reader));
-  expect(screen.getByText("번역 AI: 사용 안 함")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("더보기"));
+  expect(screen.getByText("사용 안 함")).toBeTruthy();
+  expect(screen.getByLabelText("번역 AI 설정")).toBeTruthy();
+  fireEvent.click(screen.getByText("닫기"));
   expect(screen.queryByText("한국어로 번역")).toBeNull();
   fireEvent.click(screen.getByText("번역 AI 선택"));
   expect(mock.push).toHaveBeenCalledWith({

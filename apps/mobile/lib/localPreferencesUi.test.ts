@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   cleanup,
   fireEvent,
@@ -18,6 +18,7 @@ const mock = vi.hoisted(() => ({
 interface Props {
   children?: ReactNode;
   accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean; expanded?: boolean };
   onPress?: () => void;
   disabled?: boolean;
   value?: number | boolean | string;
@@ -25,6 +26,7 @@ interface Props {
   onSlidingComplete?: (v: number) => void;
   onChangeText?: (v: string) => void;
   className?: string;
+  style?: CSSProperties;
 }
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
@@ -49,13 +51,13 @@ vi.mock("react-native", () => ({
     renderItem,
   }: {
     data: unknown[];
-    renderItem: (arg: { item: unknown }) => ReactNode;
+    renderItem: (arg: { item: unknown; index: number }) => ReactNode;
   }) =>
     createElement(
       "div",
       { "data-testid": "library" },
       ...data.map((item, index) =>
-        createElement("div", { key: index }, renderItem({ item })),
+        createElement("div", { key: index }, renderItem({ item, index })),
       ),
     ),
   Linking: { openURL: mock.open },
@@ -98,7 +100,10 @@ vi.mock("./secureStorage", () => ({
   getItemAsync: mock.read,
 }));
 vi.mock("@/components/ui/Text", () => ({
-  Text: (p: Props) => createElement("span", null, p.children),
+  Text: (p: Props) => createElement("span", { style: p.style }, p.children),
+}));
+vi.mock("@/lib/readerFontContext", () => ({
+  useReaderFontStatus: () => ({ loaded: true }),
 }));
 vi.mock("@/components/ui/Input", () => ({
   Input: (p: Props) =>
@@ -116,11 +121,19 @@ vi.mock("@/components/ui/Button", () => ({
         onClick: p.onPress,
         disabled: p.disabled,
         "aria-label": p.accessibilityLabel,
+        "aria-pressed": p.accessibilityState?.selected,
+        "aria-expanded": p.accessibilityState?.expanded,
       },
       p.children,
     ),
 }));
 vi.mock("@/lib/localFirst/native", () => ({ useLocalJobStatus: () => "" }));
+vi.mock("@/lib/localFirst/libraryPosition", () => ({
+  useLibraryPosition: () => ({
+    list: { current: null },
+    contentOffset: { x: 0, y: 0 },
+  }),
+}));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
     colors: { background: "#172d2a" },
@@ -128,6 +141,9 @@ vi.mock("@/lib/useColorScheme", () => ({
   }),
 }));
 vi.mock("@/lib/localFirst/store", () => ({
+  localAccount: () => "reader-test",
+  localGeneration: () => 1,
+  setLocalSetting: vi.fn(),
   useLocalSetting: () => undefined,
   localSetting: () => undefined,
   useLocalRecords: () => [
@@ -199,6 +215,16 @@ it("restored preferences persist and immediately change library layout, notes, s
     ),
   );
   fireEvent.click(screen.getByText("카드"));
+  await waitFor(() =>
+    expect(useSettings.getState().settings.settings.bookmarkLayout).toBe(
+      "card",
+    ),
+  );
+  expect(screen.getByText("새 글").closest("button")?.className).toContain(
+    "rounded-xl",
+  );
+  expect(screen.queryByText("요약")).toBeNull();
+  fireEvent.click(screen.getByLabelText("목록에서 내 메모 표시"));
   await waitFor(() => expect(screen.getByText("요약")).toBeTruthy());
   fireEvent.click(screen.getByText("외부 브라우저"));
   await waitFor(() =>
@@ -269,6 +295,132 @@ it("keeps bundled font notices readable offline behind a disclosure", () => {
   expect(screen.getByText(/Copyright \(c\) 2010/)).toBeTruthy();
   fireEvent.click(screen.getByText("글꼴 정보 닫기"));
   expect(screen.queryByText(/Copyright \(c\) 2021/)).toBeNull();
+});
+
+it("keeps an existing custom reading format until a preset is explicitly chosen, preserving unrelated preferences", async () => {
+  const existing = {
+    ...defaults,
+    readerFontFamily: "mono" as const,
+    readerFontSize: 22,
+    readerLineHeight: 1.9,
+    keepScreenOnWhileReading: true,
+    theme: "dark" as const,
+    showNotes: true,
+    toolbarActions: ["info", "share", "browser"] as const,
+  };
+  // The array is mutable in the persisted Settings contract.
+  const settings = {
+    ...existing,
+    toolbarActions: [...existing.toolbarActions],
+  };
+  useSettings.setState({ settings: { isLoading: false, settings } });
+  render(createElement(Preferences, { group: "reading" }));
+  expect(screen.getByText(/직접 설정 ·/)).toBeTruthy();
+  expect(useSettings.getState().settings.settings).toEqual(settings);
+  expect(mock.save).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "읽기 서식, 출판형", pressed: false }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "읽기 서식, 출판형" }));
+  await waitFor(() => expect(screen.getByText("출판형 사용 중")).toBeTruthy());
+  expect(useSettings.getState().settings.settings).toEqual({
+    ...settings,
+    readerFontFamily: "maruBuri",
+    readerFontSize: 18,
+    readerLineHeight: 1.7,
+  });
+  expect(
+    screen.getByRole("button", { name: "읽기 서식, 출판형", pressed: true }),
+  ).toBeTruthy();
+  expect(screen.getByText(/필요한 글을 모으고/).style.fontFamily).toBe(
+    "MaruBuri-Regular",
+  );
+  expect(screen.getByText(/const note =/).style.fontFamily).toBe("monospace");
+  expect(screen.getByText(/const note =/).textContent).toBe(
+    'const note = "Keep the original.";\n// 코드는 그대로 보관합니다.',
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "읽기 서식, 담백형" }));
+  await waitFor(() => expect(screen.getByText("담백형 사용 중")).toBeTruthy());
+  expect(useSettings.getState().settings.settings).toEqual({
+    ...settings,
+    readerFontFamily: "pretendard",
+    readerFontSize: 17,
+    readerLineHeight: 1.65,
+  });
+  expect(screen.getByText(/필요한 글을 모으고/).style.fontFamily).toBe(
+    "Pretendard-Regular",
+  );
+});
+
+it("derives preset selection from restored typography and returns to custom after manual changes or reset", async () => {
+  useSettings.setState({
+    settings: {
+      isLoading: false,
+      settings: {
+        ...defaults,
+        readerFontFamily: "maruBuri",
+        readerFontSize: 18,
+        readerLineHeight: 1.7,
+      },
+    },
+  });
+  render(createElement(Preferences, { group: "reading" }));
+  expect(
+    screen.getByRole("button", { name: "읽기 서식, 출판형", pressed: true }),
+  ).toBeTruthy();
+  expect(mock.save).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("본문 글자 크기"), {
+    target: { value: "20" },
+  });
+  await waitFor(() => expect(screen.getByText(/직접 설정 ·/)).toBeTruthy());
+  expect(
+    screen.getByRole("button", { name: "읽기 서식, 출판형", pressed: false }),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("본문 글자 크기"), {
+    target: { value: "18" },
+  });
+  await waitFor(() => expect(screen.getByText("출판형 사용 중")).toBeTruthy());
+  fireEvent.change(screen.getByLabelText("본문 줄 간격"), {
+    target: { value: "1.8" },
+  });
+  await waitFor(() => expect(screen.getByText(/직접 설정 ·/)).toBeTruthy());
+  fireEvent.click(screen.getByText("읽기 서식 기본값으로"));
+  await waitFor(() =>
+    expect(
+      useSettings.getState().settings.settings.readerFontFamily,
+    ).toBeUndefined(),
+  );
+  expect(
+    useSettings.getState().settings.settings.readerFontSize,
+  ).toBeUndefined();
+  expect(
+    useSettings.getState().settings.settings.readerLineHeight,
+  ).toBeUndefined();
+  expect(screen.getByLabelText("본문 글자 크기").getAttribute("value")).toBe(
+    "17",
+  );
+  expect(screen.getByLabelText("본문 줄 간격").getAttribute("value")).toBe(
+    "1.65",
+  );
+  expect(screen.getByText(/직접 설정 ·/)).toBeTruthy();
+});
+
+it("does not claim a preset was applied when saving fails", async () => {
+  mock.save.mockRejectedValueOnce(new Error("disk unavailable"));
+  render(createElement(Preferences, { group: "reading" }));
+  fireEvent.click(screen.getByRole("button", { name: "읽기 서식, 출판형" }));
+  await waitFor(() =>
+    expect(
+      screen.getByText("설정을 저장하지 못했습니다. 다시 시도해 주세요."),
+    ).toBeTruthy(),
+  );
+  expect(
+    screen.getByRole("button", { name: "읽기 서식, 출판형", pressed: false }),
+  ).toBeTruthy();
+  expect(
+    useSettings.getState().settings.settings.readerFontFamily,
+  ).toBeUndefined();
 });
 
 it("explains text/code capture and image removal without offering obsolete image-quality controls", () => {

@@ -8,6 +8,10 @@ import type { LocalRecord } from "./localFirst/model";
 const mock = vi.hoisted(() => ({
   records: [] as LocalRecord[],
   push: vi.fn(),
+  account: "account-a",
+  generation: 1,
+  sortOrder: "desc",
+  localSettings: new Map<string, string>(),
 }));
 interface Props {
   children?: ReactNode;
@@ -32,7 +36,7 @@ vi.mock("react-native", () => ({
   Pressable: (p: Props) => button(p),
   FlatList: (p: {
     data: LocalRecord[];
-    renderItem: (item: { item: LocalRecord }) => ReactNode;
+    renderItem: (item: { item: LocalRecord; index: number }) => ReactNode;
     ListHeaderComponent?: ReactNode;
     ListEmptyComponent: ReactNode;
   }) =>
@@ -41,11 +45,11 @@ vi.mock("react-native", () => ({
       null,
       p.ListHeaderComponent,
       p.data.length
-        ? p.data.map((item) =>
+        ? p.data.map((item, index) =>
             createElement(
               "div",
               { key: item.revision },
-              p.renderItem({ item }),
+              p.renderItem({ item, index }),
             ),
           )
         : p.ListEmptyComponent,
@@ -102,10 +106,23 @@ vi.mock("@/components/local/LibraryRow", () => ({
 vi.mock("@/lib/localFirst/store", () => ({
   useLocalRecords: () => mock.records,
   useLocalSetting: () => undefined,
+  localAccount: () => mock.account,
+  localGeneration: () => mock.generation,
+  localSetting: (key: string) =>
+    mock.localSettings.get(`${mock.account}:${key}`),
+  setLocalSetting: (key: string, value: string) =>
+    mock.localSettings.set(`${mock.account}:${key}`, value),
+}));
+vi.mock("@/lib/localFirst/libraryPosition", () => ({
+  useLibraryPosition: () => ({
+    list: { current: null },
+    contentOffset: { x: 0, y: 0 },
+    pause: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/localFirst/native", () => ({ useLocalJobStatus: () => "" }));
 vi.mock("@/lib/settings", () => ({
-  default: () => ({ settings: { bookmarkSortOrder: "desc" } }),
+  default: () => ({ settings: { bookmarkSortOrder: mock.sortOrder } }),
 }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
@@ -137,6 +154,10 @@ const saved: LocalRecord = {
 };
 beforeEach(() => {
   mock.push.mockClear();
+  mock.localSettings.clear();
+  mock.account = "account-a";
+  mock.generation = 1;
+  mock.sortOrder = "desc";
   mock.records = [
     saved,
     {
@@ -344,3 +365,72 @@ it("explains how to save link-only items and keeps capture available in an empty
   fireEvent.click(screen.getByRole("button", { name: "담기" }));
   expect(mock.push).toHaveBeenCalledWith("/local/capture");
 });
+
+it("restores the selected collection when returning to the main library", () => {
+  const first = render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  first.unmount();
+  render(createElement(Library));
+  expect(
+    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByTestId("saved-row").textContent).toBe("A link");
+});
+
+it("separates collection preferences across account activations", () => {
+  const view = render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  mock.account = "account-b";
+  mock.generation++;
+  view.rerender(createElement(Library));
+  expect(
+    screen
+      .getByRole("button", { name: "안 읽은 글" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
+  mock.account = "account-a";
+  mock.generation++;
+  view.rerender(createElement(Library));
+  expect(
+    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByTestId("saved-row").textContent).toBe("A link");
+});
+
+it.each(["asc", "desc"])(
+  "groups actual saved dates once per day in %s order",
+  (order) => {
+    mock.sortOrder = order;
+    const day1 = new Date(2025, 0, 2, 11).getTime();
+    const day2 = new Date(2026, 9, 27, 11).getTime();
+    mock.records = [
+      { ...saved, revision: "recent-a", title: "Recent A", createdAt: day2 },
+      {
+        ...saved,
+        revision: "recent-b",
+        title: "Recent B",
+        createdAt: day2 + 3600000,
+      },
+      { ...saved, revision: "older", title: "Older", createdAt: day1 },
+    ];
+    render(createElement(Library));
+    expect(screen.getAllByText("2026년 10월 27일 저장")).toHaveLength(1);
+    expect(screen.getAllByText("2025년 1월 2일 저장")).toHaveLength(1);
+    expect(
+      screen.getAllByTestId("saved-row").map((row) => row.textContent),
+    ).toEqual(
+      order === "asc"
+        ? ["Older", "Recent A", "Recent B"]
+        : ["Recent B", "Recent A", "Older"],
+    );
+    const dates = Array.from(document.querySelectorAll("span")).filter((el) =>
+      /^\d{4}년/.test(el.textContent ?? ""),
+    );
+    expect(dates.map((el) => el.textContent)).toEqual(
+      order === "asc"
+        ? ["2025년 1월 2일 저장", "2026년 10월 27일 저장"]
+        : ["2026년 10월 27일 저장", "2025년 1월 2일 저장"],
+    );
+  },
+);

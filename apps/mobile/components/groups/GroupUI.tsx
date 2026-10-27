@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { createBodyMarkdown, resolveBodyLink } from "@/lib/localFirst/links";
+import { readerTypography } from "@/lib/editorialTypography";
 import { COLORS } from "@/theme/colors";
 
 const bodyMarkdown = createBodyMarkdown();
@@ -68,6 +69,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   onLinkError?: (message: string) => void;
 }) {
   const { colors } = useColorScheme();
+  const typography = readerTypography(fontSize, lineHeight);
   return (
     <View>
       <Markdown
@@ -82,56 +84,62 @@ export const GroupMarkdown = memo(function GroupMarkdown({
           ),
         }}
         style={{
-          body: { color: colors.foreground, fontSize, lineHeight, fontFamily },
+          body: {
+            color: colors.foreground,
+            fontSize,
+            lineHeight,
+            fontFamily,
+            textAlign: "left",
+          },
           strong: {
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading1: {
-            fontSize: fontSize * 1.3,
-            lineHeight: lineHeight * 1.15,
-            marginTop: 24,
-            marginBottom: 10,
+            fontSize: typography.heading1Size,
+            lineHeight: typography.heading1LineHeight,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading2: {
-            fontSize: fontSize * 1.18,
-            lineHeight,
-            marginTop: 22,
-            marginBottom: 8,
+            fontSize: typography.heading2Size,
+            lineHeight: typography.heading2LineHeight,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading3: {
             fontSize,
             lineHeight,
-            marginTop: 20,
-            marginBottom: 8,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading4: {
             fontSize,
             lineHeight,
-            marginTop: 18,
-            marginBottom: 8,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading5: {
             fontSize,
             lineHeight,
-            marginTop: 18,
-            marginBottom: 8,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
           heading6: {
             fontSize,
             lineHeight,
-            marginTop: 18,
-            marginBottom: 8,
+            marginTop: typography.headingGap,
+            marginBottom: typography.headingAfterGap,
             fontFamily: strongFontFamily ?? fontFamily,
             fontWeight: strongFontFamily ? "normal" : "600",
           },
@@ -140,8 +148,21 @@ export const GroupMarkdown = memo(function GroupMarkdown({
             backgroundColor: colors.grey6,
             borderColor: colors.grey5,
             borderLeftWidth: 1,
-            paddingHorizontal: 12,
-            paddingVertical: 8,
+            marginLeft: 0,
+            marginBottom: typography.paragraphGap,
+            paddingHorizontal: typography.quoteInset,
+            paddingVertical: typography.quotePadding,
+          },
+          bullet_list: { marginBottom: typography.paragraphGap },
+          ordered_list: { marginBottom: typography.paragraphGap },
+          list_item: { marginBottom: typography.listItemGap },
+          bullet_list_icon: {
+            marginLeft: 0,
+            marginRight: typography.listMarkerGap,
+          },
+          ordered_list_icon: {
+            marginLeft: 0,
+            marginRight: typography.listMarkerGap,
           },
           hr: { backgroundColor: colors.grey5 },
           table: { borderColor: colors.grey5 },
@@ -150,25 +171,35 @@ export const GroupMarkdown = memo(function GroupMarkdown({
           td: { borderColor: colors.grey5 },
           blocklink: { borderColor: colors.grey5 },
           link: { color: colors.primary, textDecorationLine: "underline" },
-          paragraph: { marginTop: 0, marginBottom: 16 },
+          paragraph: {
+            marginTop: 0,
+            marginBottom: typography.paragraphGap,
+          },
           fence: {
             fontFamily: "monospace",
+            fontSize: typography.codeSize,
+            lineHeight: typography.codeLineHeight,
             color: COLORS.dark.foreground,
             backgroundColor: COLORS.dark.background,
             borderWidth: 0,
             borderRadius: 10,
-            padding: 14,
+            padding: typography.codePadding,
+            marginBottom: typography.paragraphGap,
           },
           code_block: {
             fontFamily: "monospace",
+            fontSize: typography.codeSize,
+            lineHeight: typography.codeLineHeight,
             color: COLORS.dark.foreground,
             backgroundColor: COLORS.dark.background,
             borderWidth: 0,
             borderRadius: 10,
-            padding: 14,
+            padding: typography.codePadding,
+            marginBottom: typography.paragraphGap,
           },
           code_inline: {
             fontFamily: "monospace",
+            fontSize: typography.codeSize,
             color: colors.foreground,
             backgroundColor: colors.grey6,
           },
