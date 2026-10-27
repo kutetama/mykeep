@@ -1,0 +1,90 @@
+{
+  "version": "0.5.23",
+  "date": "2026-10-27",
+  "emulator": "emulator-5554",
+  "androidApi": 35,
+  "fixture": {
+    "syntheticRecords": 47,
+    "realAccount": false,
+    "networkConnected": false,
+    "aiProvider": "none",
+    "driveEnabled": false
+  },
+  "screenMatrix": [
+    {
+      "widthDp": 360,
+      "fontScale": 1,
+      "theme": "light"
+    },
+    {
+      "widthDp": 320,
+      "fontScale": 2,
+      "theme": "dark"
+    }
+  ],
+  "productionInstallAndSignedOutLaunch": true,
+  "checked": [
+    "Four fonts load offline",
+    "Title-first library with notes and source/state",
+    "Link-only filter includes read links",
+    "Original first H1 omitted for display, original bytes preserved",
+    "Pretendard 17/1.65 and MaruBuri 18/1.7 reading",
+    "Body paragraphs, quote, list and code block",
+    "Focus mode and reachable More tools",
+    "Small-screen large-text toolbar collapses without overlap",
+    "Saved synthetic translation and review warning remain visible",
+    "Hardware back returns to library; hardware back from library exits to launcher",
+    "Memo draft survives editor close/reopen",
+    "Capture URL and link-only mode survive leave/reopen",
+    "Font, filter and scroll offset survive process restart"
+  ],
+  "listRestoration": {
+    "item": "qa-editorial-link-6",
+    "beforeBounds": "[60,655][1020,1090]",
+    "afterBounds": "[60,655][1020,1090]",
+    "exactMatch": true,
+    "offset": 1014.3333129882812
+  },
+  "coldRestart": {
+    "distinctPids": [
+      3446,
+      4244
+    ],
+    "confirmedState": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  "nativeFatalExceptions": 0,
+  "limitations": [
+    "Real Google OAuth, Drive and AI were not retested",
+    "Physical phones were not used",
+    "OS incoming share intent remains unverified after prior automatic approval rejection; no retry/workaround",
+    "Portrait app; no landscape layout claim",
+    "Scroll positions are pixel offsets; visible item can change with font or content dimensions"
+  ],
+  "cleanup": {
+    "syntheticAppDataCleared": true,
+    "productionCandidateReinstalled": true,
+    "productionSignedOutLaunchVerified": true,
+    "emulatorSettingsRestored": true,
+    "wifiMobileDataRemainOff": true,
+    "emulatorStopped": true,
+    "legacyServerRemainsDisabled": true
+  }
+}

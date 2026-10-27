@@ -1,0 +1,98 @@
+{
+  "version": "0.5.23",
+  "versionCode": 36,
+  "sourceCommit": "ce622f26e41714299638365ffb940d23a1050ccb",
+  "sha256": "2709b7a026e842e6ebe2f1ea25020b501a37f91c6d6214979a10eb2c032eb89e",
+  "bytes": 56525927,
+  "sameSigningCertificate": true,
+  "signatureV2V3": true,
+  "packageAndAbiVerified": true,
+  "noDebugOrMicrophone": true,
+  "qaMarkersAbsent": true,
+  "sourceFilesChecked": 55,
+  "runtimeMatchesSourceCommit": true,
+  "bundledFonts": [
+    {
+      "file": "Pretendard-Regular.otf",
+      "entry": "res/WQ.otf",
+      "bytes": 1574352,
+      "sha256": "3ffbacde6ab8411f1d2db54bb9b1f0b3ee2a738932033722cf0388c06aed1c93"
+    },
+    {
+      "file": "Pretendard-SemiBold.otf",
+      "entry": "res/HH.otf",
+      "bytes": 1583704,
+      "sha256": "c89bc43027dc7cde5726e96223376f8eec09302b2fc1f8147fd5b57cfc376118"
+    },
+    {
+      "file": "MaruBuri-Regular.otf",
+      "entry": "res/VK.otf",
+      "bytes": 642936,
+      "sha256": "79451e27328ba230b6b39ab41ac039390fce3de41be2a3f745d5eb8b24f35b90"
+    },
+    {
+      "file": "MaruBuri-Bold.otf",
+      "entry": "res/lm.otf",
+      "bytes": 688436,
+      "sha256": "8226dcc1e975ba48d8b34cc97417e26712a5a5c3d25a8b18844d72c046d6f85b"
+    }
+  ],
+  "promoted": true,
+  "promotedAt": "2026-10-27T08:28:49.390Z",
+  "sourceTests": {
+    "count": 681,
+    "files": 65,
+    "passed": true,
+    "stage": "pre-build source verification; this build changes only version metadata"
+  },
+  "nativeFixtureParity": {
+    "nativeFiles": 1072,
+    "sourceFiles": [
+      "app/_layout.tsx",
+      "app/local/_layout.tsx",
+      "app/local/index.tsx",
+      "app/local/[id].tsx",
+      "app/local/capture.tsx",
+      "app/local/settings.tsx",
+      "components/ReaderFontProvider.tsx",
+      "components/LocalPreferences.tsx",
+      "components/local/LibraryRow.tsx",
+      "components/local/ReaderToolbar.tsx",
+      "components/local/ReaderEditor.tsx",
+      "components/local/LocalBackNavigation.tsx",
+      "components/groups/GroupUI.tsx",
+      "lib/editorialTypography.ts",
+      "lib/readerFonts.ts",
+      "lib/localFirst/store.ts",
+      "lib/localFirst/libraryPosition.ts",
+      "lib/localFirst/libraryView.ts",
+      "lib/localFirst/readerBody.ts",
+      "lib/localFirst/navigation.ts"
+    ],
+    "fonts": [
+      {
+        "file": "Pretendard-Regular.otf",
+        "apkPath": "res/WQ.otf",
+        "sha256": "3ffbacde6ab8411f1d2db54bb9b1f0b3ee2a738932033722cf0388c06aed1c93"
+      },
+      {
+        "file": "Pretendard-SemiBold.otf",
+        "apkPath": "res/HH.otf",
+        "sha256": "c89bc43027dc7cde5726e96223376f8eec09302b2fc1f8147fd5b57cfc376118"
+      },
+      {
+        "file": "MaruBuri-Regular.otf",
+        "apkPath": "res/VK.otf",
+        "sha256": "79451e27328ba230b6b39ab41ac039390fce3de41be2a3f745d5eb8b24f35b90"
+      },
+      {
+        "file": "MaruBuri-Bold.otf",
+        "apkPath": "res/lm.otf",
+        "sha256": "8226dcc1e975ba48d8b34cc97417e26712a5a5c3d25a8b18844d72c046d6f85b"
+      }
+    ],
+    "nativeExportAssetsMatch": 34,
+    "productionSha256": "2709b7a026e842e6ebe2f1ea25020b501a37f91c6d6214979a10eb2c032eb89e",
+    "qaSha256": "f8281e2226c51c1f3dae7567a49cdda59257b7b63f12ec6aa0f5ef700ba6868b"
+  }
+}

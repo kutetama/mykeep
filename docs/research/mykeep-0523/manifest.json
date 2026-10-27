@@ -1,0 +1,171 @@
+{
+  "version": "0.5.23",
+  "evidenceKind": "actual Android emulator screenshots and sanitized synthetic fixture state",
+  "files": [
+    {
+      "file": "capture-draft-restored.png",
+      "bytes": 140645,
+      "sha256": "95b30023aef987820c096a7e83cc635a4f2ca821cd7bd8e2fd139720ffa1709a"
+    },
+    {
+      "file": "capture-draft-restored.xml",
+      "bytes": 17326,
+      "sha256": "af70fca4b35d36c3c2baab15f573b79d72e915254a16f1277731b91fa817d5ee"
+    },
+    {
+      "file": "library-dark-320-font2.png",
+      "bytes": 143005,
+      "sha256": "81b2f1edcd33aa1dedee06a467fad29d7556dd4927cd0ffcba39206e7a218bcb"
+    },
+    {
+      "file": "library-dark-320-font2.xml",
+      "bytes": 24783,
+      "sha256": "6656d6397cfdadafc5bd303dacdc34d3eaa2f83dd278ce50f65f82a2348eabd6"
+    },
+    {
+      "file": "library-light-360.png",
+      "bytes": 166338,
+      "sha256": "289012a49bf7a1f66ca7540795ff49ca15113beba1d7d9cdc73b16a5dc0e9aeb"
+    },
+    {
+      "file": "library-light-360.xml",
+      "bytes": 28007,
+      "sha256": "d9ddbace6235e358a2e6e9e129c893b880457e1f490be7d3b7a5c3f8b8ad1c39"
+    },
+    {
+      "file": "link-list-after-return.png",
+      "bytes": 170414,
+      "sha256": "d097e0cddbcff34227a119e4a1c30c1a0b1fb1bacbb2204b242185681a0773e0"
+    },
+    {
+      "file": "link-list-after-return.xml",
+      "bytes": 29562,
+      "sha256": "9e92a717542da166e3acd3a209d3d0e717e6cd5f5f076b710eeb80b02c1e972c"
+    },
+    {
+      "file": "link-list-before-return.png",
+      "bytes": 170414,
+      "sha256": "d097e0cddbcff34227a119e4a1c30c1a0b1fb1bacbb2204b242185681a0773e0"
+    },
+    {
+      "file": "link-list-before-return.xml",
+      "bytes": 29562,
+      "sha256": "9e92a717542da166e3acd3a209d3d0e717e6cd5f5f076b710eeb80b02c1e972c"
+    },
+    {
+      "file": "memo-draft-restored.png",
+      "bytes": 135352,
+      "sha256": "ee25484d180957f466cd602f63c42252945804a69cb70bb3de452180dc56c589"
+    },
+    {
+      "file": "memo-draft-restored.xml",
+      "bytes": 10440,
+      "sha256": "856aa4752cab05f6ddae45e216e63fc9b1f069eead076cd0ac7d4ca0d5402d0b"
+    },
+    {
+      "file": "native-summary.json",
+      "bytes": 2745,
+      "sha256": "09a9d6259281c5432b2318105ca59c5f3150270d72be2428551ccc3d369314ef"
+    },
+    {
+      "file": "production-restored-login.png",
+      "bytes": 123937,
+      "sha256": "6741f28a3a6627973e8603fa8b43202672070d61d5f230a9182adabfb429355e"
+    },
+    {
+      "file": "production-restored-login.xml",
+      "bytes": 8340,
+      "sha256": "05fcfdacb9200f213fc39b4fda02072d978e80026e9acde133ddf4441ad96215"
+    },
+    {
+      "file": "reader-code-360.png",
+      "bytes": 236771,
+      "sha256": "710741f8a15117753e51dfa8a1e885c615280b4d415446a1d7b84b3a7feb889f"
+    },
+    {
+      "file": "reader-code-360.xml",
+      "bytes": 27967,
+      "sha256": "8260f244f7605f74c8cf3408c845425092d1feef4f6551d41e00f4b9780a4e2c"
+    },
+    {
+      "file": "reader-dark-320-font2.png",
+      "bytes": 258342,
+      "sha256": "559585c79411da2c1cbc9d3149805a4b76ee4635caa9e35c41e3e83a7c49397d"
+    },
+    {
+      "file": "reader-dark-320-font2.xml",
+      "bytes": 18357,
+      "sha256": "0e16b8536b6bd185168b5f98a43a0eca88dd66bdca08855f99ef25644ae8cc41"
+    },
+    {
+      "file": "reader-focus-360.png",
+      "bytes": 235147,
+      "sha256": "40a35a7f4b0a12a184c4467cc2c94a6f06cf15df18282ee28e76e6ad7a14223b"
+    },
+    {
+      "file": "reader-focus-360.xml",
+      "bytes": 23236,
+      "sha256": "4cff78f7be7dbb39a4dd02c090f7eaa3093b0d595864c9857603e89d6b6fb9a2"
+    },
+    {
+      "file": "reader-plain-360.png",
+      "bytes": 244839,
+      "sha256": "cd9934f7c6c00e83bcb89ae78eabc28e531498f34c2014018055699782b11f55"
+    },
+    {
+      "file": "reader-plain-360.xml",
+      "bytes": 27219,
+      "sha256": "0a209ab8d53c6dda680dca7ecfe47beeb332cc165c7eee96eac472910ac55e3a"
+    },
+    {
+      "file": "reader-publication-360.png",
+      "bytes": 315032,
+      "sha256": "b8f511dd9657829c93c139d19c4caa3a96f2d6fb079e4ee26777dfa2b7dd5161"
+    },
+    {
+      "file": "reader-publication-360.xml",
+      "bytes": 27219,
+      "sha256": "72428d2e797aad3fa8a7ee6b964fe4c35b488f6e1634b60d6e5ed3370d565bbb"
+    },
+    {
+      "file": "reader-tools-360.png",
+      "bytes": 116785,
+      "sha256": "b4ab7f131445afbed2dd980a4283a403f722099970f358789447b2d411bd29cc"
+    },
+    {
+      "file": "reader-tools-360.xml",
+      "bytes": 37281,
+      "sha256": "dd304aae694d27171688838c1b6d3d7216146682f9719a35e260936f0a104c32"
+    },
+    {
+      "file": "reader-tools-dark-font2.png",
+      "bytes": 129019,
+      "sha256": "ceb4bfc9bcdd5ea08cd918c529abfc133353e10d3f965d81f38b9732222dc639"
+    },
+    {
+      "file": "reader-tools-dark-font2.xml",
+      "bytes": 25693,
+      "sha256": "2c56572058e6815357082784b65d8a02aee81f70d3f16112e45391ab10ac47a7"
+    },
+    {
+      "file": "saved-translation-warning.png",
+      "bytes": 194625,
+      "sha256": "56c6894425de38dd5870d37e891982bb5c55b9b3da4c754a39f8213e052ada11"
+    },
+    {
+      "file": "saved-translation-warning.xml",
+      "bytes": 30437,
+      "sha256": "57c61d926a6c0ed6579402fb7f960c5911f7eeef51fe8068b8a91cb71904d4be"
+    },
+    {
+      "file": "synthetic-state-events.json",
+      "bytes": 9548,
+      "sha256": "22de5320a223859c4966350fdce3f38b98057f2efb242bc6377506cb466cc33e"
+    },
+    {
+      "file": "verification.json",
+      "bytes": 3177,
+      "sha256": "e9d56d092410551de3ace6ef69007faee6b8a869af8fd27777be96004d9945fb"
+    }
+  ]
+}

@@ -1,0 +1,391 @@
+[
+  {
+    "at": "10-27 08:14:08.724",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_READY",
+    "state": {
+      "records": 47,
+      "storedH1Preserved": true,
+      "originalCodePreserved": true,
+      "networkConnected": false
+    }
+  },
+  {
+    "at": "10-27 08:14:12.406",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": false,
+        "Pretendard-SemiBold": false,
+        "MaruBuri-Regular": false,
+        "MaruBuri-Bold": false
+      },
+      "positions": {},
+      "font": "pretendard",
+      "size": 17,
+      "lineHeight": 1.65,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:14:13.968",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "positions": {},
+      "font": "pretendard",
+      "size": 17,
+      "lineHeight": 1.65,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:16:04.843",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "positions": {},
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:16:30.295",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "positions": {
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:16:57.110",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:16:58.339",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "882.6666870117188",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:16:59.491",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:18:00.416",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_READY",
+    "state": {
+      "records": 47,
+      "storedH1Preserved": true,
+      "originalCodePreserved": true,
+      "networkConnected": false
+    }
+  },
+  {
+    "at": "10-27 08:18:01.741",
+    "pid": 3446,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:18:56.205",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_READY",
+    "state": {
+      "records": 47,
+      "storedH1Preserved": true,
+      "originalCodePreserved": true,
+      "networkConnected": false
+    }
+  },
+  {
+    "at": "10-27 08:18:59.629",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": false,
+        "Pretendard-SemiBold": false,
+        "MaruBuri-Regular": false,
+        "MaruBuri-Bold": false
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:19:01.211",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:23:53.388",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_READY",
+    "state": {
+      "records": 47,
+      "storedH1Preserved": true,
+      "originalCodePreserved": true,
+      "networkConnected": false
+    }
+  },
+  {
+    "at": "10-27 08:23:54.658",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "506.6666564941406"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:25:52.812",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "41"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:25:52.982",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "41"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:25:53.957",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "0"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  },
+  {
+    "at": "10-27 08:25:54.051",
+    "pid": 4244,
+    "event": "MYKEEP_EDITORIAL_0523_QA_STATE",
+    "state": {
+      "fonts": {
+        "Pretendard-Regular": true,
+        "Pretendard-SemiBold": true,
+        "MaruBuri-Regular": true,
+        "MaruBuri-Bold": true
+      },
+      "filter": "link",
+      "positions": {
+        "setting:reading:library:link:desc:list": "1014.3333129882812",
+        "setting:reading:qa-editorial-long": "0"
+      },
+      "font": "maruBuri",
+      "size": 18,
+      "lineHeight": 1.7,
+      "theme": "system",
+      "layout": "list",
+      "records": 47
+    }
+  }
+]
