@@ -30,6 +30,8 @@ Android API35 가상 기기에서 0.5.23 위에 업데이트 설치하고 Google
 - [다운로드 페이지](https://mykeep-download.ydsensei.chatgpt.site)
 - [비공개 Drive APK](https://drive.google.com/file/d/1DT3gfn_sh4CrKvUUXnDnGeCHJYsa37Xn/view?usp=drivesdk)
 
-Drive 파일명·용량·소유자 전용 권한을 다시 읽어 확인했다. 원격 체크섬은 커넥터에서 반환하지 않아 로컬 SHA-256 검증과 구분한다. 페이지 접근과 Drive 접근은 각각 기존 계정을 사용한다. 앱 삭제 없이 업데이트로 설치한다.
+최초 전달 때 Drive 파일명·용량·소유자 전용 권한을 확인했다. 이후 2026-10-29 사용자 요청으로 페이지에서 APK를 직접 내려받도록 변경했다. 페이지와 APK는 같은 소유자 전용 ChatGPT 로그인을 사용하며 Drive 이동이 필요 없다. 기존 Drive 사본은 보존한다. 앱 삭제 없이 업데이트로 설치한다.
+
+직접 다운로드 경로에서 APK 전체 **57,025,885바이트**를 받아 로컬 SHA-256과 일치함을 확인했다. 이어받기는 HTTP 206, 인증 없는 요청은 HTTP 401이었다. APK 내용과 서명은 변경하지 않았다. 이 검사는 서비스 전송 검증이며 실제 휴대폰 설치 검증은 아니다. 근거: [직접 다운로드 검증](mykeep-0524/direct-download.json).
 
 근거: [APK 검증](mykeep-0524/verification.json), [가상 기기 검증 범위](mykeep-0524/native-summary.json), [화면·구조 파일 해시](mykeep-0524/manifest.json).
