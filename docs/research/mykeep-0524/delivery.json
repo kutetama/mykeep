@@ -1,0 +1,24 @@
+{
+  "version": "0.5.24",
+  "apkFileId": "1DT3gfn_sh4CrKvUUXnDnGeCHJYsa37Xn",
+  "apkBytes": 57025885,
+  "apkShared": false,
+  "localSha256": "80a8f36dcc60cec6a5ad3f9de032f0bddf18d6d20690fe0d1eb8a50306c50763",
+  "remoteChecksumReturned": false,
+  "siteSourceCommit": "76176150e11ca65b283583b2e1355094f5439ac8",
+  "siteDeployment": {
+    "id": "appgdep_6ae28eaec4e0819196077edfdad9abad",
+    "project_id": "appgprj_6ae0d5adb19881919ef7226ad7a856e7",
+    "title": "mykeep 다운로드",
+    "version_id": "appgprj_6ae0d5adb19881919ef7226ad7a856e7~appgver_c9fe5ba59e6c81919488bf3366e227e5",
+    "type": "publish",
+    "status": "succeeded",
+    "url": "https://mykeep-download.ydsensei.chatgpt.site",
+    "has_mcp": false,
+    "screenshot_asset_pointer": null,
+    "provider_deployment_id": "site---6ae0d5adb19881919ef7226ad7a856e7",
+    "failure_message": null,
+    "env_set_revision": 0,
+    "updated_at": "2026-10-29T00:09:31.475030+00:00"
+  }
+}

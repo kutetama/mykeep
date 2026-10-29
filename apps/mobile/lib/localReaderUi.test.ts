@@ -75,6 +75,13 @@ vi.mock("./readerFontContext", () => ({
   useReaderFontStatus: () => ({ loaded: mock.fontsLoaded, error: false }),
 }));
 vi.mock("react-native", () => ({
+  Animated: {
+    Value: class {
+      setValue = vi.fn();
+      stopAnimation = vi.fn();
+    },
+    View: (p: Props) => createElement("div", null, p.children),
+  },
   useWindowDimensions: () => ({ width: 360, height: 800, fontScale: 1 }),
   View: (p: Props) => createElement("div", null, p.children),
   ScrollView: (p: Props) => createElement("div", null, p.children),
@@ -179,6 +186,7 @@ vi.mock("@/components/local/LocalUI", () => ({
     ),
 }));
 vi.mock("lucide-react-native", () => ({
+  Check: () => null,
   Archive: () => null,
   Bookmark: () => null,
   ChevronRight: () => null,
@@ -257,6 +265,8 @@ vi.mock("@/lib/localFirst/native", () => ({
   processLocalQueue: async () => mock.queue(),
   translateLocalRecord: mock.translate,
 }));
+vi.mock("./useReducedMotion", () => ({ useReducedMotion: () => true }));
+import { dismissSaveFeedback } from "./localFirst/saveFeedback";
 import Reader from "../app/local/[id]";
 beforeEach(() => {
   mock.record = {
@@ -311,6 +321,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  dismissSaveFeedback();
   vi.useRealTimers();
 });
 const scrollEvent = (y: number) => ({ nativeEvent: { contentOffset: { y } } });
@@ -380,10 +391,14 @@ it("hides only duplicate display titles in both versions while keeping saved bod
   };
   const saved = structuredClone(mock.record);
   render(createElement(Reader));
+  const mountedBody = screen.getByTestId("body");
+  const initialOffset = mock.scroll.contentOffset;
   expect(screen.getByTestId("body").textContent).toBe(
     "\nOriginal prose\n\n```ts\nconst n = 1;\n```",
   );
   fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByTestId("body")).toBe(mountedBody);
+  expect(mock.scroll.contentOffset).toBe(initialOffset);
   expect(screen.getByTestId("body").textContent).toBe(
     "\n번역 본문\n\n```ts\nconst n = 1;\n```",
   );
@@ -681,6 +696,7 @@ it("keeps an editing draft across navigation and favourites, then saves only its
     "Keep this draft",
   );
   fireEvent.click(screen.getByText("수정 저장"));
+  expect(screen.getByText("수정 내용을 이 기기에 저장했습니다.")).toBeTruthy();
   expect(mock.edit).toHaveBeenLastCalledWith(mock.record, {
     note: "Keep this draft",
   });

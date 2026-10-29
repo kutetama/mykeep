@@ -1,0 +1,72 @@
+[
+  {
+    "file": "production-login.png",
+    "sha256": "44ffddb7f83f03dc86b81101e40f692d123457e126686319cc7fef0e5da66d6a",
+    "bytes": 124133
+  },
+  {
+    "file": "production-login.xml",
+    "sha256": "658b0839ee84a6b041c737c3f3ca9928d4405faccaa0b1647f24e9beed29a82d",
+    "bytes": 8338
+  },
+  {
+    "file": "reader-original.png",
+    "sha256": "cfcd0cd65f3057be65197d436e121c636612ac2845666f7ecd94404543ab6c91",
+    "bytes": 267362
+  },
+  {
+    "file": "reader-original.xml",
+    "sha256": "52e9ee7b4c47f5ba4da69d5af3c9dd8e1cc5f473d35651dcbf9acdc505ea81f8",
+    "bytes": 29963
+  },
+  {
+    "file": "reader-translated.png",
+    "sha256": "9fd53802c5d6e4648d32a4ed4d577b3470e84096dc3ab4e33e25c4eb4bfbbbac",
+    "bytes": 203763
+  },
+  {
+    "file": "reader-translated.xml",
+    "sha256": "d3faebf852a7d015b2cea6ef91904313236d65d4ca0c311bcba38de986d13f3c",
+    "bytes": 30805
+  },
+  {
+    "file": "save-feedback.png",
+    "sha256": "ad5eb4719b45769201f0ffda6aae6f752b516fd4c945996811ffd7ef6c97b93f",
+    "bytes": 204041
+  },
+  {
+    "file": "save-feedback.xml",
+    "sha256": "b742cb341bce45fe96826d80eed44b8b200cdbfcb4184229fa46adc15fae20b8",
+    "bytes": 34174
+  },
+  {
+    "file": "reduced-motion.png",
+    "sha256": "2b04e3557dea589425b365faa7dcd8a075f34c7d66f3ca77ba65847fd0801d61",
+    "bytes": 267833
+  },
+  {
+    "file": "reduced-motion.xml",
+    "sha256": "9f0f2b0d842a609712112a58bf5b15fe92b51cca3a60904270f066c2eb123f84",
+    "bytes": 29962
+  },
+  {
+    "file": "production-restored.png",
+    "sha256": "b795f43e6743e41939d21c735e771f86851b29f5c9da5963c659600ec815345b",
+    "bytes": 123680
+  },
+  {
+    "file": "production-restored.xml",
+    "sha256": "658b0839ee84a6b041c737c3f3ca9928d4405faccaa0b1647f24e9beed29a82d",
+    "bytes": 8338
+  },
+  {
+    "file": "back-library.png",
+    "sha256": "3e319ea4b94ca5f772405c5aafe6305003f95892b662667a2ccc22d5947db206",
+    "bytes": 208123
+  },
+  {
+    "file": "back-library.xml",
+    "sha256": "84e0cfc66767d98c0085031a3f4ec41e43d7dc9e52aaa4fc3a7ffd6378fc4113",
+    "bytes": 30898
+  }
+]

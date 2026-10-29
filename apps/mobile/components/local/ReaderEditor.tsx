@@ -25,6 +25,7 @@ import {
 import type { ReaderDraft } from "@/lib/localFirst/readerDraft";
 import { returnToLocalLibrary } from "@/lib/localFirst/navigation";
 import { IconButton } from "./LocalUI";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 // Keep per-keystroke draft subscriptions out of the large article renderer.
 export function ReaderDraftResume({
@@ -51,6 +52,7 @@ export function ReaderEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const reducedMotion = useReducedMotion();
   const [session] = useState(() => {
     let draft = newReaderDraft(record);
     let error = "";
@@ -159,7 +161,11 @@ export function ReaderEditor({
     );
   }
   return (
-    <Modal visible animationType="slide" onRequestClose={() => close(true)}>
+    <Modal
+      visible
+      animationType={reducedMotion ? "none" : "slide"}
+      onRequestClose={() => close(true)}
+    >
       <SafeAreaView className="flex-1 bg-background">
         <View className="min-h-16 flex-row items-center gap-2 px-4">
           <Text

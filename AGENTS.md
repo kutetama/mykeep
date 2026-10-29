@@ -2,12 +2,13 @@
 
 This document provides context about the Karakeep project for the different agents.
 
-## mykeep mobile build policy (user instruction, 2026-10-25)
+## mykeep mobile build policy (user instruction, updated 2026-10-29)
 
-- Accumulate mobile improvements and run appropriate source-level tests, type checks, and lint checks between builds.
-- Build APKs only when the user explicitly instructs a build or release. This includes production candidates and QA-only APKs; do not automatically rebuild after each change.
-- Do not sign, package, publish, or promote new app binaries before that instruction. The user decides when enough improvements have accumulated.
-- When verification needs a newly built binary, record it as pending for the next requested build. Do not repeatedly ask for build permission during ordinary improvement work.
+- The user now requests continuing APK builds automatically. This supersedes the 2026-10-25 instruction to wait for a separate build request.
+- After a meaningful batch of mobile improvements is complete and appropriate tests, type checks and lint pass, build and verify a signed APK without asking for another build instruction. Do not rebuild on every intermediate edit or when app source has not changed.
+- Candidate and QA-only APKs are authorized as part of verification. Preserve the existing application ID and signing key; do not uninstall or erase the user's phone data. Use the emulator for agent-driven device checks.
+- Publish a verified release through the existing private Google Drive delivery and update the existing mykeep download page (version, filename, size, checksum, release notes and link together). Preserve audience and earlier versioned releases; never revive the retired notebook server.
+- Report concrete build or validation failures rather than publishing an unverified artifact. APK automation is part of requested development work, not a recurring background schedule.
 
 ## Legacy local server retirement (user instruction, 2026-10-26)
 

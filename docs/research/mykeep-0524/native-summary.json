@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-29",
+  "device": "Android API 35 emulator-5554",
+  "viewport": {
+    "widthDp": 390,
+    "fontScale": 1,
+    "theme": "light"
+  },
+  "fixture": {
+    "realAccount": false,
+    "syntheticRecords": 47,
+    "networkConnected": false,
+    "driveEnabled": false,
+    "aiProvider": "none"
+  },
+  "updateInstall": true,
+  "readerOriginalAndTranslation": true,
+  "saveFeedback": true,
+  "reducedMotionLive": true,
+  "reducedMotionSequence": [
+    true,
+    false,
+    true,
+    false
+  ],
+  "backToLibrary": true,
+  "productionRestored": true,
+  "syntheticDataCleared": true,
+  "emulatorSettingsRestored": true,
+  "noFatalException": true,
+  "parity": {
+    "nativeFiles": 1072,
+    "sourceFiles": 24,
+    "fonts": 4
+  },
+  "limits": [
+    "No physical phone or frame-rate measurement",
+    "No real Google/Drive/AI integration revalidation",
+    "Incoming Android OS share flow remains unverified",
+    "Native save check used the existing synthetic memo; attempted keyboard editing was interrupted by the emulator stylus tutorial and is not claimed"
+  ]
+}

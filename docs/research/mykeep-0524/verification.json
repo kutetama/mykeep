@@ -1,0 +1,40 @@
+{
+  "version": "0.5.24",
+  "versionCode": 37,
+  "sourceCommit": "bd5944c4f31c75e2d47c08197f89943635ee162c",
+  "sha256": "80a8f36dcc60cec6a5ad3f9de032f0bddf18d6d20690fe0d1eb8a50306c50763",
+  "bytes": 57025885,
+  "sameSigningCertificate": true,
+  "signatureV2V3": true,
+  "packageAndAbiVerified": true,
+  "noDebugOrMicrophone": true,
+  "qaMarkersAbsent": true,
+  "sourceFilesChecked": 59,
+  "runtimeMatchesSourceCommit": true,
+  "bundledFonts": [
+    {
+      "file": "Pretendard-Regular.otf",
+      "entry": "res/WQ.otf",
+      "bytes": 1574352,
+      "sha256": "3ffbacde6ab8411f1d2db54bb9b1f0b3ee2a738932033722cf0388c06aed1c93"
+    },
+    {
+      "file": "Pretendard-SemiBold.otf",
+      "entry": "res/HH.otf",
+      "bytes": 1583704,
+      "sha256": "c89bc43027dc7cde5726e96223376f8eec09302b2fc1f8147fd5b57cfc376118"
+    },
+    {
+      "file": "MaruBuri-Regular.otf",
+      "entry": "res/VK.otf",
+      "bytes": 642936,
+      "sha256": "79451e27328ba230b6b39ab41ac039390fce3de41be2a3f745d5eb8b24f35b90"
+    },
+    {
+      "file": "MaruBuri-Bold.otf",
+      "entry": "res/lm.otf",
+      "bytes": 688436,
+      "sha256": "8226dcc1e975ba48d8b34cc97417e26712a5a5c3d25a8b18844d72c046d6f85b"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ import {
   readCaptureDraft,
 } from "@/lib/localFirst/captureDraft";
 import type { CaptureDraft } from "@/lib/localFirst/captureDraft";
+import { showSaveFeedback } from "@/lib/localFirst/saveFeedback";
 export default function LocalCapture() {
   const { shared, invalid } = useLocalSearchParams<{
     shared?: string;
@@ -162,6 +163,12 @@ export default function LocalCapture() {
         localGeneration() !== owner.generation
       )
         return;
+      showSaveFeedback(
+        record.id,
+        record.state === "pending"
+          ? "링크를 저장했습니다. 본문은 가져오는 중입니다."
+          : "이 기기에 저장했습니다.",
+      );
       router.replace({ pathname: "/local/[id]", params: { id: record.id } });
     } catch (e) {
       if (mounted.current)

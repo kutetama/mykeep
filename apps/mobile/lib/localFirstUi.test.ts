@@ -21,6 +21,7 @@ const mock = vi.hoisted(() => ({
   clear: vi.fn(),
   queue: vi.fn(),
   session: null as { id: string } | null | undefined,
+  feedback: vi.fn(),
 }));
 interface Props {
   children?: ReactNode;
@@ -111,11 +112,16 @@ vi.mock("@/lib/pendingCapture", () => ({
   getPendingCapture: () => mock.pendingPromise ?? Promise.resolve(mock.pending),
   clearPendingCapture: async () => mock.clear(),
 }));
+vi.mock("./useReducedMotion", () => ({ useReducedMotion: () => true }));
+vi.mock("./localFirst/saveFeedback", () => ({
+  showSaveFeedback: mock.feedback,
+}));
 import Capture from "../app/local/capture";
 import App from "../app/index";
 import Layout from "../app/local/_layout";
 beforeEach(() => {
   mock.replace.mockReset();
+  mock.feedback.mockReset();
   mock.create.mockReset();
   mock.clear.mockReset();
   mock.queue.mockReset();
@@ -258,6 +264,7 @@ it("does not reopen the reader after the user has already returned home during c
   resolve();
   await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
   expect(mock.replace).not.toHaveBeenCalled();
+  expect(mock.feedback).not.toHaveBeenCalled();
 });
 afterEach(cleanup);
 it("opens the device library without loading server authentication", async () => {
@@ -268,7 +275,7 @@ it("opens the device library without loading server authentication", async () =>
 });
 it("captures an Android shared URL inside the guarded layout and acknowledges after local save", async () => {
   mock.pending = "https://example.com/article";
-  mock.create.mockReturnValue({ id: "saved" });
+  mock.create.mockReturnValue({ id: "saved", state: "pending" });
   render(createElement(Capture));
   await waitFor(() =>
     expect(
@@ -293,6 +300,10 @@ it("captures an Android shared URL inside the guarded layout and acknowledges af
   );
   expect(mock.queue).toHaveBeenCalledOnce();
   expect(mock.clear).toHaveBeenCalledOnce();
+  expect(mock.feedback).toHaveBeenCalledWith(
+    "saved",
+    "링크를 저장했습니다. 본문은 가져오는 중입니다.",
+  );
 });
 
 it("lets a shared link be saved without starting body collection", async () => {
@@ -353,6 +364,7 @@ it("keeps the shared URL when local persistence fails", async () => {
   await waitFor(() => expect(screen.getByText("저장 공간 부족")).toBeTruthy());
   expect(mock.clear).not.toHaveBeenCalled();
   expect(mock.replace).not.toHaveBeenCalled();
+  expect(mock.feedback).not.toHaveBeenCalled();
 });
 
 it("guards every local route, including shared capture, until Google login is restored", () => {
