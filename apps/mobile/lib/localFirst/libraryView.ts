@@ -3,6 +3,8 @@ import { plainExcerpt, searchContext } from "./presentation";
 import { savedContentKind } from "./savedContent";
 
 export const LIBRARY_FILTERS = [
+  ["everything", "전체 글"],
+  // Keep the persisted legacy key for unread items and their scroll position.
   ["all", "안 읽은 글"],
   ["link", "링크만"],
   ["favourite", "즐겨찾기"],
@@ -11,7 +13,9 @@ export const LIBRARY_FILTERS = [
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number][0];
 
 export function libraryFilter(value: string | undefined): LibraryFilter {
-  return LIBRARY_FILTERS.find(([filter]) => filter === value)?.[0] ?? "all";
+  return (
+    LIBRARY_FILTERS.find(([filter]) => filter === value)?.[0] ?? "everything"
+  );
 }
 
 // Group by the saved date in the phone's timezone, never by publication date.

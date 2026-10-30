@@ -83,13 +83,15 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
     () =>
       searchLocal(records, "")
         .filter((r) =>
-          filter === "link"
-            ? isLinkOnly(r)
-            : filter === "favourite"
-              ? r.favourite
-              : filter === "archived"
-                ? r.archived
-                : !r.archived,
+          filter === "everything"
+            ? true
+            : filter === "link"
+              ? isLinkOnly(r)
+              : filter === "favourite"
+                ? r.favourite
+                : filter === "archived"
+                  ? r.archived
+                  : !r.archived,
         )
         .sort((a, b) =>
           settings.bookmarkSortOrder === "asc"
@@ -150,7 +152,7 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
         scrollEventThrottle={32}
         ListHeaderComponent={
           <View className="gap-4 pb-1 pt-5">
-            {!!continuing && filter === "all" && (
+            {!!continuing && (filter === "all" || filter === "everything") && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
@@ -217,32 +219,39 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
         ListEmptyComponent={
           <View className="flex-1 justify-center gap-3 py-16">
             <Text className="text-center text-xl font-semibold">
-              {filter === "all"
-                ? hasArchived
-                  ? "보관함의 글을 모두 읽었습니다"
-                  : "다시 읽고 싶은 글을 담아 보세요"
-                : filter === "link"
-                  ? "링크만 저장한 항목이 없습니다"
-                  : filter === "favourite"
-                    ? "즐겨찾기한 글이 없습니다"
-                    : "읽은 글이 없습니다"}
+              {filter === "everything"
+                ? "다시 읽고 싶은 글을 담아 보세요"
+                : filter === "all"
+                  ? hasArchived
+                    ? "보관함의 글을 모두 읽었습니다"
+                    : "다시 읽고 싶은 글을 담아 보세요"
+                  : filter === "link"
+                    ? "링크만 저장한 항목이 없습니다"
+                    : filter === "favourite"
+                      ? "즐겨찾기한 글이 없습니다"
+                      : "읽은 글이 없습니다"}
             </Text>
             <Text className="text-center text-muted-foreground">
-              {filter === "all"
-                ? hasArchived
-                  ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
-                  : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
-                : filter === "link"
-                  ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
-                  : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
+              {filter === "everything"
+                ? "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
+                : filter === "all"
+                  ? hasArchived
+                    ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
+                    : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
+                  : filter === "link"
+                    ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
+                    : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
             </Text>
             {filter === "all" && hasArchived ? (
               <Button variant="secondary" onPress={() => setFilter("archived")}>
                 <Text>읽은 글 보기</Text>
               </Button>
-            ) : filter !== "all" ? (
-              <Button variant="secondary" onPress={() => setFilter("all")}>
-                <Text>안 읽은 글 보기</Text>
+            ) : filter !== "everything" ? (
+              <Button
+                variant="secondary"
+                onPress={() => setFilter("everything")}
+              >
+                <Text>전체 글 보기</Text>
               </Button>
             ) : null}
           </View>

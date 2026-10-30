@@ -226,7 +226,7 @@ it("replaces the view session after logout and reactivation of the same account"
   act(() => store.activateLocalAccount(null));
   expect(
     screen
-      .getByRole("button", { name: "안 읽은 글" })
+      .getByRole("button", { name: "전체 글" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
   act(() => {

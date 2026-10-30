@@ -166,6 +166,8 @@ it("uses explicit saved dates and falls back safely for unknown filters/dates", 
     "2026년 10월 27일",
   );
   expect(libraryDay(Number.NaN)).toBe("저장일 확인 필요");
-  expect(libraryFilter("obsolete")).toBe("all");
+  expect(libraryFilter("obsolete")).toBe("everything");
+  expect(libraryFilter(undefined)).toBe("everything");
+  expect(libraryFilter("all")).toBe("all");
   expect(libraryFilter("link")).toBe("link");
 });
