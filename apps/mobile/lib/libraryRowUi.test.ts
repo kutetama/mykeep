@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LocalRecord } from "./localFirst/model";
-import { libraryDay, libraryFilter } from "./localFirst/libraryView";
+import {
+  libraryDay,
+  libraryFilter,
+  storedLibraryFilter,
+} from "./localFirst/libraryView";
 
 const mock = vi.hoisted(() => ({
   push: vi.fn(),
@@ -168,6 +172,9 @@ it("uses explicit saved dates and falls back safely for unknown filters/dates", 
   expect(libraryDay(Number.NaN)).toBe("저장일 확인 필요");
   expect(libraryFilter("obsolete")).toBe("everything");
   expect(libraryFilter(undefined)).toBe("everything");
-  expect(libraryFilter("all")).toBe("all");
+  expect(libraryFilter("all")).toBe("unread");
+  expect(libraryFilter("unread")).toBe("unread");
+  expect(storedLibraryFilter("unread")).toBe("all");
+  expect(storedLibraryFilter("everything")).toBe("everything");
   expect(libraryFilter("link")).toBe("link");
 });

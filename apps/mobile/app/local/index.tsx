@@ -31,6 +31,7 @@ import {
   LIBRARY_FILTERS,
   libraryDay,
   libraryFilter,
+  storedLibraryFilter,
 } from "@/lib/localFirst/libraryView";
 import type { LibraryFilter } from "@/lib/localFirst/libraryView";
 import { useLibraryPosition } from "@/lib/localFirst/libraryPosition";
@@ -58,7 +59,7 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
   );
   const account = localAccount();
   const generation = localGeneration();
-  const view = `${filter}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}`;
+  const view = `${storedLibraryFilter(filter)}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}`;
   const position = useLibraryPosition(view);
   function setFilter(value: LibraryFilter) {
     if (
@@ -70,7 +71,7 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
     position.pause();
     updateFilter(value);
     try {
-      setLocalSetting("libraryFilter", value);
+      setLocalSetting("libraryFilter", storedLibraryFilter(value));
     } catch {
       // Keep the filter usable even when this optional preference cannot save.
     }
@@ -108,6 +109,9 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
   const hasArchived = records.some(
     (record) => !record.deleted && record.archived,
   );
+  // Without any saved item every collection is empty, so offering another
+  // view would only lead to the same empty state.
+  const hasSaved = records.some((record) => !record.deleted);
   records.forEach((record) => {
     if (!record.deleted)
       counts.set(record.id, (counts.get(record.id) ?? 0) + 1);
@@ -152,37 +156,38 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
         scrollEventThrottle={32}
         ListHeaderComponent={
           <View className="gap-4 pb-1 pt-5">
-            {!!continuing && (filter === "all" || filter === "everything") && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
-                onPress={() => openLocalArticle(continuing)}
-                className="min-h-12 gap-2 border-b border-border pb-5 active:bg-muted"
-              >
-                <View className="flex-row items-center">
-                  <Text className="flex-1 text-sm text-muted-foreground">
-                    이어서 읽기
+            {!!continuing &&
+              (filter === "unread" || filter === "everything") && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
+                  onPress={() => openLocalArticle(continuing)}
+                  className="min-h-12 gap-2 border-b border-border pb-5 active:bg-muted"
+                >
+                  <View className="flex-row items-center">
+                    <Text className="flex-1 text-sm text-muted-foreground">
+                      이어서 읽기
+                    </Text>
+                    <LocalIcon icon={ChevronRight} size={18} />
+                  </View>
+                  <Text className="text-base font-medium" numberOfLines={2}>
+                    {continuing.title}
                   </Text>
-                  <LocalIcon icon={ChevronRight} size={18} />
-                </View>
-                <Text className="text-base font-medium" numberOfLines={2}>
-                  {continuing.title}
-                </Text>
-                <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
-                  <Text
-                    className="flex-1 text-xs text-muted-foreground"
-                    numberOfLines={1}
-                  >
-                    {sourceLabel(continuing)}
-                  </Text>
-                  <Text className="text-xs text-muted-foreground">
-                    {Number(lastPosition ?? 0) > 0
-                      ? "읽던 위치에서"
-                      : "최근 연 글"}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
+                  <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+                    <Text
+                      className="flex-1 text-xs text-muted-foreground"
+                      numberOfLines={1}
+                    >
+                      {sourceLabel(continuing)}
+                    </Text>
+                    <Text className="text-xs text-muted-foreground">
+                      {Number(lastPosition ?? 0) > 0
+                        ? "읽던 위치에서"
+                        : "최근 연 글"}
+                    </Text>
+                  </View>
+                </Pressable>
+              )}
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-xs text-muted-foreground">
                 {articles.length}개 ·{" "}
@@ -221,7 +226,7 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
             <Text className="text-center text-xl font-semibold">
               {filter === "everything"
                 ? "다시 읽고 싶은 글을 담아 보세요"
-                : filter === "all"
+                : filter === "unread"
                   ? hasArchived
                     ? "보관함의 글을 모두 읽었습니다"
                     : "다시 읽고 싶은 글을 담아 보세요"
@@ -234,7 +239,7 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
             <Text className="text-center text-muted-foreground">
               {filter === "everything"
                 ? "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
-                : filter === "all"
+                : filter === "unread"
                   ? hasArchived
                     ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
                     : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
@@ -242,11 +247,11 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
                     ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
                     : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
             </Text>
-            {filter === "all" && hasArchived ? (
+            {filter === "unread" && hasArchived ? (
               <Button variant="secondary" onPress={() => setFilter("archived")}>
                 <Text>읽은 글 보기</Text>
               </Button>
-            ) : filter !== "everything" ? (
+            ) : filter !== "everything" && hasSaved ? (
               <Button
                 variant="secondary"
                 onPress={() => setFilter("everything")}

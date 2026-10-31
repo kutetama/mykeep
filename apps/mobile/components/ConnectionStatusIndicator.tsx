@@ -11,7 +11,9 @@ export function ConnectionStatusIndicator() {
   }
 
   const label =
-    status === "device-offline" ? "오프라인" : "mykeep 서버에 연결하지 못했습니다";
+    status === "device-offline"
+      ? "오프라인"
+      : "mykeep 서버에 연결하지 못했습니다";
 
   return (
     <View

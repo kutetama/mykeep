@@ -245,6 +245,25 @@ it("keeps the legacy unread preference and restores the new all-items view after
   expect(screen.getAllByTestId("saved-row")).toHaveLength(3);
 });
 
+it("stores the unread view under its legacy key so earlier preferences keep working", () => {
+  render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "안 읽은 글" }));
+  expect(mock.localSettings.get("account-a:libraryFilter")).toBe("all");
+  fireEvent.click(screen.getByRole("button", { name: "전체 글" }));
+  expect(mock.localSettings.get("account-a:libraryFilter")).toBe("everything");
+});
+
+it.each(["all", "link", "favourite", "archived"])(
+  "offers no other view from an empty %s collection when nothing is saved",
+  (stored) => {
+    mock.records = [];
+    mock.localSettings.set("account-a:libraryFilter", stored);
+    render(createElement(Library));
+    expect(screen.queryByRole("button", { name: "전체 글 보기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "읽은 글 보기" })).toBeNull();
+  },
+);
+
 it("lets users browse by saved content without first inventing a search query", () => {
   render(createElement(Search));
   expect(
