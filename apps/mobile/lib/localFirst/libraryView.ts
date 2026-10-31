@@ -4,18 +4,27 @@ import { savedContentKind } from "./savedContent";
 
 export const LIBRARY_FILTERS = [
   ["everything", "전체 글"],
-  // Keep the persisted legacy key for unread items and their scroll position.
-  ["all", "안 읽은 글"],
+  ["unread", "안 읽은 글"],
   ["link", "링크만"],
   ["favourite", "즐겨찾기"],
   ["archived", "읽은 글"],
 ] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number][0];
 
+// Before 0.5.25 the unread view was stored as "all". Translate only at the
+// storage boundary so code never reads "all" as "everything", while saved
+// preferences and per-view scroll positions keep their existing keys.
+const LEGACY_UNREAD = "all";
+
 export function libraryFilter(value: string | undefined): LibraryFilter {
+  if (value === LEGACY_UNREAD) return "unread";
   return (
     LIBRARY_FILTERS.find(([filter]) => filter === value)?.[0] ?? "everything"
   );
+}
+
+export function storedLibraryFilter(filter: LibraryFilter): string {
+  return filter === "unread" ? LEGACY_UNREAD : filter;
 }
 
 // Group by the saved date in the phone's timezone, never by publication date.
