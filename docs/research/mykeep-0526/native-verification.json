@@ -1,0 +1,25 @@
+{
+  "device": "Android API35 emulator-5554",
+  "isolatedSyntheticOfflineAccount": true,
+  "previousToNewUpdateAccepted": true,
+  "readerLabelCreationAndApply": true,
+  "labelGroupNavigation": true,
+  "labelsAndGroupRestoredAfterRestart": true,
+  "captureLabelAndLinkOnlyDraftRestored": true,
+  "captureLinkOnlyWithLabelSaved": true,
+  "existingFontPreferencesPreserved": true,
+  "allFourBundledFontsLoaded": true,
+  "androidKeyboardSheetVerified": true,
+  "light390dpAndDark320dpFont1_3Inspected": true,
+  "noFatalException": true,
+  "productionSha256": "c12cb9a969ed4f4de5a1680bbbb37188bf72cfd72eea8325618dd008e7acebb1",
+  "testedQaSha256": "c967d914644a5e3e644f0a004eefc235a75e81169a7fff1b22db34db8efcbf69",
+  "exactQaBundle": true,
+  "productionFilesMatch": 1222,
+  "qaDomExportUsesFixtureAssets": true,
+  "limitations": [
+    "No physical phone installation",
+    "No live Google, Drive or AI calls",
+    "Native QA uses an isolated entry and synthetic account; production candidate excludes fixture"
+  ]
+}

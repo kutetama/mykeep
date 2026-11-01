@@ -18,6 +18,7 @@ import * as savedContent from "./localFirst/savedContent";
 import * as imageRemoval from "./localFirst/imageRemoval";
 import * as presentation from "./localFirst/presentation";
 import * as libraryView from "./localFirst/libraryView";
+import * as labels from "./localFirst/labels";
 
 const require = createRequire(resolve("package.json"));
 const presetRequire = createRequire(require.resolve("babel-preset-expo"));
@@ -97,6 +98,7 @@ beforeEach(() => {
     evaluate(compiledLibrary, {
       ...react,
       "react-native": {
+        Keyboard: { dismiss: () => undefined },
         View: wrapper,
         Pressable: button,
         FlatList: (p: {
@@ -125,7 +127,16 @@ beforeEach(() => {
               : p.ListEmptyComponent,
           ),
       },
-      "expo-router": { router: { push: () => undefined } },
+      "expo-router": {
+        router: { push: () => undefined },
+        useLocalSearchParams: () => ({}),
+      },
+      "@/components/ui/Input": { Input: wrapper },
+      "@/lib/localFirst/labels": labels,
+      "@/components/local/Labels": {
+        LocalSheet: wrapper,
+        LabelGroupSheet: () => null,
+      },
       "lucide-react-native": {
         ChevronRight: () => null,
         Plus: () => null,
@@ -210,8 +221,9 @@ it("replaces account-bound filter and position state after compiler-enabled A to
   expect(screen.getByTestId("library-offset").getAttribute("data-offset")).toBe(
     "240",
   );
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
-  expect(store.localSetting("libraryFilter")).toBe("archived");
+  expect(store.localSetting("libraryReadState")).toBe("read");
   act(() => store.activateLocalAccount("account-a"));
   expect(
     screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
@@ -234,6 +246,7 @@ it("replaces the view session after logout and reactivation of the same account"
     store.setLocalSetting("libraryFilter", "archived");
     store.setLocalSetting("reading:library:archived:desc:list", "400");
   });
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   expect(
     screen
       .getByRole("button", { name: "읽은 글" })

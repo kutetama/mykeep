@@ -21,18 +21,28 @@ import { TranslationTaskStatus } from "./TranslationTaskStatus";
 export function LocalIcon({
   icon: Icon,
   active = false,
+  onPrimary = false,
   size = 22,
 }: {
   icon: LucideIcon;
   active?: boolean;
+  onPrimary?: boolean;
   size?: number;
 }) {
-  const { colors } = useColorScheme();
+  const { colors, isDarkColorScheme } = useColorScheme();
   return (
     <Icon
       size={size}
       strokeWidth={1.8}
-      color={active ? colors.primary : colors.foreground}
+      color={
+        onPrimary
+          ? isDarkColorScheme
+            ? colors.background
+            : "#ffffff"
+          : active
+            ? colors.primary
+            : colors.foreground
+      }
     />
   );
 }
@@ -120,12 +130,12 @@ export function LocalFilter({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      className="min-h-12 min-w-12 items-center justify-center px-3 py-2 active:bg-muted"
+      className={`min-h-12 min-w-12 items-center justify-center rounded-full px-3 py-2 active:bg-muted ${selected ? "bg-secondary" : ""}`}
     >
       <Text
         className={
           selected
-            ? "text-[15px] font-semibold leading-6 text-primary underline"
+            ? "text-[15px] font-semibold leading-6 text-primary"
             : "text-[15px] leading-6 text-muted-foreground"
         }
       >

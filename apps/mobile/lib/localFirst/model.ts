@@ -65,6 +65,20 @@ export const localRecordSchema = z.object({
 });
 export type LocalRecord = z.infer<typeof localRecordSchema>;
 export type CaptureMode = NonNullable<LocalRecord["captureMode"]>;
+export function normalizeLocalTags(tags: string[], limit = 100): string[] {
+  const unique = new Map<string, string>();
+  for (const value of tags) {
+    const name = value.normalize("NFKC").trim().replace(/\s+/g, " ");
+    if (!name) continue;
+    if (name.length > 200)
+      throw new Error("라벨 이름은 200자 이내여야 합니다.");
+    const key = name.toLowerCase();
+    if (!unique.has(key)) unique.set(key, name);
+  }
+  if (unique.size > limit)
+    throw new Error("한 글에는 라벨을 100개까지 붙일 수 있습니다.");
+  return [...unique.values()];
+}
 export type RecordFields = Omit<
   LocalRecord,
   "schema" | "id" | "revision" | "ancestors" | "updatedAt" | "createdAt"

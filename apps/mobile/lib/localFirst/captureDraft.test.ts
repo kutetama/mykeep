@@ -18,6 +18,21 @@ it("restores only a supported bounded draft, including the user's capture choice
   expect(readCaptureDraft(JSON.stringify(draft))).toEqual(draft);
 });
 
+it("retains labels with a capture draft and recovers URL/note when labels are malformed", () => {
+  const draft = {
+    version: 1,
+    url: "https://example.test/labels",
+    note: "메모",
+    captureMode: "link",
+    labels: ["디자인", "개발"],
+  };
+  expect(readCaptureDraft(JSON.stringify(draft))).toEqual(draft);
+  const { labels: _labels, ...legacy } = draft;
+  expect(
+    readCaptureDraft(JSON.stringify({ ...draft, labels: [null] })),
+  ).toEqual(legacy);
+});
+
 it.each([
   undefined,
   "",

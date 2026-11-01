@@ -28,7 +28,15 @@ interface Props {
   className?: string;
   style?: CSSProperties;
 }
+vi.mock("@/components/local/Labels", () => ({
+  RecordLabels: () => null,
+  ConnectedLabelEditor: () => null,
+  LabelGroupSheet: () => null,
+  LocalSheet: (p: { children?: ReactNode }) =>
+    createElement("div", null, p.children),
+}));
 vi.mock("react-native", () => ({
+  Keyboard: { dismiss: vi.fn() },
   Platform: { OS: "android" },
   Image: () => null,
   View: (p: Props) => createElement("div", null, p.children),
@@ -75,7 +83,10 @@ vi.mock("@react-native-community/slider", () => ({
         p.onSlidingComplete?.(Number(e.target.value)),
     }),
 }));
-vi.mock("expo-router", () => ({ router: { push: mock.push } }));
+vi.mock("expo-router", () => ({
+  router: { push: mock.push },
+  useLocalSearchParams: () => ({}),
+}));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: mock.open }));
 vi.mock("@/components/local/LocalUI", () => ({
   LocalScreen: (p: Props) => createElement("div", null, p.children),
@@ -86,6 +97,12 @@ vi.mock("@/components/local/LocalUI", () => ({
     createElement("button", { onClick: p.onPress }, p.label),
 }));
 vi.mock("lucide-react-native", () => ({
+  Layers: () => null,
+  SlidersHorizontal: () => null,
+  ChevronDown: () => null,
+  FileText: () => null,
+  Link: () => null,
+
   ArrowUp: () => null,
   Plus: () => null,
   Search: () => null,
@@ -398,10 +415,10 @@ it("derives preset selection from restored typography and returns to custom afte
     useSettings.getState().settings.settings.readerLineHeight,
   ).toBeUndefined();
   expect(screen.getByLabelText("본문 글자 크기").getAttribute("value")).toBe(
-    "17",
+    "20",
   );
   expect(screen.getByLabelText("본문 줄 간격").getAttribute("value")).toBe(
-    "1.65",
+    "1.85",
   );
   expect(screen.getByText(/직접 설정 ·/)).toBeTruthy();
 });

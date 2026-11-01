@@ -33,8 +33,8 @@ export default function LocalPreferences({
   const [showFontLicenses, setShowFontLicenses] = useState(false);
   const fonts = useReaderFontStatus();
   const selectedPreset = selectedReadingPreset(settings);
-  const previewSize = settings.readerFontSize ?? 17;
-  const previewLineHeight = previewSize * (settings.readerLineHeight ?? 1.65);
+  const previewSize = settings.readerFontSize ?? 20;
+  const previewLineHeight = previewSize * (settings.readerLineHeight ?? 1.85);
   const previewTypography = readerTypography(previewSize, previewLineHeight);
   function save(patch: Partial<Settings>) {
     void setSettings({ ...settings, ...patch })
@@ -166,7 +166,7 @@ export default function LocalPreferences({
             <View className="flex-row flex-wrap gap-2">
               {READER_FONT_OPTIONS.map(([value, label]) => {
                 const selected =
-                  (settings.readerFontFamily ?? "sans") === value;
+                  (settings.readerFontFamily ?? "maruBuri") === value;
                 return (
                   <Button
                     key={value}
@@ -203,24 +203,24 @@ export default function LocalPreferences({
               </Text>
             )}
           </View>
-          <Text>글자 크기 · {settings.readerFontSize ?? 17}</Text>
+          <Text>글자 크기 · {settings.readerFontSize ?? 20}</Text>
           <Slider
             accessibilityLabel="본문 글자 크기"
             minimumValue={12}
             maximumValue={24}
             step={1}
-            value={settings.readerFontSize ?? 17}
+            value={settings.readerFontSize ?? 20}
             onSlidingComplete={(value) => save({ readerFontSize: value })}
           />
           <Text>
-            줄 간격 · {(settings.readerLineHeight ?? 1.65).toFixed(2)}
+            줄 간격 · {(settings.readerLineHeight ?? 1.85).toFixed(2)}
           </Text>
           <Slider
             accessibilityLabel="본문 줄 간격"
             minimumValue={1.2}
             maximumValue={2.5}
             step={0.05}
-            value={settings.readerLineHeight ?? 1.65}
+            value={settings.readerLineHeight ?? 1.85}
             onSlidingComplete={(value) => save({ readerLineHeight: value })}
           />
           <View className="gap-3 border-y border-border py-5">
@@ -232,7 +232,7 @@ export default function LocalPreferences({
                 fontSize: previewSize,
                 lineHeight: previewLineHeight,
                 fontFamily: resolveReaderFontFamily(
-                  settings.readerFontFamily,
+                  settings.readerFontFamily ?? "maruBuri",
                   fonts.loaded,
                   Platform.OS,
                 ),

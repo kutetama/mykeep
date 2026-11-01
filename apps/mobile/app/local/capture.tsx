@@ -20,7 +20,8 @@ import {
   LocalIcon,
   LocalScreen,
 } from "@/components/local/LocalUI";
-import { Circle, CircleDot } from "lucide-react-native";
+import { ChevronRight, Circle, CircleDot, Layers } from "lucide-react-native";
+import { ConnectedLabelEditor } from "@/components/local/Labels";
 import type { CaptureMode } from "@/lib/localFirst/model";
 import {
   CAPTURE_DRAFT_KEY,
@@ -51,6 +52,7 @@ export default function LocalCapture() {
   const saving = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
   const [error, setError] = useState(
     invalid === "1"
       ? "공유된 링크를 찾지 못했습니다. 주소를 붙여 넣어 주세요."
@@ -97,7 +99,9 @@ export default function LocalCapture() {
     };
   }, [shared, owner]);
   function updateDraft(
-    patch: Partial<Pick<CaptureDraft, "url" | "note" | "captureMode">>,
+    patch: Partial<
+      Pick<CaptureDraft, "url" | "note" | "captureMode" | "labels">
+    >,
   ) {
     if (
       localAccount() !== owner.account ||
@@ -142,7 +146,13 @@ export default function LocalCapture() {
         throw new Error("http 또는 https 웹 주소를 입력해 주세요.");
       if (!normalized && !note.trim())
         throw new Error("링크나 메모를 입력해 주세요.");
-      const record = createLocal(normalized, note, undefined, captureMode);
+      const record = createLocal(
+        normalized,
+        note,
+        undefined,
+        captureMode,
+        draft.labels ?? [],
+      );
       savedId.current = record.id;
       if (normalized && captureMode === "article")
         void processLocalQueue().catch(() => undefined);
@@ -268,6 +278,22 @@ export default function LocalCapture() {
             ))}
           </View>
         )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="담을 글의 라벨 선택"
+          disabled={busy || !!savedId.current}
+          onPress={() => setLabelsOpen(true)}
+          className="min-h-16 flex-row items-center gap-3 border-b border-border pb-3"
+        >
+          <LocalIcon icon={Layers} size={20} />
+          <View className="flex-1 gap-1">
+            <Text className="font-medium">라벨</Text>
+            <Text className="text-sm text-muted-foreground">
+              {draft.labels?.length ? draft.labels.join(" · ") : "선택 안 함"}
+            </Text>
+          </View>
+          <LocalIcon icon={ChevronRight} size={18} />
+        </Pressable>
         <Input
           label="내 메모 (선택)"
           accessibilityLabel="내 메모"
@@ -309,6 +335,16 @@ export default function LocalCapture() {
           <Text>보관함으로</Text>
         </Button>
       </KeyboardAwareScrollView>
+      {labelsOpen && (
+        <ConnectedLabelEditor
+          selected={draft.labels ?? []}
+          onClose={() => setLabelsOpen(false)}
+          onApply={(labels) => {
+            updateDraft({ labels });
+            setLabelsOpen(false);
+          }}
+        />
+      )}
     </LocalScreen>
   );
 }

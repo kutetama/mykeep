@@ -1,14 +1,23 @@
-import { useMemo, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
-import { router } from "expo-router";
-import { ChevronRight, Plus, Search } from "lucide-react-native";
+import { useDeferredValue, useMemo, useState } from "react";
+import { FlatList, Keyboard, Pressable, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import {
+  ChevronDown,
+  Layers,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
+import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import {
   localAccount,
   localGeneration,
   localSetting,
   setLocalSetting,
+  editLocal,
   useLocalRecords,
   useLocalSetting,
 } from "@/lib/localFirst/store";
@@ -23,125 +32,223 @@ import {
   LocalIcon,
   LocalScreen,
 } from "@/components/local/LocalUI";
-import { LibraryRow, openLocalArticle } from "@/components/local/LibraryRow";
-import { sourceLabel } from "@/lib/localFirst/presentation";
+import { LabelGroupSheet, LocalSheet } from "@/components/local/Labels";
+import { LibraryRow } from "@/components/local/LibraryRow";
 import { isLinkOnly } from "@/lib/localFirst/savedContent";
-import { useColorScheme } from "@/lib/useColorScheme";
 import {
-  LIBRARY_FILTERS,
-  libraryDay,
-  libraryFilter,
-} from "@/lib/localFirst/libraryView";
+  ALL_LABELS,
+  labelFilterName,
+  matchesLabel,
+} from "@/lib/localFirst/labels";
+import { libraryFilter } from "@/lib/localFirst/libraryView";
 import type { LibraryFilter } from "@/lib/localFirst/libraryView";
 import { useLibraryPosition } from "@/lib/localFirst/libraryPosition";
 
 export default function DeviceLibrary() {
   "use no memo";
-  // Account/generation are external-store reads. The compiler must not cache
-  // them independently of the useLocalRecords subscription that triggers us.
   const records = useLocalRecords();
-  // Account activation notifies useLocalRecords. Remount before reading the new
-  // account's filter/position, so a late callback cannot carry an old view over.
+  const { label } = useLocalSearchParams<{ label?: string }>();
   return (
     <AccountLibrary
-      key={`${localAccount()}:${localGeneration()}`}
+      key={`${localAccount()}:${localGeneration()}:${label ?? ""}`}
       records={records}
+      routeLabel={label}
     />
   );
 }
-
-function AccountLibrary({ records }: { records: LocalRecord[] }) {
-  const { settings } = useAppSettings();
-  const { colors, isDarkColorScheme } = useColorScheme();
-  const [filter, updateFilter] = useState(() =>
-    libraryFilter(localSetting("libraryFilter")),
+function AccountLibrary({
+  records,
+  routeLabel,
+}: {
+  records: LocalRecord[];
+  routeLabel?: string;
+}) {
+  const { settings, setSettings } = useAppSettings();
+  const [legacy] = useState(() => libraryFilter(localSetting("libraryFilter")));
+  const [filter, updateFilter] = useState<LibraryFilter>(
+    routeLabel || legacy === "all" || legacy === "archived"
+      ? "everything"
+      : legacy,
   );
-  const account = localAccount();
-  const generation = localGeneration();
-  const view = `${filter}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}`;
+  const [readState, updateReadState] = useState(() =>
+    routeLabel
+      ? "all"
+      : (localSetting("libraryReadState") ??
+        (legacy === "all" ? "unread" : legacy === "archived" ? "read" : "all")),
+  );
+  const [label, updateLabel] = useState(
+    () => routeLabel ?? localSetting("libraryLabel") ?? ALL_LABELS,
+  );
+  const [query, setQuery] = useState("");
+  const deferred = useDeferredValue(query);
+  const [sheet, setSheet] = useState<"groups" | "read" | null>(null);
+  const [error, setError] = useState("");
+  const account = localAccount(),
+    generation = localGeneration();
+  const viewFilter =
+    filter === "everything"
+      ? readState === "unread"
+        ? "all"
+        : readState === "read"
+          ? "archived"
+          : filter
+      : filter;
+  const view = `${viewFilter}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}${label !== ALL_LABELS ? `:${label}` : ""}${deferred ? `:${deferred}` : ""}`;
   const position = useLibraryPosition(view);
-  function setFilter(value: LibraryFilter) {
-    if (
-      account !== localAccount() ||
-      generation !== localGeneration() ||
-      value === filter
-    )
-      return;
-    position.pause();
-    updateFilter(value);
+  const current = () =>
+    account === localAccount() && generation === localGeneration();
+  function remember(key: string, value: string) {
+    if (!current()) return;
     try {
-      setLocalSetting("libraryFilter", value);
+      setLocalSetting(key, value);
     } catch {
-      // Keep the filter usable even when this optional preference cannot save.
+      setError(
+        "보기 설정을 보관하지 못했습니다. 현재 화면에서는 계속 사용할 수 있습니다.",
+      );
     }
   }
+  function setFilter(value: LibraryFilter) {
+    if (!current()) return;
+    position.pause();
+    Keyboard.dismiss();
+    updateFilter(value);
+    remember("libraryFilter", value);
+    if (value === "everything") {
+      updateReadState("all");
+      remember("libraryReadState", "all");
+    }
+  }
+  function setLabel(value: string) {
+    if (!current()) return;
+    position.pause();
+    Keyboard.dismiss();
+    updateLabel(value);
+    updateFilter("everything");
+    updateReadState("all");
+    setQuery("");
+    setSheet(null);
+    remember("libraryLabel", value);
+    remember("libraryFilter", "everything");
+    remember("libraryReadState", "all");
+  }
   const progress = useLocalJobStatus();
-  const lastRead = useLocalSetting("lastRead");
-  const lastPosition = useLocalSetting(`reading:${lastRead ?? ""}`);
   const driveError = useLocalSetting("driveSyncError");
   const articles = useMemo(
     () =>
-      searchLocal(records, "")
-        .filter((r) =>
-          filter === "everything"
-            ? true
-            : filter === "link"
-              ? isLinkOnly(r)
-              : filter === "favourite"
-                ? r.favourite
-                : filter === "archived"
-                  ? r.archived
-                  : !r.archived,
+      searchLocal(records, deferred)
+        .filter(
+          (record) =>
+            (filter !== "link" || isLinkOnly(record)) &&
+            (filter !== "favourite" || record.favourite) &&
+            (readState === "all" ||
+              (readState === "read" ? record.archived : !record.archived)) &&
+            matchesLabel(record, label),
         )
         .sort((a, b) =>
           settings.bookmarkSortOrder === "asc"
             ? a.createdAt - b.createdAt
             : b.createdAt - a.createdAt,
         ),
-    [records, filter, settings.bookmarkSortOrder],
-  );
-  const continuing = records.find(
-    (r) =>
-      r.id === lastRead && !r.deleted && !r.archived && r.state === "ready",
+    [records, deferred, filter, readState, label, settings.bookmarkSortOrder],
   );
   const counts = new Map<string, number>();
-  const hasArchived = records.some(
-    (record) => !record.deleted && record.archived,
-  );
   records.forEach((record) => {
     if (!record.deleted)
       counts.set(record.id, (counts.get(record.id) ?? 0) + 1);
   });
+  const selectedLabel = labelFilterName(label, records);
   return (
     <LocalScreen tab="library">
       <LocalHeader brand>
-        <IconButton
-          icon={Search}
-          label="보관함 검색"
-          onPress={() => router.push("/local/search")}
-        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="라벨별 그룹 보기"
+          onPress={() => {
+            Keyboard.dismiss();
+            setSheet("groups");
+          }}
+          className="min-h-12 flex-row items-center gap-2 px-2"
+        >
+          <LocalIcon icon={Layers} size={18} />
+          <Text className="text-sm text-muted-foreground">라벨별</Text>
+        </Pressable>
       </LocalHeader>
-      <View className="flex-row flex-wrap gap-x-4 px-5">
-        {LIBRARY_FILTERS.map(([value, label]) => (
-          <LocalFilter
-            key={value}
-            label={label}
-            selected={filter === value}
-            onPress={() => setFilter(value)}
+      <View className="gap-3 px-5 pb-2">
+        <View className="flex-row items-center justify-between gap-4">
+          <Text
+            accessibilityRole="header"
+            className="flex-1 text-[30px] font-semibold leading-10"
+          >
+            보관함
+          </Text>
+          <Button onPress={() => router.push("/local/capture")}>
+            <LocalIcon icon={Plus} onPrimary />
+            <Text>담기</Text>
+          </Button>
+        </View>
+        <View className="flex-row items-center gap-2 rounded-xl bg-muted px-3">
+          <LocalIcon icon={Search} size={20} />
+          <Input
+            className="flex-1"
+            inputClasses="border-0 bg-muted px-0"
+            accessibilityLabel="저장한 글 검색"
+            placeholder="저장한 글 검색"
+            value={query}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            onChangeText={(value) => {
+              position.pause();
+              setQuery(value);
+            }}
+            onSubmitEditing={Keyboard.dismiss}
           />
-        ))}
+          {!!query && (
+            <IconButton
+              icon={X}
+              label="검색어 지우기"
+              onPress={() => setQuery("")}
+            />
+          )}
+        </View>
+        <View className="flex-row items-center justify-between gap-1">
+          {(
+            [
+              ["everything", "전체 글"],
+              ["link", "링크만"],
+              ["favourite", "즐겨찾기"],
+            ] as const
+          ).map(([value, name]) => (
+            <LocalFilter
+              key={value}
+              label={name}
+              selected={filter === value}
+              onPress={() => setFilter(value)}
+            />
+          ))}
+          <IconButton
+            icon={SlidersHorizontal}
+            label="읽음 상태 필터"
+            active={readState !== "all"}
+            onPress={() => {
+              Keyboard.dismiss();
+              setSheet("read");
+            }}
+          />
+        </View>
       </View>
       <FlatList
         key={view}
         ref={position.list}
         data={articles}
-        keyExtractor={(r) => r.revision}
+        keyExtractor={(record) => record.revision}
         contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 96,
+          paddingHorizontal: 22,
+          paddingBottom: 24,
           flexGrow: 1,
         }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentOffset={position.contentOffset}
         onLayout={position.onLayout}
         onContentSizeChange={position.onContentSizeChange}
@@ -151,63 +258,91 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
         onMomentumScrollEnd={position.onMomentumScrollEnd}
         scrollEventThrottle={32}
         ListHeaderComponent={
-          <View className="gap-4 pb-1 pt-5">
-            {!!continuing && (filter === "all" || filter === "everything") && (
+          <View className="pb-1">
+            <View className="min-h-12 flex-row items-center justify-between gap-2 border-b border-border">
+              <View className="min-w-0 flex-1 flex-row items-center gap-1">
+                {label !== ALL_LABELS ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`선택한 라벨 ${selectedLabel}`}
+                      onPress={() => setSheet("groups")}
+                      className="min-h-12 min-w-0 shrink flex-row items-center gap-1"
+                    >
+                      <Text
+                        className="max-w-40 shrink text-sm font-semibold text-primary"
+                        numberOfLines={1}
+                      >
+                        {selectedLabel}
+                      </Text>
+                      <LocalIcon icon={ChevronDown} size={14} />
+                    </Pressable>
+                    <IconButton
+                      icon={X}
+                      label="라벨 필터 해제"
+                      onPress={() => setLabel(ALL_LABELS)}
+                    />
+                  </>
+                ) : null}
+                <Text
+                  className="shrink text-xs text-muted-foreground"
+                  numberOfLines={1}
+                >
+                  {deferred
+                    ? `검색 결과 ${articles.length}개`
+                    : label !== ALL_LABELS
+                      ? `${articles.length}개`
+                      : readState === "unread"
+                        ? `안 읽은 글 ${articles.length}개`
+                        : readState === "read"
+                          ? `읽은 글 ${articles.length}개`
+                          : `최근 저장 · ${articles.length}개`}
+                </Text>
+              </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`이어서 읽기 · ${continuing.title}`}
-                onPress={() => openLocalArticle(continuing)}
-                className="min-h-12 gap-2 border-b border-border pb-5 active:bg-muted"
+                accessibilityLabel="저장 순서 변경"
+                onPress={() =>
+                  void setSettings({
+                    ...settings,
+                    bookmarkSortOrder:
+                      settings.bookmarkSortOrder === "asc" ? "desc" : "asc",
+                  }).catch(() => setError("정렬 설정을 저장하지 못했습니다."))
+                }
+                className="min-h-12 flex-row items-center gap-1"
               >
-                <View className="flex-row items-center">
-                  <Text className="flex-1 text-sm text-muted-foreground">
-                    이어서 읽기
-                  </Text>
-                  <LocalIcon icon={ChevronRight} size={18} />
-                </View>
-                <Text className="text-base font-medium" numberOfLines={2}>
-                  {continuing.title}
+                <Text className="text-xs text-muted-foreground">
+                  {settings.bookmarkSortOrder === "asc" ? "오래된순" : "최신순"}
                 </Text>
-                <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
-                  <Text
-                    className="flex-1 text-xs text-muted-foreground"
-                    numberOfLines={1}
-                  >
-                    {sourceLabel(continuing)}
-                  </Text>
-                  <Text className="text-xs text-muted-foreground">
-                    {Number(lastPosition ?? 0) > 0
-                      ? "읽던 위치에서"
-                      : "최근 연 글"}
-                  </Text>
-                </View>
+                <LocalIcon icon={ChevronDown} size={14} />
               </Pressable>
-            )}
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text className="text-xs text-muted-foreground">
-                {articles.length}개 ·{" "}
-                {settings.bookmarkSortOrder === "asc" ? "오래된 순" : "최신순"}
-                {filter === "link" ? " · 읽은 링크 포함" : ""}
-              </Text>
             </View>
             {!!progress && (
               <Text
-                className="text-sm text-muted-foreground"
                 accessibilityLiveRegion="polite"
+                className="py-2 text-sm text-muted-foreground"
               >
                 {progress}
+              </Text>
+            )}
+            {!!error && (
+              <Text
+                accessibilityLiveRegion="polite"
+                className="py-2 text-sm text-destructive"
+              >
+                {error}
               </Text>
             )}
             {!!driveError && (
               <Pressable
                 accessibilityRole="button"
-                className="min-h-12 justify-center"
                 onPress={() =>
                   router.push({
                     pathname: "/local/settings",
                     params: { section: "drive" },
                   })
                 }
+                className="min-h-12 justify-center"
               >
                 <Text className="text-sm text-destructive">
                   Drive 동기화를 확인해 주세요. 설정 열기
@@ -219,75 +354,95 @@ function AccountLibrary({ records }: { records: LocalRecord[] }) {
         ListEmptyComponent={
           <View className="flex-1 justify-center gap-3 py-16">
             <Text className="text-center text-xl font-semibold">
-              {filter === "everything"
+              {!records.some((record) => !record.deleted)
                 ? "다시 읽고 싶은 글을 담아 보세요"
-                : filter === "all"
-                  ? hasArchived
-                    ? "보관함의 글을 모두 읽었습니다"
-                    : "다시 읽고 싶은 글을 담아 보세요"
+                : readState === "unread" &&
+                    records.some((r) => !r.deleted && r.archived)
+                  ? "보관함의 글을 모두 읽었습니다"
                   : filter === "link"
                     ? "링크만 저장한 항목이 없습니다"
-                    : filter === "favourite"
-                      ? "즐겨찾기한 글이 없습니다"
-                      : "읽은 글이 없습니다"}
+                    : "조건에 맞는 글이 없습니다"}
             </Text>
             <Text className="text-center text-muted-foreground">
-              {filter === "everything"
-                ? "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
-                : filter === "all"
-                  ? hasArchived
-                    ? "읽은 글은 따로 모아 두었습니다. 언제든 다시 열어볼 수 있습니다."
-                    : "웹이나 X에서 공유하거나 링크를 붙여 넣으세요.\n메모만 담아도 좋습니다."
-                  : filter === "link"
-                    ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
-                    : "글의 읽기 도구에서 상태를 바꿀 수 있습니다."}
+              {query || label !== ALL_LABELS
+                ? "다른 검색어나 라벨을 선택해 보세요."
+                : filter === "link"
+                  ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
+                  : "웹이나 X에서 공유하거나 링크와 메모를 담아 보세요."}
             </Text>
-            {filter === "all" && hasArchived ? (
-              <Button variant="secondary" onPress={() => setFilter("archived")}>
-                <Text>읽은 글 보기</Text>
-              </Button>
-            ) : filter !== "everything" ? (
-              <Button
-                variant="secondary"
-                onPress={() => setFilter("everything")}
-              >
+            {readState === "unread" &&
+              records.some((r) => !r.deleted && r.archived) && (
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    position.pause();
+                    updateReadState("read");
+                    remember("libraryReadState", "read");
+                  }}
+                >
+                  <Text>읽은 글 보기</Text>
+                </Button>
+              )}
+            {(query ||
+              label !== ALL_LABELS ||
+              readState !== "all" ||
+              filter !== "everything") && (
+              <Button variant="secondary" onPress={() => setLabel(ALL_LABELS)}>
                 <Text>전체 글 보기</Text>
               </Button>
-            ) : null}
+            )}
           </View>
         }
-        renderItem={({ item, index }) => (
-          <View>
-            {(index === 0 ||
-              libraryDay(articles[index - 1].createdAt) !==
-                libraryDay(item.createdAt)) && (
-              <View className="flex-row items-center gap-3 pb-2 pt-6">
-                <Text
-                  accessibilityRole="header"
-                  className="text-xs text-muted-foreground"
-                >
-                  {libraryDay(item.createdAt)} 저장
-                </Text>
-                <View className="h-px flex-1 bg-border" />
-              </View>
-            )}
-            <LibraryRow
-              item={item}
-              showDate={false}
-              conflicts={(counts.get(item.id) ?? 0) > 1}
-            />
-          </View>
+        renderItem={({ item }) => (
+          <LibraryRow
+            item={item}
+            compact={settings.bookmarkLayout !== "card"}
+            conflicts={(counts.get(item.id) ?? 0) > 1}
+            onFavourite={() => {
+              try {
+                editLocal(item, { favourite: !item.favourite });
+              } catch (e) {
+                setError(
+                  e instanceof Error
+                    ? e.message
+                    : "즐겨찾기를 변경하지 못했습니다.",
+                );
+              }
+            }}
+          />
         )}
       />
-      <View className="absolute bottom-5 right-5">
-        <Button size="lg" onPress={() => router.push("/local/capture")}>
-          <Plus
-            size={22}
-            color={isDarkColorScheme ? colors.background : "white"}
-          />
-          <Text>담기</Text>
-        </Button>
-      </View>
+      {sheet === "groups" && (
+        <LabelGroupSheet
+          records={records}
+          selected={label}
+          onSelect={setLabel}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "read" && (
+        <LocalSheet title="읽음 상태" onClose={() => setSheet(null)}>
+          {(
+            [
+              ["all", "모든 글"],
+              ["unread", "안 읽은 글"],
+              ["read", "읽은 글"],
+            ] as const
+          ).map(([value, name]) => (
+            <LocalFilter
+              key={value}
+              label={name}
+              selected={readState === value}
+              onPress={() => {
+                position.pause();
+                updateReadState(value);
+                remember("libraryReadState", value);
+                setSheet(null);
+              }}
+            />
+          ))}
+        </LocalSheet>
+      )}
     </LocalScreen>
   );
 }

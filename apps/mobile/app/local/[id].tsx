@@ -15,6 +15,7 @@ import {
   MoreVertical,
   Trash2,
   X,
+  Type,
 } from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,7 +37,6 @@ import {
 } from "@/lib/localFirst/aiProvider";
 import { useLocalReaderPosition } from "@/lib/localFirst/readerPosition";
 import { readerDisplayBody } from "@/lib/localFirst/readerBody";
-import { readerTypography } from "@/lib/editorialTypography";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
 import {
   translateLocalRecord,
@@ -61,6 +61,7 @@ import { useReaderFontStatus } from "@/lib/readerFontContext";
 import {
   resolveReaderFontFamily,
   resolveReaderBoldFontFamily,
+  resolveUiFontFamily,
 } from "@/lib/readerFonts";
 import { sourceLabel } from "@/lib/localFirst/presentation";
 import { exportLocalObsidian } from "@/lib/localFirst/obsidianNative";
@@ -84,6 +85,7 @@ import {
   savedContentStatus,
   SAVED_CONTENT_LABELS,
 } from "@/lib/localFirst/savedContent";
+import { RecordLabels } from "@/components/local/Labels";
 function Reader({
   record,
   openTranslation,
@@ -104,15 +106,14 @@ function Reader({
   const displayed =
     translated && record.translation ? record.translation : record;
   const displayBody = readerDisplayBody(displayed.body, displayed.title);
-  const fontSize = settings.readerFontSize ?? 17;
-  const lineHeight = fontSize * (settings.readerLineHeight ?? 1.65);
-  const typography = readerTypography(fontSize, lineHeight);
+  const fontSize = settings.readerFontSize ?? 20;
+  const lineHeight = fontSize * (settings.readerLineHeight ?? 1.85);
   const fontFamily = resolveReaderFontFamily(
-    settings.readerFontFamily,
+    settings.readerFontFamily ?? "maruBuri",
     fontsLoaded,
   );
   const strongFontFamily = resolveReaderBoldFontFamily(
-    settings.readerFontFamily,
+    settings.readerFontFamily ?? "maruBuri",
     fontsLoaded,
   );
   const [focusReading, setFocusReading] = useState(false);
@@ -240,6 +241,16 @@ function Reader({
   return (
     <LocalScreen>
       <LocalHeader back>
+        <IconButton
+          icon={Type}
+          label="상단 글자 설정"
+          onPress={() =>
+            router.push({
+              pathname: "/local/settings",
+              params: { section: "reading" },
+            })
+          }
+        />
         <Button
           size="sm"
           variant="plain"
@@ -279,25 +290,33 @@ function Reader({
           keyboardShouldPersistTaps="handled"
         >
           <View className="gap-4 pb-2">
+            <Text className="text-xs leading-5 text-muted-foreground">
+              {sourceLabel(record)} ·{" "}
+              {new Date(record.createdAt).toLocaleDateString("ko-KR")} ·{" "}
+              {savedContentStatus(record)}
+            </Text>
             <Text
               accessibilityRole="header"
               selectable
               style={{
-                fontFamily: strongFontFamily ?? fontFamily,
-                fontWeight: strongFontFamily ? "normal" : "600",
-                fontSize: typography.titleSize,
-                lineHeight: typography.titleLineHeight,
+                fontFamily: resolveUiFontFamily("600", fontsLoaded),
+                fontWeight: fontsLoaded ? "normal" : "600",
+                fontSize: 32,
+                lineHeight: 43,
                 textAlign: "left",
               }}
             >
               {displayed.title}
             </Text>
-            <Text className="text-xs leading-5 text-muted-foreground">
-              {sourceLabel(record)} ·{" "}
-              {new Date(record.createdAt).toLocaleDateString("ko-KR")} 저장
-              {" · "}
-              {savedContentStatus(record)}
-            </Text>
+            <RecordLabels
+              record={record}
+              onSave={(tags, base) => {
+                if (!update({ tags }, base))
+                  throw new Error(
+                    "다른 수정이 있습니다. 글을 다시 열고 라벨을 적용해 주세요.",
+                  );
+              }}
+            />
           </View>
           {record.state !== "ready" && (
             <>

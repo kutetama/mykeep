@@ -66,6 +66,34 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it("persists capture labels atomically and merges them when saving an existing URL", () => {
+  const first = store.createLocal(
+    "https://example.test/labels",
+    "note",
+    "labeled",
+    "link",
+    ["디자인", " AI "],
+  );
+  expect(store.localRecords().find((r) => r.id === first.id)?.tags).toEqual([
+    "디자인",
+    "AI",
+  ]);
+  const edited = store.createLocal(
+    "https://example.test/labels",
+    "",
+    "ignored",
+    "link",
+    ["ai", "개발"],
+  );
+  expect(edited.tags).toEqual(["디자인", "AI", "개발"]);
+  expect(store.localRecords()).toHaveLength(1);
+  store.activateLocalAccount("account-b");
+  expect(store.localRecords()).toHaveLength(0);
+  store.activateLocalAccount("account-a");
+  expect(store.localRecords()[0].tags).toEqual(["디자인", "AI", "개발"]);
+  expect(store.localRecords()[0].note).toBe("note");
+});
+
 it("updates an already mounted library immediately after saving a note and a URL", () => {
   store.createLocal(null, "Existing note", "existing");
   const { result } = renderHook(() => store.useLocalRecords());

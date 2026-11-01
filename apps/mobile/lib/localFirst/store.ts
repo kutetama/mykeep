@@ -2,7 +2,12 @@ import { useMemo, useSyncExternalStore } from "react";
 import { createMMKV } from "react-native-mmkv";
 import { randomUUID } from "expo-crypto";
 import { deletionRevision } from "./deletion";
-import { localRecordSchema, mergeHeads, nextRecord } from "./model";
+import {
+  localRecordSchema,
+  mergeHeads,
+  nextRecord,
+  normalizeLocalTags,
+} from "./model";
 import type { CaptureMode, LocalRecord, RecordFields } from "./model";
 import { hasSavedBody } from "./savedContent";
 import { imageRemovalPatch } from "./imageRemoval";
@@ -125,11 +130,18 @@ export function createLocal(
   note = "",
   id = randomUUID(),
   captureMode: CaptureMode = "article",
+  tags: string[] = [],
 ) {
+  const labels = normalizeLocalTags(tags);
   if (url) {
     const duplicate = localRecords().find((r) => !r.deleted && r.url === url);
     if (duplicate) {
       const patch: Partial<RecordFields> = {};
+      if (labels.length) {
+        const combined = normalizeLocalTags([...duplicate.tags, ...labels]);
+        if (JSON.stringify(combined) !== JSON.stringify(duplicate.tags))
+          patch.tags = combined;
+      }
       if (note && !duplicate.note.includes(note))
         patch.note = [duplicate.note, note].filter(Boolean).join("\n\n");
       // Re-saving a bookmark can request its body, but must never discard a
@@ -175,7 +187,7 @@ export function createLocal(
     body: "",
     summary: "",
     note,
-    tags: [],
+    tags: labels,
     state: url && captureMode === "article" ? "pending" : "ready",
     deleted: false,
     favourite: false,

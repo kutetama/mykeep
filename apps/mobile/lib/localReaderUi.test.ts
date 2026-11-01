@@ -68,6 +68,13 @@ interface Props {
   style?: Record<string, string | number | undefined>;
   accessibilityRole?: string;
 }
+vi.mock("@/components/local/Labels", () => ({
+  RecordLabels: () => null,
+  ConnectedLabelEditor: () => null,
+  LabelGroupSheet: () => null,
+  LocalSheet: (p: { children?: ReactNode }) =>
+    createElement("div", null, p.children),
+}));
 vi.mock("./localFirst/translationRuntime", () => ({
   useTranslationTasks: () => mock.tasks,
 }));
@@ -75,6 +82,7 @@ vi.mock("./readerFontContext", () => ({
   useReaderFontStatus: () => ({ loaded: mock.fontsLoaded, error: false }),
 }));
 vi.mock("react-native", () => ({
+  Keyboard: { dismiss: vi.fn() },
   Animated: {
     Value: class {
       setValue = vi.fn();
@@ -186,6 +194,12 @@ vi.mock("@/components/local/LocalUI", () => ({
     ),
 }));
 vi.mock("lucide-react-native", () => ({
+  Layers: () => null,
+  SlidersHorizontal: () => null,
+  ChevronDown: () => null,
+  FileText: () => null,
+  Link: () => null,
+
   Check: () => null,
   Archive: () => null,
   Bookmark: () => null,
@@ -410,7 +424,7 @@ it("hides only duplicate display titles in both versions while keeping saved bod
   expect(mock.record).toEqual(saved);
   expect(mock.edit).not.toHaveBeenCalled();
 });
-it("uses the selected reader typeface for the title and body with a separate real bold face", () => {
+it("keeps a sans heading with the selected serif body and its separate bold face", () => {
   mock.fontsLoaded = true;
   mock.typography = {
     readerFontFamily: "maruBuri",
@@ -419,9 +433,9 @@ it("uses the selected reader typeface for the title and body with a separate rea
   };
   render(createElement(Reader));
   const title = screen.getByRole("heading", { name: "Original title" });
-  expect(title.style.fontFamily).toBe("MaruBuri-Bold");
+  expect(title.style.fontFamily).toBe("Pretendard-SemiBold");
   expect(title.style.fontWeight).toBe("normal");
-  expect(title.style.fontSize).toBe("27px");
+  expect(title.style.fontSize).toBe("32px");
   expect(mock.markdown.mock.calls.at(-1)?.[0]).toMatchObject({
     fontFamily: "MaruBuri-Regular",
     strongFontFamily: "MaruBuri-Bold",

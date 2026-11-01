@@ -1,6 +1,11 @@
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Star } from "lucide-react-native";
+import {
+  Star,
+  FileText,
+  Link as LinkIcon,
+  StickyNote,
+} from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { LocalIcon } from "./LocalUI";
 import type { LocalRecord } from "@/lib/localFirst/model";
@@ -8,7 +13,10 @@ import { highlightParts, sourceLabel } from "@/lib/localFirst/presentation";
 import useAppSettings from "@/lib/settings";
 import { Linking } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import { savedContentStatus } from "@/lib/localFirst/savedContent";
+import {
+  savedContentStatus,
+  savedContentKind,
+} from "@/lib/localFirst/savedContent";
 import { libraryPreview } from "@/lib/localFirst/libraryView";
 
 export function openLocalArticle(item: LocalRecord, mode = "reader") {
@@ -47,15 +55,94 @@ export function LibraryRow({
   query = "",
   conflicts = false,
   showDate = true,
+  compact = false,
+  onFavourite,
 }: {
   item: LocalRecord;
   query?: string;
   conflicts?: boolean;
   showDate?: boolean;
+  compact?: boolean;
+  onFavourite?: () => void;
 }) {
   const { settings } = useAppSettings();
   const context = libraryPreview(item, query, settings.showNotes);
   const excerpt = context.excerpt;
+  if (compact) {
+    const kind = savedContentKind(item);
+    return (
+      <View className="min-h-20 flex-row items-center border-b border-border">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title} · ${savedContentStatus(item)}${item.tags.length ? ` · ${item.tags.join(", ")}` : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
+          onPress={() =>
+            openLocalArticle(
+              item,
+              item.state !== "ready" || conflicts
+                ? "reader"
+                : settings.defaultBookmarkView,
+            )
+          }
+          className="min-h-20 min-w-0 flex-1 flex-row items-center gap-3 py-4 active:bg-muted"
+        >
+          <View className="w-7 items-center">
+            <LocalIcon
+              icon={
+                kind === "link"
+                  ? LinkIcon
+                  : kind === "note"
+                    ? StickyNote
+                    : FileText
+              }
+              size={23}
+            />
+            {!item.archived && (
+              <View className="absolute -left-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" />
+            )}
+          </View>
+          <View className="min-w-0 flex-1 gap-1">
+            <Text
+              className="text-[17px] font-semibold leading-6"
+              numberOfLines={2}
+            >
+              {item.title}
+            </Text>
+            {settings.showNotes && !!item.note && (
+              <Text className="text-sm text-muted-foreground" numberOfLines={1}>
+                {item.url ? "내 메모 · " : ""}
+                {item.note}
+              </Text>
+            )}
+            <Text
+              className={`text-[13px] leading-5 ${item.state === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              numberOfLines={1}
+            >
+              {kind === "link" ? "링크" : kind === "note" ? "메모" : "본문"}
+              {kind === "article" ? ` · ${sourceLabel(item)}` : ""} ·{" "}
+              {new Date(item.createdAt).toLocaleDateString("ko-KR", {
+                month: "numeric",
+                day: "numeric",
+              })}
+              {item.tags.length
+                ? ` · ${item.tags[0]}${item.tags.length > 1 ? ` +${item.tags.length - 1}` : ""}`
+                : ""}
+              {item.state !== "ready" ? ` · ${savedContentStatus(item)}` : ""}
+              {conflicts ? " · 다른 수정본" : ""}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title} 즐겨찾기 ${item.favourite ? "해제" : "추가"}`}
+          accessibilityState={{ selected: item.favourite }}
+          onPress={onFavourite}
+          className="h-12 w-12 items-center justify-center active:bg-muted"
+        >
+          <LocalIcon icon={Star} active={item.favourite} size={23} />
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"

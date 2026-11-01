@@ -8,6 +8,7 @@ export interface CaptureDraft {
   url: string;
   note: string;
   captureMode: CaptureMode;
+  labels?: string[];
 }
 export const emptyCaptureDraft = (): CaptureDraft => ({
   version: 1,
@@ -38,6 +39,14 @@ export function readCaptureDraft(value?: string): CaptureDraft {
         url: draft.url,
         note: draft.note,
         captureMode: draft.captureMode,
+        ...("labels" in draft &&
+        Array.isArray(draft.labels) &&
+        draft.labels.length <= 100 &&
+        draft.labels.every(
+          (label) => typeof label === "string" && label.length <= 200,
+        )
+          ? { labels: draft.labels as string[] }
+          : {}),
       };
   } catch {
     /* A damaged draft must not prevent saving a new clip. */

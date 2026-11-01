@@ -31,7 +31,15 @@ const button = (p: Props) =>
     },
     p.children,
   );
+vi.mock("@/components/local/Labels", () => ({
+  RecordLabels: () => null,
+  ConnectedLabelEditor: () => null,
+  LabelGroupSheet: () => null,
+  LocalSheet: (p: { children?: ReactNode }) =>
+    createElement("div", null, p.children),
+}));
 vi.mock("react-native", () => ({
+  Keyboard: { dismiss: vi.fn() },
   View: (p: Props) => createElement("div", null, p.children),
   Pressable: (p: Props) => button(p),
   FlatList: (p: {
@@ -55,8 +63,17 @@ vi.mock("react-native", () => ({
         : p.ListEmptyComponent,
     ),
 }));
-vi.mock("expo-router", () => ({ router: { push: mock.push } }));
+vi.mock("expo-router", () => ({
+  router: { push: mock.push },
+  useLocalSearchParams: () => ({}),
+}));
 vi.mock("lucide-react-native", () => ({
+  Layers: () => null,
+  SlidersHorizontal: () => null,
+  ChevronDown: () => null,
+  FileText: () => null,
+  Link: () => null,
+
   X: () => null,
   Search: () => null,
   Plus: () => null,
@@ -204,8 +221,10 @@ it("shows read and unread articles, links and notes together by default, excludi
     "Korean design article",
     "A link",
   ]);
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   fireEvent.click(screen.getByRole("button", { name: "안 읽은 글" }));
   expect(titles()).toEqual(["Korean design article", "A link"]);
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
   expect(titles()).toEqual(["Personal note"]);
   fireEvent.click(screen.getByRole("button", { name: "전체 글" }));
@@ -223,17 +242,19 @@ it("shows read and unread articles, links and notes together by default, excludi
   );
   view.rerender(createElement(Library));
   expect(titles()).toEqual(["Korean design article", "A link"]);
-  expect(screen.getByText("2개 · 최신순")).toBeTruthy();
+  expect(screen.getByText("최근 저장 · 2개")).toBeTruthy();
 });
 
 it("keeps the legacy unread preference and restores the new all-items view after returning", () => {
   mock.localSettings.set("account-a:libraryFilter", "all");
   const view = render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   expect(
     screen
       .getByRole("button", { name: "안 읽은 글" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "모든 글" }));
   fireEvent.click(screen.getByRole("button", { name: "전체 글" }));
   view.unmount();
   render(createElement(Library));
@@ -382,7 +403,7 @@ it("updates the link collection after adding a body or deleting a link, with a r
   const view = render(createElement(Library));
   fireEvent.click(screen.getByRole("button", { name: "링크만" }));
   expect(screen.getByTestId("saved-row").textContent).toBe("A link");
-  expect(screen.getByText(/읽은 링크 포함/)).toBeTruthy();
+  expect(screen.getByText("최근 저장 · 1개")).toBeTruthy();
   mock.records = mock.records.map((record) =>
     record.id === "link"
       ? { ...record, body: "Newly collected body", captureMode: "article" }
@@ -444,6 +465,7 @@ it("separates collection preferences across account activations", () => {
       .getByRole("button", { name: "전체 글" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
   mock.account = "account-a";
   mock.generation++;
@@ -455,7 +477,7 @@ it("separates collection preferences across account activations", () => {
 });
 
 it.each(["asc", "desc"])(
-  "groups actual saved dates once per day in %s order",
+  "sorts compact rows by actual saved date in %s order",
   (order) => {
     mock.sortOrder = order;
     const day1 = new Date(2025, 0, 2, 11).getTime();
@@ -471,8 +493,8 @@ it.each(["asc", "desc"])(
       { ...saved, revision: "older", title: "Older", createdAt: day1 },
     ];
     render(createElement(Library));
-    expect(screen.getAllByText("2026년 10월 27일 저장")).toHaveLength(1);
-    expect(screen.getAllByText("2025년 1월 2일 저장")).toHaveLength(1);
+    expect(screen.queryByText("2026년 10월 27일 저장")).toBeNull();
+    expect(screen.queryByText("2025년 1월 2일 저장")).toBeNull();
     expect(
       screen.getAllByTestId("saved-row").map((row) => row.textContent),
     ).toEqual(
@@ -483,10 +505,6 @@ it.each(["asc", "desc"])(
     const dates = Array.from(document.querySelectorAll("span")).filter((el) =>
       /^\d{4}년/.test(el.textContent ?? ""),
     );
-    expect(dates.map((el) => el.textContent)).toEqual(
-      order === "asc"
-        ? ["2025년 1월 2일 저장", "2026년 10월 27일 저장"]
-        : ["2026년 10월 27일 저장", "2025년 1월 2일 저장"],
-    );
+    expect(dates).toHaveLength(0);
   },
 );

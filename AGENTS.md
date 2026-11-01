@@ -2,13 +2,13 @@
 
 This document provides context about the Karakeep project for the different agents.
 
-## mykeep mobile build policy (user instruction, updated 2026-10-29)
+## mykeep mobile build policy (user instruction, updated 2026-10-30)
 
-- The user now requests continuing APK builds automatically. This supersedes the 2026-10-25 instruction to wait for a separate build request.
-- After a meaningful batch of mobile improvements is complete and appropriate tests, type checks and lint pass, build and verify a signed APK without asking for another build instruction. Do not rebuild on every intermediate edit or when app source has not changed.
-- Candidate and QA-only APKs are authorized as part of verification. Preserve the existing application ID and signing key; do not uninstall or erase the user's phone data. Use the emulator for agent-driven device checks.
+- Build APKs only when the user explicitly requests a build. This supersedes the 2026-10-29 automatic-build instruction. General requests to implement, improve, fix, or verify the app do not authorize an APK build.
+- Continue authorized source changes and appropriate tests, type checks and lint without producing APKs. Candidate and QA-only APKs also require an explicit build request; do not infer permission from verification work.
+- When a build is explicitly requested, preserve the existing application ID and signing key; do not uninstall or erase the user's phone data. Use the emulator for agent-driven device checks.
 - Deliver verified releases directly from the existing owner-private mykeep download page. Its Sites Worker streams APKs from the connected R2 bucket; follow `../sites/mykeep-download/README.md` to register, upload and verify the full remote hash before switching the page link. Update version, filename, size, checksum and release notes together. Preserve audience, earlier releases and existing Drive backups; never revive the retired notebook server or require Drive for the main download.
-- Report concrete build or validation failures rather than publishing an unverified artifact. APK automation is part of requested development work, not a recurring background schedule.
+- Report concrete build or validation failures rather than publishing an unverified artifact. Do not schedule or automatically trigger APK builds.
 
 ## Legacy local server retirement (user instruction, 2026-10-26)
 

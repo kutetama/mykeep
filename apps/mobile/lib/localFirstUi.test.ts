@@ -33,7 +33,15 @@ interface Props {
   accessibilityState?: { checked?: boolean };
   disabled?: boolean;
 }
+vi.mock("@/components/local/Labels", () => ({
+  RecordLabels: () => null,
+  ConnectedLabelEditor: () => null,
+  LabelGroupSheet: () => null,
+  LocalSheet: (p: { children?: ReactNode }) =>
+    createElement("div", null, p.children),
+}));
 vi.mock("react-native", () => ({
+  Keyboard: { dismiss: vi.fn() },
   View: (p: Props) => createElement("div", null, p.children),
   Pressable: (p: Props) =>
     createElement(
@@ -49,6 +57,13 @@ vi.mock("react-native", () => ({
     ),
 }));
 vi.mock("lucide-react-native", () => ({
+  Layers: () => null,
+  SlidersHorizontal: () => null,
+  ChevronDown: () => null,
+  FileText: () => null,
+  Link: () => null,
+  ChevronRight: () => null,
+
   Circle: () => null,
   CircleDot: () => null,
 }));
@@ -297,6 +312,7 @@ it("captures an Android shared URL inside the guarded layout and acknowledges af
     "내 메모 내용",
     undefined,
     "article",
+    [],
   );
   expect(mock.queue).toHaveBeenCalledOnce();
   expect(mock.clear).toHaveBeenCalledOnce();
@@ -326,6 +342,7 @@ it("lets a shared link be saved without starting body collection", async () => {
       "",
       undefined,
       "link",
+      [],
     ),
   );
   expect(mock.queue).not.toHaveBeenCalled();
@@ -345,6 +362,7 @@ it("keeps note-only saves independent of link capture choices", async () => {
       "a note",
       undefined,
       "article",
+      [],
     ),
   );
   expect(mock.queue).not.toHaveBeenCalled();
