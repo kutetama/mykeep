@@ -12,6 +12,12 @@ import {
 } from "@testing-library/react";
 import type { LocalRecord } from "./localFirst/model";
 import type { TranslationTask } from "./localFirst/translationTasks";
+vi.mock("@/lib/useColorScheme", () => ({
+  useColorScheme: () => ({
+    colors: { primary: "#266960", foreground: "#252c2a" },
+    isDarkColorScheme: false,
+  }),
+}));
 const mock = vi.hoisted(() => ({
   record: {} as LocalRecord,
   translate: vi.fn(),

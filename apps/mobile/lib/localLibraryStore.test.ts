@@ -10,6 +10,7 @@ import * as model from "./localFirst/model";
 import * as deletion from "./localFirst/deletion";
 import * as savedContent from "./localFirst/savedContent";
 import * as imageRemoval from "./localFirst/imageRemoval";
+import * as xTitle from "./localFirst/xTitle";
 
 const require = createRequire(resolve("package.json"));
 const presetRequire = createRequire(require.resolve("babel-preset-expo"));
@@ -55,6 +56,7 @@ beforeEach(() => {
     "./deletion": deletion,
     "./savedContent": savedContent,
     "./imageRemoval": imageRemoval,
+    "./xTitle": xTitle,
   };
   const exports = {};
   new Function("require", "exports", compiled)((name: string) => {
@@ -65,6 +67,77 @@ beforeEach(() => {
   store.activateLocalAccount("account-a");
 });
 afterEach(cleanup);
+
+it("repairs persisted generic X titles once, preserves the source and translation, and returns a current revision", () => {
+  const link = store.createLocal(
+    "https://x.com/example/status/123",
+    "내 메모",
+    "x-post",
+    "link",
+    ["자료"],
+  );
+  const body = "첫 문장입니다. 이어지는 원문도 유지합니다.";
+  const translation = {
+    title: "Saved translation",
+    body: "Existing translated body",
+    model: "fixture",
+    translatedAt: 1,
+  };
+  const saved = store.editLocal(link, {
+    title: "X 글",
+    body,
+    state: "ready",
+    translation,
+  });
+  expect(saved.title).toBe("첫 문장입니다.");
+  expect(saved.translation).toEqual(translation);
+  expect(store.localRecords()[0]).toEqual(saved);
+  store.editLocal(saved, { title: "내가 정한 제목" });
+  store.activateLocalAccount("account-b");
+  expect(store.localRecords()).toEqual([]);
+  store.activateLocalAccount("account-a");
+  const current = store.localRecords()[0];
+  expect(current).toMatchObject({
+    title: "내가 정한 제목",
+    body,
+    note: "내 메모",
+    tags: ["자료"],
+  });
+  store.commitLocal([]);
+  expect(store.localRecords()[0]).toEqual(current);
+});
+
+it("repairs a restored immutable X revision without modifying its body or repeating the migration", () => {
+  const link = store.createLocal(
+    "https://mobile.twitter.com/example/status/234",
+    "note",
+  );
+  const incoming = model.nextRecord(
+    link,
+    {
+      title: "X 글",
+      body: "Restored first sentence. Second sentence.",
+      state: "ready",
+      translation: {
+        title: "원래 번역 제목",
+        body: "기존 번역문",
+        model: "fixture",
+        translatedAt: 1,
+      },
+    },
+    randomUUID(),
+  );
+  store.commitLocal([incoming]);
+  const repaired = store.localRecords()[0];
+  expect(repaired.title).toBe("Restored first sentence.");
+  expect(repaired.ancestors).toContain(incoming.revision);
+  expect(repaired.body).toBe(incoming.body);
+  expect(repaired.translation).toEqual(incoming.translation);
+  store.activateLocalAccount("account-a");
+  expect(store.localRecords()[0]).toEqual(repaired);
+  store.commitLocal([incoming]);
+  expect(store.localRecords()[0]).toEqual(repaired);
+});
 
 it("persists capture labels atomically and merges them when saving an existing URL", () => {
   const first = store.createLocal(

@@ -3,6 +3,7 @@ import { isTag, Text as TextNode } from "domhandler";
 import type { AnyNode, Element } from "domhandler";
 import { findAll, textContent, removeElement } from "domutils";
 import { createBodyMarkdown } from "./links";
+import { firstXSentence } from "./xTitle";
 
 const ignored = new Set([
   "script",
@@ -317,7 +318,7 @@ export function xDocument(
       }
       media += `<p><a href="${esc(href)}">동영상 · X에서 재생 (온라인)</a> · 동영상 파일은 저장되지 않았습니다.</p>`;
     }
-    return `<title>X 글</title><article><p>${esc(tweet.text)}</p>${media}</article>`;
+    return `<title>${esc(firstXSentence(tweet.text))}</title><article><p>${esc(tweet.text)}</p>${media}</article>`;
   }
   const article = tweet.article as XArticle;
   if (!article?.title || article.truncated || !article.content?.blocks?.length)

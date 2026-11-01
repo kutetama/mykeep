@@ -11,6 +11,7 @@ import {
 import type { CaptureMode, LocalRecord, RecordFields } from "./model";
 import { hasSavedBody } from "./savedContent";
 import { imageRemovalPatch } from "./imageRemoval";
+import { xTitlePatch } from "./xTitle";
 
 // Authoritative device library. Never cleared by server logout/cache eviction.
 const legacyStorage = createMMKV({ id: "mykeep-device-library-v1" });
@@ -110,7 +111,15 @@ export function commitLocal(incoming: LocalRecord[]) {
     }
     const patch = imageRemovalPatch(r);
     if (patch) removedImages = true;
-    return patch ? nextRecord(r, patch, randomUUID()) : r;
+    const cleaned = patch ? { ...r, ...patch } : r;
+    const title = xTitlePatch(cleaned);
+    return patch || title
+      ? nextRecord(
+          r,
+          { ...patch, ...title, translation: cleaned.translation },
+          randomUUID(),
+        )
+      : r;
   });
   // Migration creates new revisions; keep the canonical conflict order stable.
   const heads = mergeHeads(sanitized);
@@ -203,9 +212,13 @@ export function editLocal(record: LocalRecord, patch: Partial<RecordFields>) {
   if (!current)
     throw new Error("내용이 변경되었습니다. 글을 다시 열어 주세요.");
   const candidate = nextRecord(current, patch, randomUUID());
-  const next = localRecordSchema.parse({
+  const sanitized = localRecordSchema.parse({
     ...candidate,
     ...imageRemovalPatch(candidate),
+  });
+  const next = localRecordSchema.parse({
+    ...sanitized,
+    ...xTitlePatch(sanitized),
   });
   commitLocal([next]);
   return next;

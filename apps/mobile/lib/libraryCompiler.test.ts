@@ -16,6 +16,7 @@ import * as model from "./localFirst/model";
 import * as deletion from "./localFirst/deletion";
 import * as savedContent from "./localFirst/savedContent";
 import * as imageRemoval from "./localFirst/imageRemoval";
+import * as xTitle from "./localFirst/xTitle";
 import * as presentation from "./localFirst/presentation";
 import * as libraryView from "./localFirst/libraryView";
 import * as labels from "./localFirst/labels";
@@ -99,6 +100,7 @@ beforeEach(() => {
     "./deletion": deletion,
     "./savedContent": savedContent,
     "./imageRemoval": imageRemoval,
+    "./xTitle": xTitle,
   }) as typeof store;
   Library = (
     evaluate(compiledLibrary, {

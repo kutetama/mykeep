@@ -65,6 +65,17 @@ function transportFor(payloads: Record<string, unknown>) {
 }
 
 describe("X article embedded posts", () => {
+  it("uses the first sentence as the saved title for an ordinary X post, keeping the whole body", async () => {
+    const input = post("100");
+    input.tweet.text =
+      '첫 문장에 <표현> & "인용"도 있습니다. 두 번째 문장도 원문에 남깁니다.';
+    const transport = transportFor({ [api("100")]: input });
+    const saved = await captureOnDevice(source, () => undefined, transport);
+    expect(saved.title).toBe('첫 문장에 <표현> & "인용"도 있습니다.');
+    expect(saved.body).toContain("두 번째 문장도 원문에 남깁니다.");
+    expect(saved.images).toEqual({});
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([api("100")]);
+  });
   it("saves embedded text in article order, keeps code and online-only video links without previews", async () => {
     const input = article(["200", "200"]);
     const content = input.tweet.article.content;
