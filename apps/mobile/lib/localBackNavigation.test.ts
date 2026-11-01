@@ -57,6 +57,9 @@ vi.mock("@/components/ui/Text", () => ({
 vi.mock("@/components/local/TranslationTaskStatus", () => ({
   TranslationTaskStatus: () => null,
 }));
+vi.mock("@/components/local/SaveFeedback", () => ({
+  SaveFeedback: () => null,
+}));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({ colors: {}, isDarkColorScheme: false }),
 }));

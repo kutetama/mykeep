@@ -54,6 +54,8 @@ let Library: React.ComponentType;
 interface Props {
   children?: React.ReactNode;
   label?: string;
+  accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean };
   selected?: boolean;
   onPress?: () => void;
 }
@@ -61,7 +63,11 @@ const wrapper = (p: Props) => React.createElement("div", null, p.children);
 const button = (p: Props) =>
   React.createElement(
     "button",
-    { onClick: p.onPress, "aria-pressed": p.selected },
+    {
+      onClick: p.onPress,
+      "aria-label": p.accessibilityLabel,
+      "aria-pressed": p.accessibilityState?.selected ?? p.selected,
+    },
     p.label ?? p.children,
   );
 function evaluate(compiled: string, dependencies: Record<string, unknown>) {
@@ -207,7 +213,9 @@ afterEach(cleanup);
 it("replaces account-bound filter and position state after compiler-enabled A to B to A navigation", () => {
   render(React.createElement(Library));
   expect(
-    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getByTestId("library-offset").getAttribute("data-offset")).toBe(
     "900",
@@ -226,7 +234,9 @@ it("replaces account-bound filter and position state after compiler-enabled A to
   expect(store.localSetting("libraryReadState")).toBe("read");
   act(() => store.activateLocalAccount("account-a"));
   expect(
-    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getByTestId("library-offset").getAttribute("data-offset")).toBe(
     "900",
@@ -238,7 +248,7 @@ it("replaces the view session after logout and reactivation of the same account"
   act(() => store.activateLocalAccount(null));
   expect(
     screen
-      .getByRole("button", { name: "전체 글" })
+      .getByRole("button", { name: "글·메모" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
   act(() => {

@@ -34,7 +34,8 @@ const button = (p: Props) =>
 vi.mock("@/components/local/Labels", () => ({
   RecordLabels: () => null,
   ConnectedLabelEditor: () => null,
-  LabelGroupSheet: () => null,
+  LabelGroupSheet: (p: { onSelect: (key: string) => void }) =>
+    button({ children: "개발 그룹", onPress: () => p.onSelect("label:개발") }),
   LocalSheet: (p: { children?: ReactNode }) =>
     createElement("div", null, p.children),
 }));
@@ -207,13 +208,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("shows read and unread articles, links and notes together by default, excluding deleted items", () => {
+it("starts with articles and notes, and keeps an explicit all-items view excluding deleted items", () => {
   const view = render(createElement(Library));
   const titles = () =>
     screen.getAllByTestId("saved-row").map((row) => row.textContent);
   expect(
     screen
-      .getByRole("button", { name: "전체 글" })
+      .getByRole("button", { name: "글·메모" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(titles()).toEqual(["Personal note", "Korean design article"]);
+  fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
+  expect(
+    screen
+      .getByRole("button", { name: "전체 보기" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(titles()).toEqual([
@@ -227,7 +235,7 @@ it("shows read and unread articles, links and notes together by default, excludi
   fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
   fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
   expect(titles()).toEqual(["Personal note"]);
-  fireEvent.click(screen.getByRole("button", { name: "전체 글" }));
+  fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
   mock.records = mock.records.map((record) =>
     record.id === "article" ? { ...record, archived: true } : record,
   );
@@ -255,12 +263,12 @@ it("keeps the legacy unread preference and restores the new all-items view after
       .getAttribute("aria-pressed"),
   ).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "모든 글" }));
-  fireEvent.click(screen.getByRole("button", { name: "전체 글" }));
+  fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
   view.unmount();
   render(createElement(Library));
   expect(
     screen
-      .getByRole("button", { name: "전체 글" })
+      .getByRole("button", { name: "전체 보기" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getAllByTestId("saved-row")).toHaveLength(3);
@@ -272,7 +280,7 @@ it("lets users browse by saved content without first inventing a search query", 
     screen.getAllByTestId("saved-row").map((row) => row.textContent),
   ).toEqual(["Personal note", "Korean design article", "A link"]);
   expect(screen.queryByRole("button", { name: "이미지" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   expect(
     screen.getAllByTestId("saved-row").map((row) => row.textContent),
   ).toEqual(["A link"]);
@@ -320,6 +328,94 @@ it("keeps conflict awareness when only one revision matches the search", () => {
   );
 });
 
+it("combines each space with favourites, read state and search, and restores them on reentry", () => {
+  mock.records = [
+    { ...saved, favourite: true },
+    {
+      ...saved,
+      id: "link-a",
+      revision: "la",
+      title: "Find link",
+      body: "",
+      favourite: true,
+      archived: true,
+    },
+    {
+      ...saved,
+      id: "link-b",
+      revision: "lb",
+      title: "Other link",
+      body: "",
+      favourite: false,
+    },
+  ];
+  const view = render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "즐겨찾기" }));
+  expect(screen.getByTestId("saved-row").textContent).toBe(saved.title);
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
+  expect(screen.getByTestId("saved-row").textContent).toBe("Find link");
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
+  fireEvent.click(screen.getByRole("button", { name: "읽은 글" }));
+  fireEvent.change(screen.getByLabelText("저장한 글 검색"), {
+    target: { value: "Find" },
+  });
+  expect(screen.getByTestId("saved-row").textContent).toBe("Find link");
+  view.unmount();
+  render(createElement(Library));
+  expect(
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    screen
+      .getByRole("button", { name: "즐겨찾기" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByTestId("saved-row").textContent).toBe("Find link");
+  fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
+  expect(screen.getAllByTestId("saved-row")).toHaveLength(3);
+});
+
+it("retains a selected space when a label is chosen or cleared, and counts its matching content", () => {
+  mock.records = [
+    { ...saved, tags: ["개발"] },
+    {
+      ...saved,
+      id: "link",
+      revision: "link",
+      body: "",
+      tags: ["개발"],
+      title: "Labelled link",
+    },
+    { ...saved, id: "other", revision: "other", body: "", title: "Other link" },
+  ];
+  render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
+  fireEvent.click(screen.getByRole("button", { name: "라벨별 그룹 보기" }));
+  fireEvent.click(screen.getByRole("button", { name: "개발 그룹" }));
+  expect(screen.getByTestId("saved-row").textContent).toBe("Labelled link");
+  expect(
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByRole("button", { name: "글·메모" }).textContent).toBe(
+    "글·메모1",
+  );
+  expect(screen.getByRole("button", { name: "링크 모음" }).textContent).toBe(
+    "링크 모음1",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "글·메모" }));
+  expect(screen.getByTestId("saved-row").textContent).toBe(saved.title);
+  fireEvent.click(screen.getByRole("button", { name: "라벨 필터 해제" }));
+  expect(
+    screen
+      .getByRole("button", { name: "글·메모" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+
 it("explains where read items went and gives direct access instead of a first-use empty state", () => {
   mock.records = [{ ...saved, archived: true }];
   mock.localSettings.set("account-a:libraryFilter", "all");
@@ -328,15 +424,26 @@ it("explains where read items went and gives direct access instead of a first-us
   fireEvent.click(screen.getByRole("button", { name: "읽은 글 보기" }));
   expect(screen.getByTestId("saved-row").textContent).toBe(saved.title);
   fireEvent.click(screen.getByRole("button", { name: "즐겨찾기" }));
-  fireEvent.click(screen.getByRole("button", { name: "전체 글 보기" }));
+  fireEvent.click(screen.getByRole("button", { name: "전체 자료 보기" }));
   expect(screen.getByTestId("saved-row").textContent).toBe(saved.title);
+});
+
+it("does not claim that an empty link space was read when only articles are archived", () => {
+  mock.records = [{ ...saved, archived: true }];
+  render(createElement(Library));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
+  fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
+  fireEvent.click(screen.getByRole("button", { name: "안 읽은 글" }));
+  expect(screen.queryByText("보관함의 글을 모두 읽었습니다")).toBeNull();
+  expect(screen.queryByRole("button", { name: "읽은 글 보기" })).toBeNull();
+  expect(screen.getByText("조건에 맞는 자료가 없습니다")).toBeTruthy();
 });
 
 it.each([
   ["library", Library],
   ["search", Search],
 ] as const)(
-  "%s collects intentional and legacy link-only clips including read links, without mixing unfinished articles",
+  "%s collects intentional and legacy link-only clips including read links and unfinished articles",
   (_name, Component) => {
     const link = { ...saved, body: "", captureMode: "link" as const };
     mock.records = [
@@ -387,13 +494,20 @@ it.each([
       },
     ];
     render(createElement(Component));
-    fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+    fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
     expect(
       screen.getAllByTestId("saved-row").map((row) => row.textContent),
-    ).toEqual(["Saved link", "Read link", "Older link", "Restored link"]);
+    ).toEqual([
+      "Saved link",
+      "Read link",
+      "Older link",
+      "Restored link",
+      "Waiting article",
+      "Failed article",
+    ]);
     expect(
       screen
-        .getByRole("button", { name: "링크만" })
+        .getByRole("button", { name: "링크 모음" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
   },
@@ -401,7 +515,7 @@ it.each([
 
 it("updates the link collection after adding a body or deleting a link, with a return to all saved items", () => {
   const view = render(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   expect(screen.getByTestId("saved-row").textContent).toBe("A link");
   expect(screen.getByText("최근 저장 · 1개")).toBeTruthy();
   mock.records = mock.records.map((record) =>
@@ -411,21 +525,21 @@ it("updates the link collection after adding a body or deleting a link, with a r
   );
   view.rerender(createElement(Library));
   expect(screen.queryByTestId("saved-row")).toBeNull();
-  expect(screen.getByText("링크만 저장한 항목이 없습니다")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "전체 글 보기" }));
+  expect(screen.getByText("링크 모음에 자료가 없습니다")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "전체 자료 보기" }));
   expect(screen.getAllByTestId("saved-row")).toHaveLength(3);
   mock.records = mock.records.map((record) =>
     record.id === "link" ? { ...record, body: "", deleted: true } : record,
   );
   view.rerender(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   expect(screen.queryByTestId("saved-row")).toBeNull();
 });
 
 it("keeps conflict awareness when only the link revision belongs in the collection", () => {
   mock.records = [saved, { ...saved, revision: "link-version", body: "" }];
   render(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   expect(screen.getAllByTestId("saved-row")).toHaveLength(1);
   expect(screen.getByTestId("saved-row").getAttribute("data-conflicts")).toBe(
     "true",
@@ -435,9 +549,11 @@ it("keeps conflict awareness when only the link revision belongs in the collecti
 it("explains how to save link-only items and keeps capture available in an empty collection", () => {
   mock.records = [];
   render(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   expect(
-    screen.getByText("담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."),
+    screen.getByText(
+      "주소만 저장한 항목과 본문 수집 대기·실패 항목이 여기에 모입니다.",
+    ),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "담기" }));
   expect(mock.push).toHaveBeenCalledWith("/local/capture");
@@ -445,24 +561,26 @@ it("explains how to save link-only items and keeps capture available in an empty
 
 it("restores the selected collection when returning to the main library", () => {
   const first = render(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   first.unmount();
   render(createElement(Library));
   expect(
-    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getByTestId("saved-row").textContent).toBe("A link");
 });
 
 it("separates collection preferences across account activations", () => {
   const view = render(createElement(Library));
-  fireEvent.click(screen.getByRole("button", { name: "링크만" }));
+  fireEvent.click(screen.getByRole("button", { name: "링크 모음" }));
   mock.account = "account-b";
   mock.generation++;
   view.rerender(createElement(Library));
   expect(
     screen
-      .getByRole("button", { name: "전체 글" })
+      .getByRole("button", { name: "글·메모" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "읽음 상태 필터" }));
@@ -471,7 +589,9 @@ it("separates collection preferences across account activations", () => {
   mock.generation++;
   view.rerender(createElement(Library));
   expect(
-    screen.getByRole("button", { name: "링크만" }).getAttribute("aria-pressed"),
+    screen
+      .getByRole("button", { name: "링크 모음" })
+      .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getByTestId("saved-row").textContent).toBe("A link");
 });

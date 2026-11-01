@@ -134,3 +134,15 @@ it("shows only real save notices for the same article and account, then clears t
   act(() => vi.advanceTimersByTime(6000));
   expect(view.result.current).toBeNull();
 });
+
+it("shows collection move notices on the library and hides them after account changes", () => {
+  vi.useFakeTimers();
+  const view = renderHook(() => useSaveFeedback());
+  act(() =>
+    showSaveFeedback("collected", "본문을 저장해 ‘글·메모’로 옮겼습니다."),
+  );
+  expect(view.result.current?.id).toBe("collected");
+  mock.generation++;
+  view.rerender();
+  expect(view.result.current).toBeNull();
+});

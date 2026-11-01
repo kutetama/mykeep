@@ -26,9 +26,11 @@ export function showSaveFeedback(id: string, message: string) {
   listeners.forEach((listener) => listener());
   timer = setTimeout(dismissSaveFeedback, 6000);
 }
-export function useSaveFeedback(id: string) {
+export function useSaveFeedback(id?: string) {
   return useSyncExternalStore(subscribe, () =>
-    current?.id === id && current.generation === localGeneration()
+    current &&
+    (id === undefined || current.id === id) &&
+    current.generation === localGeneration()
       ? current
       : null,
   );

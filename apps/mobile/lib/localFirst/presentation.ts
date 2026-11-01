@@ -58,16 +58,24 @@ export function searchContext(record: LocalRecord, query: string) {
     excerpt: `${start ? "… " : ""}${text.slice(start, start + 180)}`,
   };
 }
-export type ContentFilter = "all" | "article" | "link" | "note" | "code";
+export type ContentFilter =
+  | "all"
+  | "reading"
+  | "article"
+  | "link"
+  | "note"
+  | "code";
 export const CONTENT_FILTERS = [
   ["all", "전체"],
+  ["reading", "글·메모"],
   ["article", "본문"],
-  ["link", "링크만"],
+  ["link", "링크 모음"],
   ["note", "메모"],
   ["code", "코드"],
 ] as const satisfies readonly (readonly [ContentFilter, string])[];
 export function matchesContent(record: LocalRecord, filter: ContentFilter) {
   if (filter === "link") return isLinkOnly(record);
+  if (filter === "reading") return !isLinkOnly(record);
   return (
     filter === "all" ||
     savedContentKind(record) === filter ||

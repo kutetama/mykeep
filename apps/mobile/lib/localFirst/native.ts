@@ -25,6 +25,7 @@ import {
 import { syncDeviceLibrary } from "./sync";
 import { translationQueue } from "./translationRuntime";
 import { captureModeFor, hasSavedBody } from "./savedContent";
+import { showSaveFeedback } from "./saveFeedback";
 
 const DEFAULT_AI = {
   endpoint: "http://10.50.0.172:11700/v1",
@@ -106,8 +107,15 @@ export function processLocalQueue(active: () => boolean = () => true) {
             r.url === record.url &&
             captureModeFor(r) === "article" &&
             r.state === "pending",
-        ))
-          editLocal(current, { ...result, state: "ready", error: undefined });
+        )) {
+          const saved = editLocal(current, {
+            ...result,
+            state: "ready",
+            error: undefined,
+          });
+          if (!hasSavedBody(current) && hasSavedBody(saved))
+            showSaveFeedback(saved.id, "본문을 저장해 ‘글·메모’로 옮겼습니다.");
+        }
       } catch (error) {
         if (!currentAccount()) return;
         const message =

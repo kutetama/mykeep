@@ -59,11 +59,9 @@ it("distinguishes actual bodies, links and notes after image collection is retir
   expect(matchesContent({ ...record, body: "prose" }, "code")).toBe(false);
   expect(matchesContent(record, "article")).toBe(true);
   expect(matchesContent({ ...record, body: "" }, "link")).toBe(true);
-  expect(matchesContent({ ...record, state: "pending" }, "article")).toBe(
-    false,
-  );
+  expect(matchesContent({ ...record, state: "pending" }, "article")).toBe(true);
   expect(matchesContent({ ...record, state: "error", body: "" }, "link")).toBe(
-    false,
+    true,
   );
   expect(matchesContent({ ...record, url: null }, "note")).toBe(true);
   expect(matchesContent({ ...record, url: null }, "article")).toBe(false);

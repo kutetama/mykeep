@@ -149,6 +149,7 @@ vi.mock("@/lib/localFirst/libraryPosition", () => ({
   useLibraryPosition: () => ({
     list: { current: null },
     contentOffset: { x: 0, y: 0 },
+    pause: vi.fn(),
   }),
 }));
 vi.mock("@/lib/useColorScheme", () => ({
@@ -218,6 +219,7 @@ it("restored preferences persist and immediately change library layout, notes, s
       createElement(Library),
     ),
   );
+  fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
   expect(screen.queryByText("나만의 메모")).toBeNull();
   fireEvent.click(screen.getByLabelText("목록에서 내 메모 표시"));
   await waitFor(() =>

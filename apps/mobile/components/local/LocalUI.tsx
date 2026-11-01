@@ -17,6 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import brandMark from "@/assets/mykeep-mark.png";
 import { TranslationTaskStatus } from "./TranslationTaskStatus";
+import { SaveFeedback } from "./SaveFeedback";
 
 export function LocalIcon({
   icon: Icon,
@@ -196,6 +197,7 @@ export function LocalScreen({
       className="flex-1 bg-background"
     >
       <View className="flex-1">{children}</View>
+      <SaveFeedback />
       <TranslationTaskStatus />
       {tab && <LocalNav selected={tab} />}
     </SafeAreaView>

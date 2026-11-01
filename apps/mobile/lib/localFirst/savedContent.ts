@@ -1,7 +1,7 @@
 import type { CaptureMode, LocalRecord } from "./model";
 
 export function hasSavedBody(record: LocalRecord) {
-  return !!record.url && record.state === "ready" && !!record.body.trim();
+  return !!record.url && !!record.body.trim();
 }
 export function savedContentKind(record: LocalRecord) {
   return !record.url ? "note" : hasSavedBody(record) ? "article" : "link";
@@ -21,9 +21,9 @@ export function captureModeFor(record: LocalRecord): CaptureMode {
   );
 }
 export function isLinkOnly(record: LocalRecord) {
-  return (
-    !!record.url && !hasSavedBody(record) && captureModeFor(record) === "link"
-  );
+  // Group by retained content, including captures still waiting or failed.
+  // A personal note attached to a URL is not a collected article body.
+  return savedContentKind(record) === "link";
 }
 export function savedContentStatus(record: LocalRecord) {
   if (!record.url) return "메모 저장됨";

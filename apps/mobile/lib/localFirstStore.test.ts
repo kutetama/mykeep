@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   translate: vi.fn(),
   request: vi.fn(),
   trim: vi.fn(),
+  feedback: vi.fn(),
 }));
 vi.mock("react-native", () => ({
   AppRegistry: { registerHeadlessTask: vi.fn() },
@@ -62,6 +63,9 @@ vi.mock("./localFirst/capture", () => ({
   translateSavedArticle: (...args: unknown[]) => mocks.translate(...args),
   request: (...args: unknown[]) => mocks.request(...args),
 }));
+vi.mock("./localFirst/saveFeedback", () => ({
+  showSaveFeedback: mocks.feedback,
+}));
 import {
   deleteLocal,
   clearLocalClips,
@@ -86,8 +90,43 @@ beforeEach(() => {
   mocks.translate.mockReset();
   mocks.request.mockReset();
   mocks.trim.mockReset();
+  mocks.feedback.mockReset();
   activateLocalAccount("account-a");
 });
+
+it.each([false, true])(
+  "announces moving a link only after a body is successfully committed: failure=%s",
+  async (fail) => {
+    const record = createLocal(
+      "https://example.test/collect",
+      "나의 메모",
+      undefined,
+      "article",
+      ["개발"],
+    );
+    mocks.capture.mockImplementation(async () => {
+      if (fail) throw new Error("연결 실패");
+      return {
+        title: "Collected",
+        body: "Saved original body",
+        original: true,
+      };
+    });
+    await processLocalQueue();
+    expect(localRecords()[0].tags).toEqual(["개발"]);
+    expect(localRecords()[0].note).toBe("나의 메모");
+    if (fail) {
+      expect(localRecords()[0].state).toBe("error");
+      expect(mocks.feedback).not.toHaveBeenCalled();
+    } else {
+      expect(localRecords()[0].body).toBe("Saved original body");
+      expect(mocks.feedback).toHaveBeenCalledExactlyOnceWith(
+        record.id,
+        "본문을 저장해 ‘글·메모’로 옮겼습니다.",
+      );
+    }
+  },
+);
 
 it("saves URL and note durably before any capture call and deduplicates retries", () => {
   const a = createLocal("https://example.com/", "메모");

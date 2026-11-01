@@ -3,14 +3,77 @@ import { plainExcerpt, searchContext } from "./presentation";
 import { savedContentKind } from "./savedContent";
 
 export const LIBRARY_FILTERS = [
-  ["everything", "전체 글"],
+  ["everything", "전체 보기"],
+  ["reading", "글·메모"],
   // Keep the persisted legacy key for unread items and their scroll position.
   ["all", "안 읽은 글"],
-  ["link", "링크만"],
+  ["link", "링크 모음"],
   ["favourite", "즐겨찾기"],
   ["archived", "읽은 글"],
 ] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number][0];
+export type LibrarySpace = "reading" | "link" | "everything";
+export type LibraryReadState = "all" | "unread" | "read";
+export const LIBRARY_SPACES = [
+  ["reading", "글·메모"],
+  ["link", "링크 모음"],
+] as const;
+
+export function librarySelection(
+  storedFilter: string | undefined,
+  storedRead: string | undefined,
+  storedFavourites: string | undefined,
+) {
+  const legacy = libraryFilter(storedFilter);
+  const space: LibrarySpace =
+    storedFilter === undefined &&
+    storedRead === undefined &&
+    storedFavourites === undefined
+      ? "reading"
+      : legacy === "reading" || legacy === "link"
+        ? legacy
+        : "everything";
+  const readState: LibraryReadState =
+    storedRead === "all" || storedRead === "unread" || storedRead === "read"
+      ? storedRead
+      : legacy === "all"
+        ? "unread"
+        : legacy === "archived"
+          ? "read"
+          : "all";
+  return {
+    space,
+    readState,
+    favouritesOnly:
+      storedFavourites === undefined
+        ? legacy === "favourite"
+        : storedFavourites === "true",
+  };
+}
+
+export function matchesLibrarySpace(record: LocalRecord, space: LibrarySpace) {
+  return (
+    space === "everything" ||
+    (space === "link"
+      ? savedContentKind(record) === "link"
+      : savedContentKind(record) !== "link")
+  );
+}
+
+// Preserve old position keys for views whose membership has not changed.
+export function libraryPositionFilter(
+  space: LibrarySpace,
+  read: LibraryReadState,
+  favourites: boolean,
+) {
+  if (space === "everything" && favourites && read === "all")
+    return "favourite";
+  if (space === "everything" && !favourites) {
+    if (read === "unread") return "all";
+    if (read === "read") return "archived";
+  }
+  return `${space}${read !== "all" ? `:${read}` : ""}${favourites ? ":favourites" : ""}`;
+}
 
 export function libraryFilter(value: string | undefined): LibraryFilter {
   return (

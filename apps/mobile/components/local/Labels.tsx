@@ -319,6 +319,7 @@ export function RecordLabels({
                 setLocalSetting("libraryLabel", labelKey(tag));
                 setLocalSetting("libraryFilter", "everything");
                 setLocalSetting("libraryReadState", "all");
+                setLocalSetting("libraryFavouritesOnly", "false");
               } catch {
                 /* Navigation remains available if a view preference cannot persist. */
               }

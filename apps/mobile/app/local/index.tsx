@@ -34,14 +34,18 @@ import {
 } from "@/components/local/LocalUI";
 import { LabelGroupSheet, LocalSheet } from "@/components/local/Labels";
 import { LibraryRow } from "@/components/local/LibraryRow";
-import { isLinkOnly } from "@/lib/localFirst/savedContent";
 import {
   ALL_LABELS,
   labelFilterName,
   matchesLabel,
 } from "@/lib/localFirst/labels";
-import { libraryFilter } from "@/lib/localFirst/libraryView";
-import type { LibraryFilter } from "@/lib/localFirst/libraryView";
+import {
+  LIBRARY_SPACES,
+  librarySelection,
+  libraryPositionFilter,
+  matchesLibrarySpace,
+} from "@/lib/localFirst/libraryView";
+import type { LibrarySpace } from "@/lib/localFirst/libraryView";
 import { useLibraryPosition } from "@/lib/localFirst/libraryPosition";
 
 export default function DeviceLibrary() {
@@ -64,17 +68,21 @@ function AccountLibrary({
   routeLabel?: string;
 }) {
   const { settings, setSettings } = useAppSettings();
-  const [legacy] = useState(() => libraryFilter(localSetting("libraryFilter")));
-  const [filter, updateFilter] = useState<LibraryFilter>(
-    routeLabel || legacy === "all" || legacy === "archived"
-      ? "everything"
-      : legacy,
+  const [initial] = useState(() =>
+    librarySelection(
+      localSetting("libraryFilter"),
+      localSetting("libraryReadState"),
+      localSetting("libraryFavouritesOnly"),
+    ),
+  );
+  const [filter, updateFilter] = useState<LibrarySpace>(
+    routeLabel ? "everything" : initial.space,
+  );
+  const [favouritesOnly, updateFavourites] = useState(
+    routeLabel ? false : initial.favouritesOnly,
   );
   const [readState, updateReadState] = useState(() =>
-    routeLabel
-      ? "all"
-      : (localSetting("libraryReadState") ??
-        (legacy === "all" ? "unread" : legacy === "archived" ? "read" : "all")),
+    routeLabel ? "all" : initial.readState,
   );
   const [label, updateLabel] = useState(
     () => routeLabel ?? localSetting("libraryLabel") ?? ALL_LABELS,
@@ -85,14 +93,7 @@ function AccountLibrary({
   const [error, setError] = useState("");
   const account = localAccount(),
     generation = localGeneration();
-  const viewFilter =
-    filter === "everything"
-      ? readState === "unread"
-        ? "all"
-        : readState === "read"
-          ? "archived"
-          : filter
-      : filter;
+  const viewFilter = libraryPositionFilter(filter, readState, favouritesOnly);
   const view = `${viewFilter}:${settings.bookmarkSortOrder}:${settings.bookmarkLayout}${label !== ALL_LABELS ? `:${label}` : ""}${deferred ? `:${deferred}` : ""}`;
   const position = useLibraryPosition(view);
   const current = () =>
@@ -107,7 +108,7 @@ function AccountLibrary({
       );
     }
   }
-  function setFilter(value: LibraryFilter) {
+  function setFilter(value: LibrarySpace) {
     if (!current()) return;
     position.pause();
     Keyboard.dismiss();
@@ -116,6 +117,8 @@ function AccountLibrary({
     if (value === "everything") {
       updateReadState("all");
       remember("libraryReadState", "all");
+      updateFavourites(false);
+      remember("libraryFavouritesOnly", "false");
     }
   }
   function setLabel(value: string) {
@@ -123,13 +126,9 @@ function AccountLibrary({
     position.pause();
     Keyboard.dismiss();
     updateLabel(value);
-    updateFilter("everything");
-    updateReadState("all");
     setQuery("");
     setSheet(null);
     remember("libraryLabel", value);
-    remember("libraryFilter", "everything");
-    remember("libraryReadState", "all");
   }
   const progress = useLocalJobStatus();
   const driveError = useLocalSetting("driveSyncError");
@@ -138,8 +137,8 @@ function AccountLibrary({
       searchLocal(records, deferred)
         .filter(
           (record) =>
-            (filter !== "link" || isLinkOnly(record)) &&
-            (filter !== "favourite" || record.favourite) &&
+            matchesLibrarySpace(record, filter) &&
+            (!favouritesOnly || record.favourite) &&
             (readState === "all" ||
               (readState === "read" ? record.archived : !record.archived)) &&
             matchesLabel(record, label),
@@ -149,14 +148,38 @@ function AccountLibrary({
             ? a.createdAt - b.createdAt
             : b.createdAt - a.createdAt,
         ),
-    [records, deferred, filter, readState, label, settings.bookmarkSortOrder],
+    [
+      records,
+      deferred,
+      filter,
+      favouritesOnly,
+      readState,
+      label,
+      settings.bookmarkSortOrder,
+    ],
   );
+  const spaceCounts = { reading: 0, link: 0 };
   const counts = new Map<string, number>();
   records.forEach((record) => {
-    if (!record.deleted)
+    if (!record.deleted) {
       counts.set(record.id, (counts.get(record.id) ?? 0) + 1);
+      if (matchesLabel(record, label))
+        spaceCounts[matchesLibrarySpace(record, "link") ? "link" : "reading"]++;
+    }
   });
   const selectedLabel = labelFilterName(label, records);
+  const allRead =
+    !deferred.trim() &&
+    readState === "unread" &&
+    !articles.length &&
+    records.some(
+      (r) =>
+        !r.deleted &&
+        r.archived &&
+        matchesLibrarySpace(r, filter) &&
+        matchesLabel(r, label) &&
+        (!favouritesOnly || r.favourite),
+    );
   return (
     <LocalScreen tab="library">
       <LocalHeader brand>
@@ -211,21 +234,46 @@ function AccountLibrary({
             />
           )}
         </View>
-        <View className="flex-row items-center justify-between gap-1">
-          {(
-            [
-              ["everything", "전체 글"],
-              ["link", "링크만"],
-              ["favourite", "즐겨찾기"],
-            ] as const
-          ).map(([value, name]) => (
-            <LocalFilter
+        <View className="flex-row gap-2">
+          {LIBRARY_SPACES.map(([value, name]) => (
+            <Pressable
               key={value}
-              label={name}
-              selected={filter === value}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityHint={`${spaceCounts[value]}개 보관 중`}
+              accessibilityState={{ selected: filter === value }}
               onPress={() => setFilter(value)}
-            />
+              className={`min-h-14 min-w-0 flex-1 flex-row flex-wrap items-center justify-center gap-x-2 rounded-xl px-3 py-2 ${filter === value ? "bg-secondary" : "bg-muted/50"}`}
+            >
+              <Text
+                className={`shrink text-base font-semibold ${filter === value ? "text-primary" : "text-muted-foreground"}`}
+              >
+                {name}
+              </Text>
+              <Text className="text-sm text-muted-foreground">
+                {spaceCounts[value]}
+              </Text>
+            </Pressable>
           ))}
+        </View>
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <LocalFilter
+            label="전체 보기"
+            selected={filter === "everything"}
+            onPress={() => setFilter("everything")}
+          />
+          <LocalFilter
+            label="즐겨찾기"
+            selected={favouritesOnly}
+            onPress={() => {
+              position.pause();
+              Keyboard.dismiss();
+              updateFavourites(!favouritesOnly);
+              remember("libraryFavouritesOnly", String(!favouritesOnly));
+              // Migrate the old favourite-only key to an independent filter.
+              remember("libraryFilter", filter);
+            }}
+          />
           <IconButton
             icon={SlidersHorizontal}
             label="읽음 상태 필터"
@@ -356,39 +404,55 @@ function AccountLibrary({
             <Text className="text-center text-xl font-semibold">
               {!records.some((record) => !record.deleted)
                 ? "다시 읽고 싶은 글을 담아 보세요"
-                : readState === "unread" &&
-                    records.some((r) => !r.deleted && r.archived)
+                : allRead
                   ? "보관함의 글을 모두 읽었습니다"
-                  : filter === "link"
-                    ? "링크만 저장한 항목이 없습니다"
-                    : "조건에 맞는 글이 없습니다"}
+                  : query ||
+                      label !== ALL_LABELS ||
+                      favouritesOnly ||
+                      readState !== "all"
+                    ? "조건에 맞는 자료가 없습니다"
+                    : filter === "link"
+                      ? "링크 모음에 자료가 없습니다"
+                      : filter === "reading"
+                        ? "글·메모에 자료가 없습니다"
+                        : "조건에 맞는 글이 없습니다"}
             </Text>
             <Text className="text-center text-muted-foreground">
               {query || label !== ALL_LABELS
                 ? "다른 검색어나 라벨을 선택해 보세요."
-                : filter === "link"
-                  ? "담기에서 ‘링크만 저장’을 선택하면 여기에 모입니다."
-                  : "웹이나 X에서 공유하거나 링크와 메모를 담아 보세요."}
+                : favouritesOnly || readState !== "all"
+                  ? "즐겨찾기나 읽음 상태를 바꾸거나 전체 자료를 살펴보세요."
+                  : filter === "link"
+                    ? "주소만 저장한 항목과 본문 수집 대기·실패 항목이 여기에 모입니다."
+                    : filter === "reading"
+                      ? "본문을 저장한 글과 직접 작성한 메모가 여기에 모입니다."
+                      : "웹이나 X에서 공유하거나 링크와 메모를 담아 보세요."}
             </Text>
-            {readState === "unread" &&
-              records.some((r) => !r.deleted && r.archived) && (
-                <Button
-                  variant="secondary"
-                  onPress={() => {
-                    position.pause();
-                    updateReadState("read");
-                    remember("libraryReadState", "read");
-                  }}
-                >
-                  <Text>읽은 글 보기</Text>
-                </Button>
-              )}
+            {allRead && (
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  position.pause();
+                  updateReadState("read");
+                  remember("libraryReadState", "read");
+                }}
+              >
+                <Text>읽은 글 보기</Text>
+              </Button>
+            )}
             {(query ||
               label !== ALL_LABELS ||
               readState !== "all" ||
+              favouritesOnly ||
               filter !== "everything") && (
-              <Button variant="secondary" onPress={() => setLabel(ALL_LABELS)}>
-                <Text>전체 글 보기</Text>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  setLabel(ALL_LABELS);
+                  setFilter("everything");
+                }}
+              >
+                <Text>전체 자료 보기</Text>
               </Button>
             )}
           </View>
