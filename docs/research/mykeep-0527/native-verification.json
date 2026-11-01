@@ -1,0 +1,28 @@
+{
+  "device": "Android API35 emulator-5554",
+  "isolatedSyntheticOfflineAccount": true,
+  "previous0526To0527UpdateAccepted": true,
+  "reading5Links45AndAll50Verified": true,
+  "failedCaptureInLinkSpace": true,
+  "labelAndSpaceCombination": true,
+  "favouriteAndReadFilterCombination": true,
+  "selectedLinkSpaceAndLabelRestoredAfterRestart": true,
+  "xGenericTitleUpdated": true,
+  "xUserTitlePreserved": true,
+  "xMigrationRevisionStableAfterRestart": true,
+  "sourceAndCodePreserved": true,
+  "existingFontSettingsPreserved": true,
+  "fourFontsLoaded": true,
+  "light390dpAndDark320dpFont1_3Inspected": true,
+  "noFatalException": true,
+  "productionSha256": "82c813217cecb94855fb100f76bfce1db3cda20f319037a2555aaa8254423220",
+  "testedQaSha256": "e1512c5f16185c813570b241429625e32ee0a51e8985e35de799cf150412e6d8",
+  "exactQaBundle": true,
+  "productionFilesMatch": 1222,
+  "qaDomExportUsesFixtureAssets": true,
+  "limitations": [
+    "No physical phone installation",
+    "No live Google, Drive, X or AI calls",
+    "Native QA uses an isolated entry and synthetic account; production excludes fixture"
+  ]
+}

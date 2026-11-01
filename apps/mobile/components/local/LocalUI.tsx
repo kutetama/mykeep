@@ -197,7 +197,7 @@ export function LocalScreen({
       className="flex-1 bg-background"
     >
       <View className="flex-1">{children}</View>
-      <SaveFeedback />
+      {tab && <SaveFeedback />}
       <TranslationTaskStatus />
       {tab && <LocalNav selected={tab} />}
     </SafeAreaView>

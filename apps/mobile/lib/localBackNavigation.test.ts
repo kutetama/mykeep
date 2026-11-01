@@ -58,7 +58,7 @@ vi.mock("@/components/local/TranslationTaskStatus", () => ({
   TranslationTaskStatus: () => null,
 }));
 vi.mock("@/components/local/SaveFeedback", () => ({
-  SaveFeedback: () => null,
+  SaveFeedback: () => createElement("span", null, "저장 안내 검수"),
 }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({ colors: {}, isDarkColorScheme: false }),
@@ -72,7 +72,7 @@ vi.mock("lucide-react-native", () => ({
   Settings: () => null,
 }));
 import { LocalBackNavigation } from "../components/local/LocalBackNavigation";
-import { LocalHeader } from "../components/local/LocalUI";
+import { LocalHeader, LocalScreen } from "../components/local/LocalUI";
 
 beforeEach(() => {
   mock.pathname = "/local/clip";
@@ -82,6 +82,12 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 afterEach(cleanup);
+it("shows global save notices on tab pages without duplicating the reader's scoped notice", () => {
+  const view = render(createElement(LocalScreen));
+  expect(screen.queryByText("저장 안내 검수")).toBeNull();
+  view.rerender(createElement(LocalScreen, { tab: "library", children: null }));
+  expect(screen.getAllByText("저장 안내 검수")).toHaveLength(1);
+});
 function systemBack() {
   expect(mock.listeners.size).toBe(1);
   return [...mock.listeners][0]();
