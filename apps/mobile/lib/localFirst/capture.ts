@@ -1,6 +1,7 @@
 import type { ImageLibrary } from "./images";
 import { createBodyMarkdown } from "./links";
 import { z } from "zod";
+import { firstXBodySentence, isXFirstSentenceTitle } from "./xTitle";
 import {
   translatedFailure,
   translationNumbers,
@@ -406,9 +407,13 @@ export async function translateSavedArticle(
     true,
   );
   // Split text nodes in memory; code and image nodes never enter the model.
+  const reuseBodyTitle = isXFirstSentenceTitle({ title, body, url });
+  const segments = reuseBodyTitle
+    ? document.segments.slice(1)
+    : document.segments;
   const chunks: string[] = [];
   const counts: number[] = [];
-  for (const segment of document.segments) {
+  for (const segment of segments) {
     const pieces = segment.data.match(/[\s\S]{1,1500}/g) ?? [""];
     counts.push(pieces.length);
     chunks.push(...pieces);
@@ -425,7 +430,7 @@ export async function translateSavedArticle(
     },
   );
   let offset = 0;
-  document.segments.forEach((segment, i) => {
+  segments.forEach((segment, i) => {
     segment.data = translated.slice(offset, (offset += counts[i])).join("");
   });
 
@@ -437,7 +442,10 @@ export async function translateSavedArticle(
       "원문과 번역문 합계가 동기화 한도를 넘었습니다. 원문은 유지됩니다.",
     );
   return {
-    title: document.title.data.slice(0, 2000),
+    title: (reuseBodyTitle
+      ? firstXBodySentence(translatedBody, true) || document.title.data
+      : document.title.data
+    ).slice(0, 2000),
     body: translatedBody,
     model: ai.model.slice(0, 500),
     translatedAt: Date.now(),

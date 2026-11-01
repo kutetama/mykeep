@@ -430,6 +430,31 @@ it("hides only duplicate display titles in both versions while keeping saved bod
   expect(mock.record).toEqual(saved);
   expect(mock.edit).not.toHaveBeenCalled();
 });
+it("switches a saved X title with the body language without changing the source or rerunning translation", () => {
+  mock.record = {
+    ...mock.record,
+    url: "https://x.com/example/status/123",
+    title: "Hello there.",
+    body: "Hello there. More content.",
+    translation: {
+      title: "X 글",
+      body: "# X 글\n\n안녕하세요. 내용을 더 봅니다.",
+      model: "fixture",
+      translatedAt: 1,
+    },
+  };
+  const before = structuredClone(mock.record);
+  render(createElement(Reader));
+  expect(screen.getByRole("heading", { name: "Hello there." })).toBeTruthy();
+  fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByRole("heading", { name: "안녕하세요." })).toBeTruthy();
+  expect(screen.getByTestId("body").textContent).not.toContain("# X 글");
+  fireEvent.click(screen.getByText("원문"));
+  expect(screen.getByRole("heading", { name: "Hello there." })).toBeTruthy();
+  expect(mock.record).toEqual(before);
+  expect(mock.translate).not.toHaveBeenCalled();
+  expect(mock.edit).not.toHaveBeenCalled();
+});
 it("keeps a sans heading with the selected serif body and its separate bold face", () => {
   mock.fontsLoaded = true;
   mock.typography = {

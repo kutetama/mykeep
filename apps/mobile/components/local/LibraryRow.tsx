@@ -18,6 +18,7 @@ import {
   savedContentKind,
 } from "@/lib/localFirst/savedContent";
 import { libraryPreview } from "@/lib/localFirst/libraryView";
+import { translatedRecordTitle } from "@/lib/localFirst/xTitle";
 
 export function openLocalArticle(item: LocalRecord, mode = "reader") {
   const openReader = () =>
@@ -66,6 +67,7 @@ export function LibraryRow({
   onFavourite?: () => void;
 }) {
   const { settings } = useAppSettings();
+  const title = translatedRecordTitle(item);
   const context = libraryPreview(item, query, settings.showNotes);
   const excerpt = context.excerpt;
   if (compact) {
@@ -74,7 +76,7 @@ export function LibraryRow({
       <View className="min-h-20 flex-row items-center border-b border-border">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${item.title} · ${savedContentStatus(item)}${item.tags.length ? ` · ${item.tags.join(", ")}` : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
+          accessibilityLabel={`${title} · ${savedContentStatus(item)}${item.tags.length ? ` · ${item.tags.join(", ")}` : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
           onPress={() =>
             openLocalArticle(
               item,
@@ -105,7 +107,7 @@ export function LibraryRow({
               className="text-[17px] font-semibold leading-6"
               numberOfLines={2}
             >
-              {item.title}
+              {title}
             </Text>
             {settings.showNotes && !!item.note && (
               <Text className="text-sm text-muted-foreground" numberOfLines={1}>
@@ -133,7 +135,7 @@ export function LibraryRow({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${item.title} 즐겨찾기 ${item.favourite ? "해제" : "추가"}`}
+          accessibilityLabel={`${title} 즐겨찾기 ${item.favourite ? "해제" : "추가"}`}
           accessibilityState={{ selected: item.favourite }}
           onPress={onFavourite}
           className="h-12 w-12 items-center justify-center active:bg-muted"
@@ -146,7 +148,7 @@ export function LibraryRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title} · ${sourceLabel(item)} · ${savedContentStatus(item)}${item.favourite ? " · 즐겨찾기" : ""}${item.archived ? " · 읽은 글" : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
+      accessibilityLabel={`${title} · ${sourceLabel(item)} · ${savedContentStatus(item)}${item.favourite ? " · 즐겨찾기" : ""}${item.archived ? " · 읽은 글" : ""}${conflicts ? " · 다른 수정본 있음" : ""}`}
       accessibilityHint={
         item.state === "error"
           ? "글을 열어 본문 수집을 다시 시도할 수 있습니다."
@@ -171,7 +173,7 @@ export function LibraryRow({
           className="flex-1 text-[17px] font-semibold leading-6"
           numberOfLines={2}
         >
-          {item.title}
+          {title}
         </Text>
         {item.favourite && <LocalIcon icon={Star} active size={15} />}
       </View>

@@ -29,7 +29,12 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("expo-router", () => ({ router: { push: mock.push } }));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: mock.open }));
-vi.mock("lucide-react-native", () => ({ Star: () => null }));
+vi.mock("lucide-react-native", () => ({
+  Star: () => null,
+  FileText: () => null,
+  Link: () => null,
+  StickyNote: () => null,
+}));
 vi.mock("@/components/ui/Text", () => ({
   Text: (p: Props) => createElement("span", null, p.children),
 }));
@@ -70,6 +75,39 @@ beforeEach(() => {
   mock.defaultBookmarkView = "reader";
 });
 afterEach(cleanup);
+
+it.each([false, true])(
+  "shows a translated X title and accessible name in compact=%s, and restores the source title when translation is removed",
+  (compact) => {
+    const item = {
+      ...saved,
+      url: "https://x.com/example/status/123",
+      title: "Hello there.",
+      body: "Hello there. More content.",
+      translation: {
+        title: "X 글",
+        body: "안녕하세요. 내용을 더 봅니다.",
+        model: "fixture",
+        translatedAt: 1,
+      },
+    };
+    const before = structuredClone(item);
+    const view = render(createElement(LibraryRow, { item, compact }));
+    expect(screen.getByText("안녕하세요.")).toBeTruthy();
+    expect(screen.queryByText(item.title)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^안녕하세요\. ·/ }),
+    ).toBeTruthy();
+    expect(item).toEqual(before);
+    view.rerender(
+      createElement(LibraryRow, {
+        item: { ...item, translation: undefined },
+        compact,
+      }),
+    );
+    expect(screen.getByText(item.title)).toBeTruthy();
+  },
+);
 
 it("puts the title before one personal note preview and quiet source/status", () => {
   const { container } = render(

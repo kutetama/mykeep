@@ -1,5 +1,6 @@
 import type { LocalRecord } from "./model";
 import { isLinkOnly, savedContentKind } from "./savedContent";
+import { translatedRecordTitle } from "./xTitle";
 
 export function sourceLabel(record: Pick<LocalRecord, "url">) {
   try {
@@ -24,7 +25,8 @@ const normalized = (text: string) => text.normalize("NFKC").toLowerCase();
 export function searchContext(record: LocalRecord, query: string) {
   const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
   const fields = [
-    ["제목에서 찾음", record.title],
+    ["제목에서 찾음", translatedRecordTitle(record)],
+    ["원문 제목에서 찾음", record.title],
     ["내 메모에서 찾음", record.note],
     ["태그에서 찾음", record.tags.join(" ")],
     ["출처에서 찾음", record.url ?? sourceLabel(record)],

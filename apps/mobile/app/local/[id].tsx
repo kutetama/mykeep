@@ -86,6 +86,7 @@ import {
   SAVED_CONTENT_LABELS,
 } from "@/lib/localFirst/savedContent";
 import { RecordLabels } from "@/components/local/Labels";
+import { translatedRecordTitle } from "@/lib/localFirst/xTitle";
 function Reader({
   record,
   openTranslation,
@@ -105,7 +106,18 @@ function Reader({
   const translationProgress = translating ? task.message : "";
   const displayed =
     translated && record.translation ? record.translation : record;
-  const displayBody = readerDisplayBody(displayed.body, displayed.title);
+  const displayedTitle =
+    translated && record.translation
+      ? translatedRecordTitle(record)
+      : record.title;
+  const withoutStoredHeading = readerDisplayBody(
+    displayed.body,
+    displayed.title,
+  );
+  const displayBody =
+    displayedTitle === displayed.title
+      ? withoutStoredHeading
+      : readerDisplayBody(withoutStoredHeading, displayedTitle);
   const fontSize = settings.readerFontSize ?? 20;
   const lineHeight = fontSize * (settings.readerLineHeight ?? 1.85);
   const fontFamily = resolveReaderFontFamily(
@@ -210,8 +222,8 @@ function Reader({
       else setError("이 메모에는 출처 링크가 없습니다.");
     } else if (id === "share")
       void Share.share({
-        title: record.title,
-        message: [record.title, record.url || record.note]
+        title: displayedTitle,
+        message: [displayedTitle, record.url || record.note]
           .filter(Boolean)
           .join("\n"),
       }).catch(() => setError("공유하지 못했습니다."));
@@ -306,7 +318,7 @@ function Reader({
                 textAlign: "left",
               }}
             >
-              {displayed.title}
+              {displayedTitle}
             </Text>
             <RecordLabels
               record={record}

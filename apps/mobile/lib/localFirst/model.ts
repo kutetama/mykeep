@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imageLibrarySchema } from "./images";
+import { translatedRecordTitle } from "./xTitle";
 
 export const localRecordSchema = z.object({
   schema: z.literal(1),
@@ -146,6 +147,7 @@ export function searchLocal(records: LocalRecord[], query: string) {
       terms.every((term) =>
         [
           r.title,
+          translatedRecordTitle(r),
           r.body.replace(/data:image\/[^)\s]+/g, ""),
           r.translation?.title ?? "",
           r.translation?.body.replace(/data:image\/[^)\s]+/g, "") ?? "",
