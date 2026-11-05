@@ -1,0 +1,21 @@
+{
+  "emulator": "Android API 35",
+  "installedFrom": "0.5.28 official APK",
+  "installedTo": "0.5.29 official APK",
+  "testData": "synthetic offline account",
+  "screenDp": 390,
+  "lightPalettes": [
+    "teal",
+    "paper",
+    "cocoa",
+    "plum"
+  ],
+  "darkPalettes": [
+    "teal",
+    "paper",
+    "cocoa",
+    "plum"
+  ],
+  "restartPreservesPaletteAndSavedClips": true,
+  "cleanup": true
+}
