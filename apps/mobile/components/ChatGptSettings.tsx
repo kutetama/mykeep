@@ -316,6 +316,8 @@ export default function ChatGptSettings({
                               translator.complete,
                             );
                             translator.check();
+                            if (result.skipped)
+                              return `번역 응답을 받았지만 ${result.skipped.count}부분은 원문으로 남겼습니다.\n${result.body}`;
                             if (result.review)
                               return `번역 응답을 받았습니다. 숫자·날짜 ${result.review.count}부분 확인이 필요합니다.\n${result.body}`;
                             return `번역 연결을 확인했습니다: ${result.body}${result.stats ? `\n${Math.ceil(result.stats.elapsedMs / 1000)}초 · ${result.stats.requests}회 요청` : ""}`;

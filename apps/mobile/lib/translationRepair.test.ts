@@ -113,11 +113,11 @@ it("reports all five numeric warnings and keeps the whole result", async () => {
   expect(report.mock.calls[0][0].stats.repairs).toBe(0);
 });
 it.each([
-  "not JSON private token",
-  '{"segments":[{"id":"0","text":"private data"}]}',
+  ["not JSON private token", "format"],
+  ['{"segments":[{"id":"0","text":"private data"}]}', "identifiers"],
 ])(
   "reports invalid response format without exposing the response: %s",
-  async (content) => {
+  async (content, reason) => {
     const complete = vi.fn(async () => content);
     const error = await translateSegments(
       ["Overview"],
@@ -128,7 +128,7 @@ it.each([
     ).catch((e: unknown) => e);
     expect(error).toMatchObject({
       code: "translation_validation_failed",
-      diagnostic: { failed: 1, reasons: { format: 1 } },
+      diagnostic: { failed: 1, reasons: { [reason]: 1 } },
     });
     expect((error as Error).message).not.toMatch(/private|token|data/);
     expect(complete).toHaveBeenCalledTimes(2);
@@ -156,7 +156,7 @@ it("repairs structural language failures while retaining numeric review warnings
     ),
   ).toEqual(["제목", "Claude Code(클로드 코드)", "항목 4개"]);
 });
-it("bounds repair requests to smaller groups without repeating successful groups", async () => {
+it("caps repair work to one small request before keeping remaining failures as source", async () => {
   const complete = vi.fn(async (_instructions: string, input: string) => {
     const batch = read(input);
     if (complete.mock.calls.length === 1)
@@ -176,8 +176,12 @@ it("bounds repair requests to smaller groups without repeating successful groups
       undefined,
       complete,
     ),
-  ).toEqual(Array.from({ length: 16 }, (_, i) => `항목 ${i + 1}개`));
-  expect(complete).toHaveBeenCalledTimes(3);
+  ).toEqual(
+    Array.from({ length: 16 }, (_, i) =>
+      i < 8 ? `항목 ${i + 1}개` : `${i + 1} items`,
+    ),
+  );
+  expect(complete).toHaveBeenCalledTimes(2);
 });
 it("does not turn a transport or account error into a validation retry", async () => {
   const failure = new Error("계정 변경");

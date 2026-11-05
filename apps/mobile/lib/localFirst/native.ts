@@ -181,7 +181,8 @@ async function performLocalTranslation(
     check();
     if (!record.url || !record.original || !matches().length)
       throw new Error("원문을 먼저 저장해 주세요.");
-    if (matches().every((r) => !!r.translation)) return;
+    if (matches().every((r) => !!r.translation))
+      return { skipped: matches()[0].translation?.skipped?.count ?? 0 };
     const chatGpt =
       provider === "chatgpt"
         ? await (
@@ -220,6 +221,7 @@ async function performLocalTranslation(
     if (!current.length)
       throw new Error("글이 변경되었거나 삭제되어 번역을 저장하지 않았습니다.");
     for (const r of current) editLocal(r, { translation });
+    return { skipped: translation.skipped?.count ?? 0 };
   }
 }
 

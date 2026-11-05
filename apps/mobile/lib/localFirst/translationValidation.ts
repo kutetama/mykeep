@@ -1,11 +1,15 @@
+export const translationFailureReasons = [
+  "format",
+  "identifiers",
+  "empty",
+  "length",
+  "language",
+  "numbers",
+  "truncated",
+  "refused",
+] as const;
 export type TranslationFailureReason =
-  | "format"
-  | "identifiers"
-  | "empty"
-  | "length"
-  | "language"
-  | "numbers"
-  | "truncated";
+  (typeof translationFailureReasons)[number];
 export interface TranslationFailure {
   id: number;
   reason: TranslationFailureReason;
@@ -18,6 +22,7 @@ const labels: Record<TranslationFailureReason, string> = {
   language: "한국어 누락",
   numbers: "숫자·날짜 불일치",
   truncated: "응답 길이 한도",
+  refused: "번역 요청 거절",
 };
 export class TranslationValidationError extends Error {
   readonly code = "translation_validation_failed";

@@ -113,7 +113,7 @@ function markdown(record: LocalRecord, body: (value: string) => string) {
       ...(record.body ? [`## 원문\n\n${body(record.body)}`] : []),
       ...(record.translation
         ? [
-            `## 번역문\n\n${record.translation.review ? `> 숫자·날짜 ${record.translation.review.count}부분은 원문과 비교가 필요합니다.\n\n` : ""}### ${translatedRecordTitle(record).replace(/[\r\n]+/g, " ")}\n\n${body(record.translation.body)}`,
+            `## 번역문\n\n${record.translation.skipped ? `> ${record.translation.skipped.count}부분은 번역하지 못해 원문으로 남겼습니다.\n\n` : ""}${record.translation.review ? `> 숫자·날짜 ${record.translation.review.count}부분은 원문과 비교가 필요합니다.\n\n` : ""}### ${translatedRecordTitle(record).replace(/[\r\n]+/g, " ")}\n\n${body(record.translation.body)}`,
           ]
         : []),
       ...(record.note ? [`## 내 메모\n\n${record.note}`] : []),

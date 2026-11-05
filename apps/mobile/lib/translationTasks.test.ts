@@ -71,6 +71,23 @@ it("deduplicates repeated taps across screens and changed note revisions", async
   await first;
   await f.queue.idle();
 });
+it("persists partial completion with a source-fallback notice and continues the next article", async () => {
+  const f = fixture();
+  const first = f.queue.enqueue(article(), async () => ({ skipped: 3 }));
+  const second = f.queue.enqueue(article("two"), async () => undefined);
+  await Promise.all([first, second]);
+  await f.queue.idle();
+  const restored = restoreTranslationTasks(JSON.stringify(f.queue.snapshot()));
+  expect(restored.find((item) => item.id === "one")).toMatchObject({
+    state: "completed",
+    message: "번역 저장 · 3부분은 원문으로 유지 · 눌러서 읽기",
+  });
+  expect(restored.find((item) => item.id === "two")).toMatchObject({
+    state: "completed",
+    message: "번역을 저장했습니다. 눌러서 읽기",
+  });
+  expect(f.lease.finish).toHaveBeenCalledWith(2, 0);
+});
 it("queues multiple articles instead of multiplying concurrent AI requests", async () => {
   const f = fixture(),
     gate = deferred(),

@@ -40,7 +40,7 @@ interface Work {
   run: (
     progress: (message: string) => void,
     check: () => void,
-  ) => Promise<void>;
+  ) => Promise<void | { skipped: number }>;
   promise: Promise<void>;
   resolve: () => void;
   reject: (error: unknown) => void;
@@ -147,7 +147,7 @@ export class TranslationTaskQueue {
             state: "running",
             message: "번역을 준비하고 있습니다.",
           });
-          await work.run((message) => {
+          const result = await work.run((message) => {
             check();
             this.publish({
               ...work.task,
@@ -161,7 +161,9 @@ export class TranslationTaskQueue {
           this.publish({
             ...work.task,
             state: "completed",
-            message: "번역을 저장했습니다. 눌러서 읽기",
+            message: result?.skipped
+              ? `번역 저장 · ${result.skipped}부분은 원문으로 유지 · 눌러서 읽기`
+              : "번역을 저장했습니다. 눌러서 읽기",
           });
           work.resolve();
         } catch (error) {

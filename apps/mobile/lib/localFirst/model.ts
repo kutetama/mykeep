@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { imageLibrarySchema } from "./images";
 import { translatedRecordTitle } from "./xTitle";
+import { translationFailureReasons } from "./translationValidation";
 
 export const localRecordSchema = z.object({
   schema: z.literal(1),
@@ -31,6 +32,20 @@ export const localRecordSchema = z.object({
       body: z.string().max(2_000_000),
       model: z.string().max(500),
       translatedAt: z.number().finite(),
+      skipped: z
+        .object({
+          count: z.number().int().positive().max(1_000_000),
+          examples: z
+            .array(
+              z.object({
+                id: z.number().int().nonnegative(),
+                source: z.string().max(1500),
+                reason: z.enum(translationFailureReasons),
+              }),
+            )
+            .max(10),
+        })
+        .optional(),
       review: z
         .object({
           count: z.number().int().positive().max(1_000_000),

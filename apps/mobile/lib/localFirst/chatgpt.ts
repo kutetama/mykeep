@@ -964,6 +964,8 @@ export class ChatGptClient {
             if (event.type === "response.incomplete")
               throw new ChatGptError(
                 "ChatGPT 번역이 끝까지 완료되지 않았습니다. 원문은 유지됩니다.",
+                response.status,
+                "output_incomplete",
               );
             if (
               event.type === "response.refusal.done" ||

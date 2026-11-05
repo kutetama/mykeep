@@ -345,6 +345,42 @@ it("discards translation when the clip is deleted or the account changes during 
   await expect(translateLocalRecord(b)).rejects.toThrow("계정");
   expect(localRecords()).toEqual([]);
 });
+it("persists partial translation metadata without losing the source or concurrent note, including after reopening", async () => {
+  setLocalSetting("aiProvider", "custom");
+  const original = editLocal(createLocal("https://example.test/partial"), {
+    title: "Original title",
+    body: "Original paragraph.\n\nDifficult paragraph.",
+    original: true,
+    state: "ready",
+  });
+  const translation = {
+    title: "번역 제목",
+    body: "번역한 문단입니다.\n\nDifficult paragraph.",
+    model: "test",
+    translatedAt: 1,
+    skipped: {
+      count: 1,
+      examples: [{ id: 2, source: "Difficult paragraph.", reason: "empty" }],
+    },
+  };
+  mocks.translate.mockImplementation(async () => {
+    editLocal(localRecords()[0], { note: "번역 도중 새 메모" });
+    return translation;
+  });
+  await translateLocalRecord(original);
+  activateLocalAccount("account-b");
+  activateLocalAccount("account-a");
+  expect(localRecords()[0]).toMatchObject({
+    body: original.body,
+    title: original.title,
+    note: "번역 도중 새 메모",
+    translation,
+  });
+  expect(JSON.parse(localSetting("translationTasks")!)[0]).toMatchObject({
+    state: "completed",
+    message: "번역 저장 · 1부분은 원문으로 유지 · 눌러서 읽기",
+  });
+});
 it.each([undefined, "none", "invalid"])(
   "makes no translation call for unselected or unknown AI: %s",
   async (provider) => {

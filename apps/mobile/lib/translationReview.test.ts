@@ -41,6 +41,12 @@ const translation = {
   },
   stats: { elapsedMs: 2500, requests: 1, repairs: 0, firstTextMs: 1200 },
 };
+const skipped = {
+  count: 11,
+  examples: [
+    { id: 2, source: "Untranslated paragraph.", reason: "empty" as const },
+  ],
+};
 const ai = { endpoint: "https://example.test/v1", model: "gpt-6-luna" };
 
 it("shows a persisted warning, comparisons on demand, and actual request timing", () => {
@@ -71,6 +77,22 @@ it("reads legacy translations without inventing warning or timing metadata", () 
     }),
   );
   expect(screen.queryByText(/확인 필요|요청.*회/)).toBeNull();
+  expect(screen.queryByText(/원문으로 남겼/)).toBeNull();
+});
+it("distinguishes retained source from numeric warnings and reveals it on demand", () => {
+  render(
+    createElement(TranslationReview, {
+      translation: { ...translation, skipped },
+    }),
+  );
+  expect(screen.getByText("11부분은 원문으로 남겼습니다")).toBeTruthy();
+  expect(screen.getByText("숫자·날짜 1부분 확인 필요")).toBeTruthy();
+  expect(screen.queryByText("Untranslated paragraph.")).toBeNull();
+  fireEvent.click(screen.getByText("원문으로 남은 부분 보기"));
+  expect(screen.getByText("Untranslated paragraph.")).toBeTruthy();
+  expect(screen.getByText(/나머지 원문도 본문에/)).toBeTruthy();
+  fireEvent.click(screen.getByText("원문 부분 접기"));
+  expect(screen.queryByText("Untranslated paragraph.")).toBeNull();
 });
 it("preserves the original and review metadata through serialization and Obsidian export", () => {
   const input = {
@@ -90,11 +112,14 @@ it("preserves the original and review metadata through serialization and Obsidia
     deleted: false,
     favourite: false,
     archived: false,
-    translation,
+    translation: { ...translation, skipped },
   };
   const record = localRecordSchema.parse(JSON.parse(JSON.stringify(input)));
   expect(record.body).toBe(input.body);
-  expect(record.translation).toEqual(translation);
+  expect(record.translation).toEqual({ ...translation, skipped });
+  expect(obsidianText(record)).toContain(
+    "11부분은 번역하지 못해 원문으로 남겼습니다.",
+  );
   expect(obsidianText(record)).toContain(
     "숫자·날짜 1부분은 원문과 비교가 필요합니다.",
   );
@@ -122,7 +147,7 @@ it("caps comparison examples while preserving the full warning count with no rep
   expect(report.mock.calls[0][0].review.count).toBe(30);
   expect(report.mock.calls[0][0].review.examples).toHaveLength(10);
 });
-it("does not publish a reviewable result when another segment is empty after repair", async () => {
+it("keeps a reviewable translation and the source of a segment still empty after repair", async () => {
   const report = vi.fn();
   const complete = vi.fn(async (_i: string, input: string) =>
     JSON.stringify({
@@ -141,8 +166,16 @@ it("does not publish a reviewable result when another segment is empty after rep
       complete,
       report,
     ),
-  ).rejects.toMatchObject({ diagnostic: { reasons: { empty: 1 } } });
-  expect(report).not.toHaveBeenCalled();
+  ).resolves.toEqual(["노트 21개", "Overview"]);
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({
+      review: expect.objectContaining({ count: 1 }),
+      skipped: {
+        count: 1,
+        examples: [{ id: 1, source: "Overview", reason: "empty" }],
+      },
+    }),
+  );
 });
 it("records first streamed text and elapsed time and clears the progress timer", async () => {
   vi.useFakeTimers();

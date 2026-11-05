@@ -1,6 +1,7 @@
 import type { ImageLibrary } from "./images";
 import { createBodyMarkdown } from "./links";
 import { z } from "zod";
+import { ChatGptError } from "./chatgpt";
 import { firstXBodySentence, isXFirstSentenceTitle } from "./xTitle";
 import {
   translatedFailure,
@@ -27,7 +28,26 @@ export type TextCompletion = (
   input: string,
   onText?: () => void,
 ) => Promise<string>;
+const responseFailureReasons = new Map<string, TranslationFailureReason>([
+  ["output_empty", "empty"],
+  ["output_refused", "refused"],
+  ["stream_invalid_event", "format"],
+  ["stream_invalid_text", "format"],
+  ["stream_invalid_part", "format"],
+  ["stream_invalid_item", "format"],
+  ["stream_invalid_completion", "format"],
+  ["stream_incomplete", "truncated"],
+  ["output_incomplete", "truncated"],
+]);
 export interface TranslationReport {
+  skipped?: {
+    count: number;
+    examples: {
+      id: number;
+      source: string;
+      reason: TranslationFailureReason;
+    }[];
+  };
   review?: {
     count: number;
     examples: { id: number; source: string; text: string }[];
@@ -91,6 +111,7 @@ export async function translateSegments(
     { id: number; source: string; text: string }
   >();
   const output = [...texts];
+  const skipped = new Map<number, TranslationFailureReason>();
   const pending = texts
     .map((text, id) => ({ id, text }))
     .filter((s) => needsTranslation(s.text));
@@ -136,39 +157,53 @@ export async function translateSegments(
       const input = JSON.stringify({ segments: batch });
       const requestId = ++requests;
       if (repair) repairs++;
-      const directContent = complete
-        ? await complete(instructions, input, () => {
-            firstTextMs ??= Date.now() - started;
-            receiving.add(requestId);
-          }).finally(() => receiving.delete(requestId))
-        : undefined;
-      const result = complete
-        ? undefined
-        : await transport(
-            `${ai.endpoint.replace(/\/$/, "")}/chat/completions`,
-            {
-              method: "POST",
-              redirect: "error",
-              headers: {
-                "Content-Type": "application/json",
-                ...(ai.key ? { Authorization: `Bearer ${ai.key}` } : {}),
+      let directContent: string | undefined;
+      let result: Awaited<ReturnType<typeof request>> | undefined;
+      try {
+        directContent = complete
+          ? await complete(instructions, input, () => {
+              firstTextMs ??= Date.now() - started;
+              receiving.add(requestId);
+            }).finally(() => receiving.delete(requestId))
+          : undefined;
+        result = complete
+          ? undefined
+          : await transport(
+              `${ai.endpoint.replace(/\/$/, "")}/chat/completions`,
+              {
+                method: "POST",
+                redirect: "error",
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(ai.key ? { Authorization: `Bearer ${ai.key}` } : {}),
+                },
+                body: JSON.stringify({
+                  model: ai.model,
+                  temperature: 0.1,
+                  max_tokens: 12000,
+                  messages: [
+                    {
+                      role: "system",
+                      content: instructions,
+                    },
+                    { role: "user", content: input },
+                  ],
+                }),
               },
-              body: JSON.stringify({
-                model: ai.model,
-                temperature: 0.1,
-                max_tokens: 12000,
-                messages: [
-                  {
-                    role: "system",
-                    content: instructions,
-                  },
-                  { role: "user", content: input },
-                ],
-              }),
-            },
-            120000,
-          );
-      let values: { id: number; text: string }[];
+              120000,
+            );
+      } catch (error) {
+        // Only response-local errors can be skipped. Connection/account/usage
+        // errors and runtime cancellation must still stop the job.
+        const reason =
+          error instanceof ChatGptError && error.code
+            ? responseFailureReasons.get(error.code)
+            : undefined;
+        if (!reason) throw error;
+        for (const item of batch) failures.set(item.id, reason);
+        return;
+      }
+      let values: unknown[];
       try {
         const completion = result
           ? z
@@ -196,28 +231,36 @@ export async function translateSegments(
           .replace(/\s*```$/, "");
         values = z
           .object({
-            segments: z.array(
-              z.object({ id: z.number().int(), text: z.string() }),
-            ),
+            segments: z.array(z.unknown()).max(256),
           })
           .parse(JSON.parse(content)).segments;
       } catch {
         for (const item of batch) failures.set(item.id, "format");
         return;
       }
-      const ids = new Set(batch.map((item) => item.id));
-      if (
-        new Set(values.map((value) => value.id)).size !== values.length ||
-        values.some((value) => !ids.has(value.id))
-      ) {
-        for (const item of batch) failures.set(item.id, "identifiers");
-        return;
+      // Invalid/duplicate IDs affect only their own text. A malformed sibling
+      // or unrelated extra ID must not discard correctly mapped translations.
+      const byId = new Map<number, unknown[]>();
+      const requestedIds = new Set(batch.map((item) => item.id));
+      for (const value of values) {
+        const parsed = z.object({ id: z.number().int() }).safeParse(value);
+        if (!parsed.success) continue;
+        const id = parsed.data.id;
+        if (!requestedIds.has(id)) continue;
+        const matches = byId.get(id) ?? [];
+        if (matches.length < 2) matches.push(value);
+        byId.set(id, matches);
       }
       for (const item of batch) {
-        const value = values.find((value) => value.id === item.id);
-        const reason = value
-          ? translatedFailure(item.text, value.text)
-          : "identifiers";
+        const matches = byId.get(item.id) ?? [];
+        const parsed = z.object({ text: z.string() }).safeParse(matches[0]);
+        const value = parsed.success ? parsed.data : undefined;
+        const reason =
+          matches.length !== 1
+            ? "identifiers"
+            : value
+              ? translatedFailure(item.text, value.text)
+              : "format";
         // Numeric matching is a heuristic. Preserve the completed translation
         // with a visible, persisted source comparison instead of retrying it
         // and discarding the whole article when notation cannot be matched.
@@ -240,31 +283,36 @@ export async function translateSegments(
     await run(originalBatch, false);
     if (stopped) return;
     if (failures.size) {
-      progress(`번역을 보완하는 중 · ${failures.size}개 부분`);
       const failed = originalBatch.filter((item) => failures.has(item.id));
-      for (const batch of groups(failed, 8, 3000)) {
-        if (stopped) return;
-        await run(batch, true);
+      // One small repair request per batch, then continue with fresh text.
+      // Refusals are kept as source without automatically resubmitting them.
+      const repair = groups(
+        failed.filter((item) => failures.get(item.id) !== "refused"),
+        8,
+        3000,
+      )[0];
+      if (repair) {
+        progress(`번역을 보완하는 중 · ${repair.length}개 부분`);
+        await run(repair, true);
       }
     }
-    if (failures.size)
-      throw new TranslationValidationError(
-        [...failures].map(([id, reason]) => ({ id, reason })),
-      );
+    for (const [id, reason] of failures) skipped.set(id, reason);
     if (!stopped) {
       processed += originalBatch.length;
-      progress(`한국어로 번역 중 · ${processed}/${pending.length}`);
+      progress(
+        `한국어로 번역 중 · ${processed}/${pending.length}${skipped.size ? ` · ${skipped.size}부분은 원문으로 유지` : ""}`,
+      );
     }
   };
   // Bound both output size and concurrency. Short DOM fragments used to cause
-  // many mostly-empty serial requests. A failing worker stops new requests;
-  // already-running work is settled before exposing a failure or complete text.
+  // many mostly-empty serial requests. Content failures retain the source and
+  // continue. Fatal errors stop scheduling; running work settles before return.
   const batches = groups(pending, 64, 6000);
   let next = 0,
     failure: unknown;
   const showProgress = () =>
     progress(
-      `${receiving.size ? "응답 받는 중" : "AI 응답 기다리는 중"} · ${processed}/${pending.length}부분 · ${Math.floor((Date.now() - started) / 1000)}초 · ${requests}회 요청`,
+      `${receiving.size ? "응답 받는 중" : "AI 응답 기다리는 중"} · ${processed}/${pending.length}부분 · ${Math.floor((Date.now() - started) / 1000)}초 · ${requests}회 요청${skipped.size ? ` · ${skipped.size}부분은 원문으로 유지` : ""}`,
     );
   showProgress();
   const ticker = setInterval(() => {
@@ -293,7 +341,27 @@ export async function translateSegments(
     clearInterval(ticker);
   }
   if (stopped) throw failure;
+  // Do not label an entirely failed attempt as a saved Korean translation.
+  if (skipped.size === pending.length)
+    throw new TranslationValidationError(
+      [...skipped].map(([id, reason]) => ({ id, reason })),
+    );
   onReport?.({
+    ...(skipped.size
+      ? {
+          skipped: {
+            count: skipped.size,
+            examples: [...skipped]
+              .sort(([a], [b]) => a - b)
+              .slice(0, 10)
+              .map(([id, reason]) => ({
+                id,
+                source: texts[id].slice(0, 1500),
+                reason,
+              })),
+          },
+        }
+      : {}),
     ...(review.size
       ? {
           review: {

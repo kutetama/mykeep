@@ -527,6 +527,31 @@ it("keeps the current AI choice and settings reachable from More", () => {
   });
   expect(mock.translate).not.toHaveBeenCalled();
 });
+it("keeps partial completion visible in focus reading and preserves the original toggle", () => {
+  mock.record.translation = {
+    title: "번역 제목",
+    body: "번역한 문단\n\nUntranslated paragraph.",
+    model: "test",
+    translatedAt: 1,
+    skipped: {
+      count: 1,
+      examples: [{ id: 2, source: "Untranslated paragraph.", reason: "empty" }],
+    },
+  };
+  render(createElement(Reader));
+  fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
+  fireEvent.click(screen.getByText("한국어 번역"));
+  expect(screen.getByText("1부분은 원문으로 남겼습니다")).toBeTruthy();
+  expect(screen.getByTestId("body").textContent).toBe(
+    mock.record.translation.body,
+  );
+  fireEvent.click(screen.getByText("원문으로 남은 부분 보기"));
+  expect(screen.getByText("Untranslated paragraph.")).toBeTruthy();
+  fireEvent.click(screen.getByText("원문"));
+  expect(screen.getByTestId("body").textContent).toBe(mock.record.body);
+  expect(screen.queryByText("1부분은 원문으로 남겼습니다")).toBeNull();
+  expect(mock.translate).not.toHaveBeenCalled();
+});
 it("offers AI selection with no translation request when unselected, while keeping saved translations readable", () => {
   mock.provider = undefined;
   const view = render(createElement(Reader));

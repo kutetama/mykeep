@@ -11,7 +11,8 @@ export function TranslationReview({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [details, setDetails] = useState(false);
-  const { review, stats } = translation;
+  const [showSkipped, setShowSkipped] = useState(false);
+  const { review, stats, skipped } = translation;
   return (
     <View className="gap-2">
       {stats && (
@@ -37,6 +38,41 @@ export function TranslationReview({
               {stats.firstTextMs !== undefined
                 ? ` · 첫 응답 ${Math.ceil(stats.firstTextMs / 1000)}초`
                 : ""}
+            </Text>
+          )}
+        </View>
+      )}
+      {skipped && (
+        <View className="gap-3 border-t border-border py-3">
+          <Text className="font-semibold">
+            {skipped.count}부분은 원문으로 남겼습니다
+          </Text>
+          <Text>
+            나머지는 번역해 저장했습니다. 번역하지 못한 부분은 본문에서 원문으로
+            읽을 수 있습니다.
+          </Text>
+          <Button
+            variant="secondary"
+            accessibilityState={{ expanded: showSkipped }}
+            onPress={() => setShowSkipped((value) => !value)}
+          >
+            <Text>
+              {showSkipped ? "원문 부분 접기" : "원문으로 남은 부분 보기"}
+            </Text>
+          </Button>
+          {showSkipped &&
+            skipped.examples.map((example) => (
+              <View
+                key={example.id}
+                className="gap-2 border-t border-border pt-3"
+              >
+                <Text selectable>{example.source}</Text>
+              </View>
+            ))}
+          {showSkipped && skipped.count > skipped.examples.length && (
+            <Text>
+              처음 {skipped.examples.length}부분을 표시했습니다. 나머지 원문도
+              본문에 그대로 남아 있습니다.
             </Text>
           )}
         </View>
