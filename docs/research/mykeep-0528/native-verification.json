@@ -1,0 +1,33 @@
+{
+  "device": "Android API35 emulator-5554",
+  "isolatedSyntheticOfflineAccount": true,
+  "previous0527To0528UpdateAccepted": true,
+  "productionLoginLaunch": true,
+  "actualTranslationPipeline140Segments": true,
+  "failedSegmentKeptAsSource": true,
+  "lastSegmentTranslated": true,
+  "requests": 4,
+  "repairs": 1,
+  "partialNoticeAndExpandedSourceVerified": true,
+  "translatedXTitleInLibraryAndReader": true,
+  "originalTitleToggle": true,
+  "existingCachedXTranslationTitleDerived": true,
+  "cachedOriginalAndTranslationUnmodified": true,
+  "customXTitlePreserved": true,
+  "restartPreservesSourceTranslationMetadataAndRevisions": true,
+  "obsidianPartialNotice": true,
+  "fourFontsLoaded": true,
+  "light390dpAndDark320dpFont1_3Inspected": true,
+  "noFatalException": true,
+  "productionSha256": "f8e75c993a065616ceb9c19f1ffddbac5c5f7636e111e7456f0b67c5dfa10c13",
+  "testedQaSha256": "1e98f2957809f0dcf5fd7e101bc362ca22749a08e5639911facafa513a663935",
+  "exactQaBundle": true,
+  "productionFilesMatch": 1222,
+  "qaDomExportUsesFixtureAssets": true,
+  "limitations": [
+    "No physical phone installation",
+    "No live Google, Drive, X or AI calls",
+    "Synthetic completion uses actual product translation pipeline; not a provider speed benchmark",
+    "Native QA uses an isolated entry and synthetic account; production excludes fixture"
+  ]
+}
