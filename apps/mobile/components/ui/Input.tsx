@@ -5,6 +5,7 @@ import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
 import { useReaderFontStatus } from "@/lib/readerFontContext";
 import { resolveUiFontFamily } from "@/lib/readerFonts";
+import { useColorScheme } from "@/lib/useColorScheme";
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -27,6 +28,7 @@ export const Input = forwardRef<TextInput, InputProps>(
     ref,
   ) => {
     const { loaded } = useReaderFontStatus();
+    const { colors } = useColorScheme();
     const fontFamily = resolveUiFontFamily("400", loaded);
     return (
       <View className={cn("flex flex-col gap-1.5", className)}>
@@ -36,6 +38,8 @@ export const Input = forwardRef<TextInput, InputProps>(
         <TextInput
           ref={ref}
           accessibilityLabel={accessibilityLabel ?? label}
+          selectionColor={colors.primary}
+          cursorColor={colors.primary}
           className={cn(
             "flex min-h-12 w-full min-w-0 flex-row items-center bg-card text-base leading-6 text-foreground",
             "rounded-xl border border-input px-4 py-3 placeholder:text-muted-foreground",

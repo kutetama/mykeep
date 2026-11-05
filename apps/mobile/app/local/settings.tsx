@@ -297,7 +297,7 @@ export default function LocalSettings() {
           <SettingsSection
             onLayout={rowLayout("display", "reading")}
             title="화면과 목록"
-            summary="테마 · 목록 · 정렬 · 글 열기 · 메모 표시"
+            summary="컬러셋 · 테마 · 목록 · 정렬 · 글 열기"
             icon={Monitor}
             open={open === "display"}
             onPress={() => toggle("display")}

@@ -9,7 +9,6 @@ import { Text } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { createBodyMarkdown, resolveBodyLink } from "@/lib/localFirst/links";
 import { readerTypography } from "@/lib/editorialTypography";
-import { COLORS } from "@/theme/colors";
 
 const bodyMarkdown = createBodyMarkdown();
 export const roles = { admin: "관리자", editor: "편집자", viewer: "읽기 전용" };
@@ -68,7 +67,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   sourceUrl?: string | null;
   onLinkError?: (message: string) => void;
 }) {
-  const { colors } = useColorScheme();
+  const { colors, darkColors } = useColorScheme();
   const typography = readerTypography(fontSize, lineHeight);
   return (
     <View>
@@ -179,8 +178,8 @@ export const GroupMarkdown = memo(function GroupMarkdown({
             fontFamily: "monospace",
             fontSize: typography.codeSize,
             lineHeight: typography.codeLineHeight,
-            color: COLORS.dark.foreground,
-            backgroundColor: COLORS.dark.background,
+            color: darkColors.foreground,
+            backgroundColor: darkColors.background,
             borderWidth: 0,
             borderRadius: 10,
             padding: typography.codePadding,
@@ -190,8 +189,8 @@ export const GroupMarkdown = memo(function GroupMarkdown({
             fontFamily: "monospace",
             fontSize: typography.codeSize,
             lineHeight: typography.codeLineHeight,
-            color: COLORS.dark.foreground,
-            backgroundColor: COLORS.dark.background,
+            color: darkColors.foreground,
+            backgroundColor: darkColors.background,
             borderWidth: 0,
             borderRadius: 10,
             padding: typography.codePadding,

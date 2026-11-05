@@ -30,16 +30,14 @@ export function LocalIcon({
   onPrimary?: boolean;
   size?: number;
 }) {
-  const { colors, isDarkColorScheme } = useColorScheme();
+  const { colors } = useColorScheme();
   return (
     <Icon
       size={size}
       strokeWidth={1.8}
       color={
         onPrimary
-          ? isDarkColorScheme
-            ? colors.background
-            : "#ffffff"
+          ? colors.primaryForeground
           : active
             ? colors.primary
             : colors.foreground
@@ -80,7 +78,7 @@ export function LocalHeader({
   brand?: boolean;
   children?: ReactNode;
 }) {
-  const { colors, isDarkColorScheme } = useColorScheme();
+  const { colors } = useColorScheme();
   return (
     <View className="min-h-16 flex-row items-center gap-1 px-3 py-1">
       {back && (
@@ -96,7 +94,7 @@ export function LocalHeader({
           style={{
             width: 22,
             height: 28,
-            tintColor: isDarkColorScheme ? colors.primary : undefined,
+            tintColor: colors.primary,
           }}
           resizeMode="contain"
           accessibilityIgnoresInvertColors

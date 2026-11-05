@@ -10,7 +10,6 @@ import {
 import { TextClassContext } from "@/components/ui/Text";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { cn } from "@/lib/utils";
-import { COLORS } from "@/theme/colors";
 import * as Slot from "@rn-primitives/slot";
 import { cva } from "class-variance-authority";
 
@@ -63,7 +62,7 @@ const buttonTextVariants = cva("min-w-0 shrink text-center font-medium", {
       secondary: "ios:text-primary text-foreground",
       tonal: "ios:text-primary text-foreground",
       plain: "text-foreground",
-      destructive: "text-white",
+      destructive: "text-destructive-foreground",
     },
     size: {
       none: "",
@@ -92,41 +91,6 @@ function convertToRGBA(rgb: string, opacity: number): string {
   }
   return `rgba(${red},${green},${blue},${opacity})`;
 }
-
-const ANDROID_RIPPLE = {
-  dark: {
-    primary: {
-      color: convertToRGBA(COLORS.dark.grey3, 0.4),
-      borderless: false,
-    },
-    secondary: {
-      color: convertToRGBA(COLORS.dark.grey5, 0.8),
-      borderless: false,
-    },
-    plain: { color: convertToRGBA(COLORS.dark.grey5, 0.8), borderless: false },
-    tonal: { color: convertToRGBA(COLORS.dark.grey5, 0.8), borderless: false },
-    destructive: {
-      color: convertToRGBA(COLORS.dark.destructive, 0.8),
-      borderless: false,
-    },
-  },
-  light: {
-    primary: {
-      color: convertToRGBA(COLORS.light.grey4, 0.4),
-      borderless: false,
-    },
-    secondary: {
-      color: convertToRGBA(COLORS.light.grey5, 0.4),
-      borderless: false,
-    },
-    plain: { color: convertToRGBA(COLORS.light.grey5, 0.4), borderless: false },
-    tonal: { color: convertToRGBA(COLORS.light.grey6, 0.4), borderless: false },
-    destructive: {
-      color: convertToRGBA(COLORS.light.destructive, 0.4),
-      borderless: false,
-    },
-  },
-};
 
 // Add as class when possible: https://github.com/marklawlor/nativewind/issues/522
 const BORDER_CURVE: ViewStyle = {
@@ -169,7 +133,7 @@ const Button = React.forwardRef<
     },
     ref,
   ) => {
-    const { colorScheme } = useColorScheme();
+    const { colors, isDarkColorScheme } = useColorScheme();
     const isDisabled = disabled ?? accessibilityState?.disabled;
 
     return (
@@ -190,7 +154,17 @@ const Button = React.forwardRef<
             )}
             ref={ref}
             style={style}
-            android_ripple={ANDROID_RIPPLE[colorScheme][variant]}
+            android_ripple={{
+              color: convertToRGBA(
+                variant === "destructive"
+                  ? colors.destructive
+                  : variant === "primary"
+                    ? colors.primaryForeground
+                    : colors.primary,
+                isDarkColorScheme ? 0.2 : 0.12,
+              ),
+              borderless: false,
+            }}
             accessibilityRole={accessibilityRole}
             accessibilityState={{ ...accessibilityState, disabled: isDisabled }}
             disabled={isDisabled}

@@ -28,6 +28,7 @@ vi.mock("@/components/ui/Text", () => ({ Text: () => null }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
     colors: { foreground: "black", primary: "blue", grey6: "grey" },
+    darkColors: { foreground: "white", background: "black" },
   }),
 }));
 import { GroupMarkdown } from "../components/groups/GroupUI";

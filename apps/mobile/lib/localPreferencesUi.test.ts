@@ -18,7 +18,12 @@ const mock = vi.hoisted(() => ({
 interface Props {
   children?: ReactNode;
   accessibilityLabel?: string;
-  accessibilityState?: { selected?: boolean; expanded?: boolean };
+  accessibilityState?: {
+    selected?: boolean;
+    expanded?: boolean;
+    checked?: boolean;
+  };
+  accessibilityRole?: string;
   onPress?: () => void;
   disabled?: boolean;
   value?: number | boolean | string;
@@ -97,6 +102,7 @@ vi.mock("@/components/local/LocalUI", () => ({
     createElement("button", { onClick: p.onPress }, p.label),
 }));
 vi.mock("lucide-react-native", () => ({
+  Check: () => null,
   Layers: () => null,
   SlidersHorizontal: () => null,
   ChevronDown: () => null,
@@ -140,6 +146,8 @@ vi.mock("@/components/ui/Button", () => ({
         "aria-label": p.accessibilityLabel,
         "aria-pressed": p.accessibilityState?.selected,
         "aria-expanded": p.accessibilityState?.expanded,
+        role: p.accessibilityRole,
+        "aria-checked": p.accessibilityState?.checked,
       },
       p.children,
     ),
@@ -154,7 +162,8 @@ vi.mock("@/lib/localFirst/libraryPosition", () => ({
 }));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
-    colors: { background: "#172d2a" },
+    colors: { background: "rgb(24, 28, 27)", primary: "rgb(38, 105, 96)" },
+    colorScheme: "light",
     isDarkColorScheme: false,
   }),
 }));
@@ -210,6 +219,49 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+it("selects every palette independently from brightness and restores it after reload", async () => {
+  render(createElement(Preferences, { group: "display" }));
+  for (const [id, label] of [
+    ["paper", "페이퍼·잉크"],
+    ["cocoa", "오트·코코아"],
+    ["plum", "스톤·플럼"],
+    ["teal", "기존 청록"],
+  ]) {
+    fireEvent.click(screen.getByRole("radio", { name: label }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: label }).getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+    expect(useSettings.getState().settings.settings.colorPalette).toBe(id);
+    expect(useSettings.getState().settings.settings.theme).toBe("system");
+    const persisted = mock.save.mock.calls.at(-1)![1];
+    mock.read.mockResolvedValue(persisted);
+    useSettings.setState({
+      settings: { isLoading: true, settings: { ...defaults } },
+    });
+    await useSettings.getState().load();
+    await waitFor(() =>
+      expect(useSettings.getState().settings.settings.colorPalette).toBe(id),
+    );
+  }
+});
+it("migrates old or unknown palette settings without resetting reading preferences", async () => {
+  for (const colorPalette of [undefined, "future-palette"]) {
+    mock.read.mockResolvedValue(
+      JSON.stringify({ theme: "dark", colorPalette, readerFontSize: 23 }),
+    );
+    useSettings.setState({
+      settings: { isLoading: true, settings: { ...defaults } },
+    });
+    await useSettings.getState().load();
+    expect(useSettings.getState().settings.settings).toMatchObject({
+      theme: "dark",
+      colorPalette: "teal",
+      readerFontSize: 23,
+    });
+  }
+});
 it("restored preferences persist and immediately change library layout, notes, sort and opening mode", async () => {
   render(
     createElement(

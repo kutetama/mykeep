@@ -2,7 +2,7 @@ import * as React from "react";
 import { Platform } from "react-native";
 import { NavigationBar } from "expo-navigation-bar";
 import useAppSettings from "@/lib/settings";
-import { COLORS } from "@/theme/colors";
+import { getPalette } from "@/theme/palettes";
 import { useColorScheme as useNativewindColorScheme } from "nativewind";
 
 function useColorScheme() {
@@ -24,7 +24,8 @@ function useColorScheme() {
   return {
     colorScheme: colorScheme ?? "light",
     isDarkColorScheme: colorScheme === "dark",
-    colors: COLORS[colorScheme ?? "light"],
+    colors: getPalette(settings.colorPalette)[colorScheme ?? "light"],
+    darkColors: getPalette(settings.colorPalette).dark,
   };
 }
 

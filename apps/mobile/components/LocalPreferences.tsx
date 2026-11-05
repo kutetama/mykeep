@@ -5,6 +5,8 @@ import { ArrowUp } from "lucide-react-native";
 import { LocalIcon } from "@/components/local/LocalUI";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
+import PalettePicker from "@/components/PalettePicker";
+import { useColorScheme } from "@/lib/useColorScheme";
 import useAppSettings from "@/lib/settings";
 import type { Settings, ToolbarActionId } from "@/lib/settings";
 import { useReaderFontStatus } from "@/lib/readerFontContext";
@@ -29,6 +31,7 @@ export default function LocalPreferences({
   group?: "all" | "display" | "reading" | "capture";
 }) {
   const { settings, setSettings } = useAppSettings();
+  const { colors } = useColorScheme();
   const [error, setError] = useState("");
   const [showFontLicenses, setShowFontLicenses] = useState(false);
   const fonts = useReaderFontStatus();
@@ -96,6 +99,10 @@ export default function LocalPreferences({
             ["light", "밝게"],
             ["dark", "어둡게"],
           ])}
+          <PalettePicker
+            value={settings.colorPalette}
+            onChange={(colorPalette) => save({ colorPalette })}
+          />
           {choices("보관함 보기", "bookmarkLayout", [
             ["list", "목록"],
             ["card", "카드"],
@@ -112,6 +119,8 @@ export default function LocalPreferences({
           <View className="flex-row items-center justify-between gap-3">
             <Text className="min-w-0 flex-1">목록에서 내 메모 표시</Text>
             <Switch
+              trackColor={{ false: colors.grey5, true: colors.primary }}
+              thumbColor={colors.card}
               accessibilityLabel="목록에서 내 메모 표시"
               value={settings.showNotes}
               onValueChange={(value) => save({ showNotes: value })}
@@ -124,6 +133,8 @@ export default function LocalPreferences({
           <View className="flex-row items-center justify-between gap-3">
             <Text className="min-w-0 flex-1">읽는 동안 화면 켜두기</Text>
             <Switch
+              trackColor={{ false: colors.grey5, true: colors.primary }}
+              thumbColor={colors.card}
               accessibilityLabel="읽는 동안 화면 켜두기"
               value={settings.keepScreenOnWhileReading}
               onValueChange={(value) =>
@@ -205,6 +216,9 @@ export default function LocalPreferences({
           </View>
           <Text>글자 크기 · {settings.readerFontSize ?? 20}</Text>
           <Slider
+            minimumTrackTintColor={colors.primary}
+            maximumTrackTintColor={colors.grey5}
+            thumbTintColor={colors.primary}
             accessibilityLabel="본문 글자 크기"
             minimumValue={12}
             maximumValue={24}
@@ -216,6 +230,9 @@ export default function LocalPreferences({
             줄 간격 · {(settings.readerLineHeight ?? 1.85).toFixed(2)}
           </Text>
           <Slider
+            minimumTrackTintColor={colors.primary}
+            maximumTrackTintColor={colors.grey5}
+            thumbTintColor={colors.primary}
             accessibilityLabel="본문 줄 간격"
             minimumValue={1.2}
             maximumValue={2.5}

@@ -72,9 +72,14 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@rn-primitives/slot", () => ({ Pressable: () => null }));
 vi.mock("@/lib/useColorScheme", () => ({
-  useColorScheme: () => ({ colorScheme: "light" }),
+  useColorScheme: () => ({
+    colorScheme: "light",
+    isDarkColorScheme: false,
+    colors: getPalette("teal").light,
+  }),
 }));
 
+import { getPalette } from "@/theme/palettes";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Text } from "../components/ui/Text";

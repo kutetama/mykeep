@@ -5,6 +5,7 @@ import { BRAND } from "./brand";
 import { create } from "zustand";
 
 import { READER_FONT_IDS } from "./readerFonts";
+import { PALETTE_IDS } from "@/theme/palettes";
 
 const SETTING_NAME = "settings";
 
@@ -44,6 +45,7 @@ const zSettingsSchema = z.object({
     .enum(["balanced", "clear", "original"])
     .default("balanced"),
   theme: z.enum(["light", "dark", "system"]).optional().default("system"),
+  colorPalette: z.enum(PALETTE_IDS).catch("teal"),
   defaultBookmarkView: z
     .enum(["reader", "browser", "externalBrowser"])
     .optional()
@@ -84,6 +86,7 @@ const useSettings = create<AppSettingsState>((set, get) => ({
       imageQuality: 0.2,
       captureImageMode: "balanced",
       theme: "system",
+      colorPalette: "teal",
       defaultBookmarkView: "reader",
       bookmarkLayout: "list",
       bookmarkSortOrder: "desc",
