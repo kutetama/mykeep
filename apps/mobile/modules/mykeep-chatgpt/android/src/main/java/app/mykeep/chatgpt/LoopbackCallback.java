@@ -13,6 +13,11 @@ import java.util.Map;
 
 /** A single, bounded OAuth transaction. No network-interface or OS changes. */
 public final class LoopbackCallback implements AutoCloseable {
+  // A blocked external-app navigation must leave an actionable page visible.
+  private static final String RETURN_SCRIPT =
+    "history.replaceState(null,'','/auth/callback');window.location.replace(document.getElementById('return').href);";
+  private static final String RETURN_SCRIPT_POLICY =
+    "script-src 'sha256-QaMqJbk03J8ATw8tGwHLPBUn2lP1OaPg2j7mxeCAuzw='";
   private final ServerSocket listener;
   private final String state;
   private final String returnUri;
@@ -68,9 +73,21 @@ public final class LoopbackCallback implements AutoCloseable {
           if (valid) {
             callback = redirectUri() + "?" + uri.getRawQuery();
             // Only a fixed app link crosses into Android; no OAuth data in it.
-            String html = "<!doctype html><meta name=viewport content='width=device-width'><title>mykeep</title><p>mykeep 연결을 계속합니다.</p><a href='" + returnUri + "'>mykeep으로 돌아가기</a>";
+            String html = "<!doctype html><html lang='ko'><meta charset='utf-8'>"
+              + "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+              + "<title>mykeep으로 돌아가기</title>"
+              + "<style>:root{color-scheme:light dark}body{font:17px/1.7 system-ui,sans-serif;margin:0;padding:32px 24px}"
+              + "main{max-width:32rem;margin:32px auto}h1{font-size:26px;line-height:1.4}"
+              + "a{display:block;padding:16px;margin:24px 0;border:1px solid;border-radius:12px;text-align:center;color:inherit}"
+              + "p{overflow-wrap:anywhere}</style>"
+              + "<main><h1>mykeep 연결 계속하기</h1>"
+              + "<p>ChatGPT의 연결 응답을 받았습니다. 앱으로 돌아가 연결을 마무리해 주세요.</p>"
+              + "<a id='return' href='" + returnUri + "'>mykeep으로 돌아가기</a>"
+              + "<p>열리지 않으면 최근 앱 목록에서 mykeep을 다시 선택해 주세요.</p></main>"
+              + "<script>" + RETURN_SCRIPT + "</script></html>";
             byte[] body = html.getBytes(StandardCharsets.UTF_8);
-            response = "HTTP/1.1 302 Found\r\nLocation: " + returnUri + "\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n" + html;
+            response = "HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; "
+              + RETURN_SCRIPT_POLICY + "; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n" + html;
           } else response = "HTTP/1.1 400 Bad Request\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
           connection.getOutputStream().write(response.getBytes(StandardCharsets.UTF_8));
           connection.getOutputStream().flush();

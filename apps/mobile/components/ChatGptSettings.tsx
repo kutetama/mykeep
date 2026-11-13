@@ -224,6 +224,11 @@ export default function ChatGptSettings({
             번역을 누른 글의 텍스트를 OpenAI로 전송합니다. 코드와 이미지는
             보내지 않습니다. 연결만으로 ChatGPT 대화를 가져오지 않습니다.
           </Text>
+          <Text className="text-sm text-muted-foreground">
+            브라우저에서 로그인을 마친 뒤 앱으로 돌아오지 않으면 ‘mykeep으로
+            돌아가기’를 누르세요. 최근 앱 목록에서 mykeep을 다시 선택해도
+            됩니다.
+          </Text>
           {Platform.OS !== "android" ? (
             <Text>ChatGPT 연결은 Android 앱에서 지원합니다.</Text>
           ) : (

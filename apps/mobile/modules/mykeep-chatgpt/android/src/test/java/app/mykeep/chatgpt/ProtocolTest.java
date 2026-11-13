@@ -5,6 +5,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
+import java.security.MessageDigest;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Base64;
 
@@ -29,13 +30,32 @@ public final class ProtocolTest {
       check(request(callback, "/auth/callback?code=x&code=y&state=" + state, host).startsWith("HTTP/1.1 400"));
       check(callback.result() == null);
       String response = request(callback, "/auth/callback?code=secret-code&client_id=oaiapp_test&state=" + state, host);
-      check(response.startsWith("HTTP/1.1 302"));
-      check(response.contains("Location: mykeep://local/settings"));
+      check(response.startsWith("HTTP/1.1 200"));
+      check(!response.contains("\r\nLocation:"));
+      check(response.contains("href='mykeep://local/settings'"));
+      check(response.contains("mykeep으로 돌아가기"));
+      check(response.contains("최근 앱 목록"));
       check(!response.contains("secret-code"));
+      check(!response.contains("oaiapp_test"));
       check(response.contains("Cache-Control: no-store"));
+      check(response.contains("Referrer-Policy: no-referrer"));
+      check(response.contains("X-Content-Type-Options: nosniff"));
+      String body = response.substring(response.indexOf("\r\n\r\n") + 4);
+      String script = body.substring(body.indexOf("<script>") + 8, body.indexOf("</script>"));
+      String hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(script.getBytes(StandardCharsets.UTF_8)));
+      check(response.contains("script-src 'sha256-" + hash + "'"));
+      check(script.startsWith("history.replaceState(null,'','/auth/callback');"));
+      check(response.contains("Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length + "\r\n"));
       check(callback.result().contains("code=secret-code"));
       for (int i = 0; i < 100 && !callback.isClosed(); i++) Thread.sleep(5);
       check(callback.isClosed());
+    }
+    try (LoopbackCallback callback = new LoopbackCallback(state, "mykeep-dev://local/settings", 3000)) {
+      String response = request(callback, "/auth/callback?error=access_denied&state=" + state, new URI(callback.redirectUri()).getAuthority());
+      check(response.startsWith("HTTP/1.1 200"));
+      check(response.contains("href='mykeep-dev://local/settings'"));
+      check(!response.contains("access_denied"));
+      check(callback.result().contains("error=access_denied"));
     }
     LoopbackCallback cancelled = new LoopbackCallback(state, "mykeep://local/settings", 3000);
     cancelled.close(); check(cancelled.isClosed()); check(cancelled.result() == null);
@@ -55,6 +75,6 @@ public final class ProtocolTest {
     check(!RsaSignature.verify("header.changed", signature, n, e));
     check(!RsaSignature.verify("header.payload", "broken", n, e));
     check(!RsaSignature.verify("header.payload", signature, "bad", e));
-    System.out.println("Native protocol helpers passed: loopback binding, state, path, host, duplicate query, one-shot, cancel, expiry, secret-free return, RSA valid/tampered/malformed.");
+    System.out.println("Native protocol helpers passed: loopback binding, state, path, host, duplicate query, one-shot, cancel, expiry, rendered return page, CSP script integrity, secret-free return, RSA valid/tampered/malformed.");
   }
 }
