@@ -15,6 +15,9 @@ class MykeepChatGptModule : Module() {
         callback!!.redirectUri()
       }
     }
+    Function("callbackStatus") {
+      synchronized(this@MykeepChatGptModule) { callback?.status() ?: "idle" }
+    }
     Function("takeCallback") {
       synchronized(this@MykeepChatGptModule) {
         val result = callback?.result()

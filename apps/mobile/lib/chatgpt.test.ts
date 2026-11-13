@@ -7,6 +7,7 @@ import {
   OPENAI_RESOURCE,
 } from "./localFirst/chatgpt";
 import { translateSavedArticle } from "./localFirst/capture";
+import type { ChatGptAuthorizeOptions } from "./localFirst/chatgpt";
 
 const clientId = "oaiapp_testing",
   subject = "verified-subject";
@@ -85,16 +86,21 @@ function setup() {
       ]);
     throw new Error("Unexpected request");
   });
-  const authorize = vi.fn(async (params: Record<string, string>) => {
-    const redirectUri = "http://127.0.0.1:34567/auth/callback";
-    provider.mockImplementationOnce(async () =>
-      asJson(token({ id_token: jwt({ nonce: params.nonce }) })),
-    );
-    return {
-      redirectUri,
-      callback: `${redirectUri}?${new URLSearchParams({ state: params.state, code: "one-time-code", client_id: params.client_id === "dynamic_agent_client" ? clientId : params.client_id })}`,
-    };
-  });
+  const authorize = vi.fn(
+    async (
+      params: Record<string, string>,
+      _options?: ChatGptAuthorizeOptions,
+    ) => {
+      const redirectUri = "http://127.0.0.1:34567/auth/callback";
+      provider.mockImplementationOnce(async () =>
+        asJson(token({ id_token: jwt({ nonce: params.nonce }) })),
+      );
+      return {
+        redirectUri,
+        callback: `${redirectUri}?${new URLSearchParams({ state: params.state, code: "one-time-code", client_id: params.client_id === "dynamic_agent_client" ? clientId : params.client_id })}`,
+      };
+    },
+  );
   const verify = vi.fn(async () => true),
     checkpoint = vi.fn();
   const client = new ChatGptClient({
@@ -234,6 +240,50 @@ it("does not replace an explicit final message with earlier finalized text", asy
     await (await f.client.translator()).complete("instruction", "input"),
   ).toBe("최종 완성본");
 });
+it("reports approval, exchange and identity verification as separate phases", async () => {
+  const f = setup(),
+    phases: string[] = [];
+  const authorize = f.authorize.getMockImplementation()!;
+  f.authorize.mockImplementation(async (params, options) => {
+    options?.onWaiting();
+    return authorize(params, options);
+  });
+  f.client.subscribe(() => phases.push(f.client.connectionPhase()));
+  await f.client.connect();
+  expect(phases.filter((phase, i) => phase !== phases[i - 1])).toEqual([
+    "opening",
+    "approval",
+    "exchanging",
+    "validating",
+    "idle",
+  ]);
+});
+it("cancels approval without changing saved credentials and allows reconnecting", async () => {
+  const f = setup();
+  await f.client.connect();
+  const before = JSON.stringify(f.vault),
+    authorize = f.authorize.getMockImplementation()!;
+  f.authorize.mockImplementation(async (_params, options) => {
+    options!.onWaiting();
+    return new Promise((_, reject) =>
+      options!.signal.addEventListener("abort", () =>
+        reject(new ChatGptError("ChatGPT 연결을 취소했습니다.")),
+      ),
+    );
+  });
+  const pending = expect(f.client.connect(clientId)).rejects.toThrow("취소");
+  await vi.waitFor(() => expect(f.client.connectionPhase()).toBe("approval"));
+  f.client.cancelSignIn();
+  await pending;
+  expect(f.client.connectionPhase()).toBe("idle");
+  expect(f.client.connectionError()).toContain("취소");
+  expect(JSON.stringify(f.vault)).toBe(before);
+  f.authorize.mockImplementation(authorize);
+  await f.client.connect(clientId);
+  expect(f.client.connectionError()).toBe("");
+  expect((await f.client.accounts()).accounts[0].connected).toBe(true);
+});
+
 it.each([
   "partial",
   "mixed",

@@ -24,11 +24,13 @@ public final class ProtocolTest {
     try (LoopbackCallback callback = new LoopbackCallback(state, "mykeep://local/settings", 3000)) {
       String host = new URI(callback.redirectUri()).getAuthority();
       check(callback.redirectUri().startsWith("http://127.0.0.1:"));
+      check(callback.status().equals("waiting"));
       check(request(callback, "/auth/callback?code=secret-code&state=bad", host).startsWith("HTTP/1.1 400"));
       check(request(callback, "/callback?code=secret-code&state=" + state, host).startsWith("HTTP/1.1 400"));
       check(request(callback, "/auth/callback?code=secret-code&state=" + state, "evil.example").startsWith("HTTP/1.1 400"));
       check(request(callback, "/auth/callback?code=x&code=y&state=" + state, host).startsWith("HTTP/1.1 400"));
       check(callback.result() == null);
+      check(callback.status().equals("waiting"));
       String response = request(callback, "/auth/callback?code=secret-code&client_id=oaiapp_test&state=" + state, host);
       check(response.startsWith("HTTP/1.1 200"));
       check(!response.contains("\r\nLocation:"));
@@ -47,8 +49,11 @@ public final class ProtocolTest {
       check(script.startsWith("history.replaceState(null,'','/auth/callback');"));
       check(response.contains("Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length + "\r\n"));
       check(callback.result().contains("code=secret-code"));
+      check(callback.status().equals("received"));
+      check(!callback.status().contains("secret-code"));
       for (int i = 0; i < 100 && !callback.isClosed(); i++) Thread.sleep(5);
       check(callback.isClosed());
+      check(callback.status().equals("received"));
     }
     try (LoopbackCallback callback = new LoopbackCallback(state, "mykeep-dev://local/settings", 3000)) {
       String response = request(callback, "/auth/callback?error=access_denied&state=" + state, new URI(callback.redirectUri()).getAuthority());
@@ -58,10 +63,11 @@ public final class ProtocolTest {
       check(callback.result().contains("error=access_denied"));
     }
     LoopbackCallback cancelled = new LoopbackCallback(state, "mykeep://local/settings", 3000);
-    cancelled.close(); check(cancelled.isClosed()); check(cancelled.result() == null);
+    cancelled.close(); check(cancelled.isClosed()); check(cancelled.result() == null); check(cancelled.status().equals("closed"));
     LoopbackCallback expired = new LoopbackCallback(state, "mykeep://local/settings", 20);
     for (int i = 0; i < 100 && !expired.isClosed(); i++) Thread.sleep(5);
     check(expired.isClosed());
+    check(expired.status().equals("closed"));
     try { new LoopbackCallback(state, "https://evil.example", 3000); throw new AssertionError(); }
     catch (IllegalArgumentException expected) { }
 

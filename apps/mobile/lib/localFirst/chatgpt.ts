@@ -38,6 +38,16 @@ export interface ChatGptAccount {
   connected: boolean;
   planEnabled: boolean;
 }
+export type ChatGptSignInPhase =
+  | "idle"
+  | "opening"
+  | "approval"
+  | "exchanging"
+  | "validating";
+export interface ChatGptAuthorizeOptions {
+  signal: AbortSignal;
+  onWaiting: () => void;
+}
 export interface ChatGptDependencies {
   fetch: typeof fetch;
   read: () => Promise<string | null>;
@@ -48,6 +58,7 @@ export interface ChatGptDependencies {
   sha256: (value: string) => Promise<string>;
   authorize: (
     params: Record<string, string>,
+    options?: ChatGptAuthorizeOptions,
   ) => Promise<{ callback: string; redirectUri: string }>;
   verifySignature: (
     input: string,
@@ -216,6 +227,9 @@ export class ChatGptClient {
   private epoch = 0;
   private refreshJob?: Promise<Registration>;
   private connecting = false;
+  private signInPhase: ChatGptSignInPhase = "idle";
+  private signInFailure = "";
+  private signInAbort?: AbortController;
   private changing = false;
   private listeners = new Set<() => void>();
   subscribe(listener: () => void) {
@@ -223,6 +237,21 @@ export class ChatGptClient {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+  connectionPhase() {
+    return this.signInPhase;
+  }
+  connectionError() {
+    return this.signInFailure;
+  }
+  private setConnectionPhase(phase: ChatGptSignInPhase) {
+    if (this.signInPhase === phase) return;
+    this.signInPhase = phase;
+    this.listeners.forEach((listener) => listener());
+  }
+  cancelSignIn() {
+    if (this.signInPhase === "opening" || this.signInPhase === "approval")
+      this.signInAbort?.abort();
   }
   private jwks?: {
     keys: { kid: string; n: string; e: string }[];
@@ -419,8 +448,12 @@ export class ChatGptClient {
     if (this.connecting || this.changing || this.refreshJob)
       throw new ChatGptError("ChatGPT 연결 작업이 진행 중입니다.");
     this.connecting = true;
+    const signInAbort = new AbortController();
+    this.signInAbort = signInAbort;
     const epoch = ++this.epoch;
     try {
+      this.signInFailure = "";
+      this.setConnectionPhase("opening");
       const vault = await this.load();
       const previous = clientId
         ? vault.registrations.find((r) => r.clientId === clientId)
@@ -450,8 +483,15 @@ export class ChatGptClient {
           ...(consent ? { prompt: "consent" } : {}),
         };
         this.check(epoch);
-        const { callback, redirectUri } = await this.deps.authorize(params);
+        this.setConnectionPhase("opening");
+        const { callback, redirectUri } = await this.deps.authorize(params, {
+          signal: signInAbort.signal,
+          onWaiting: () => this.setConnectionPhase("approval"),
+        });
         this.check(epoch);
+        if (signInAbort.signal.aborted)
+          throw new ChatGptError("ChatGPT 연결을 취소했습니다.");
+        this.setConnectionPhase("exchanging");
         const parsed = new URL(callback),
           expected = new URL(redirectUri);
         const unique = (key: string) => {
@@ -504,6 +544,7 @@ export class ChatGptClient {
         }
         if (!tokens.id_token)
           throw new ChatGptError("ChatGPT 계정 인증 정보가 없습니다.");
+        this.setConnectionPhase("validating");
         const claims = await this.identity(tokens.id_token, issued.data, nonce);
         this.check(epoch);
         if (previous && claims.sub !== previous.subject)
@@ -543,8 +584,15 @@ export class ChatGptClient {
         );
         return;
       }
+    } catch (error) {
+      // Keep only safe UI text in this account's in-memory client, so a route
+      // remount during browser return cannot hide the sign-in failure.
+      this.signInFailure = chatGptMessage(error);
+      throw error;
     } finally {
       this.connecting = false;
+      this.signInAbort = undefined;
+      this.setConnectionPhase("idle");
     }
   }
   async select(clientId: string) {

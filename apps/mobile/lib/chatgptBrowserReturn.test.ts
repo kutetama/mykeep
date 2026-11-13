@@ -1,27 +1,50 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import type { ChatGptDependencies } from "./localFirst/chatgpt";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type {
+  ChatGptAuthorizeOptions,
+  ChatGptDependencies,
+} from "./localFirst/chatgpt";
 
-// Exercise the real Android/browser adapter with synthetic callback results.
+// Exercise the real Android adapter; browser launch never stands in for consent.
 const mock = vi.hoisted(() => ({
   account: "google-a",
   generation: 1,
   scheme: "mykeep",
   dependencies: undefined as ChatGptDependencies | undefined,
   start: vi.fn(),
+  status: vi.fn(),
   take: vi.fn(),
   cancel: vi.fn(),
   open: vi.fn(),
+  appState: undefined as ((state: string) => void) | undefined,
+  link: undefined as ((event: { url: string }) => void) | undefined,
+  removeAppState: vi.fn(),
+  removeLink: vi.fn(),
+}));
+vi.mock("react-native", () => ({
+  AppState: {
+    addEventListener: (_: string, listener: typeof mock.appState) => {
+      mock.appState = listener;
+      return { remove: mock.removeAppState };
+    },
+  },
+  Linking: {
+    addEventListener: (_: string, listener: typeof mock.link) => {
+      mock.link = listener;
+      return { remove: mock.removeLink };
+    },
+  },
 }));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: () => ({
     startCallback: mock.start,
+    callbackStatus: mock.status,
     takeCallback: mock.take,
     cancelCallback: mock.cancel,
   }),
 }));
 vi.mock("expo/fetch", () => ({ fetch: vi.fn() }));
 vi.mock("expo-crypto", () => ({}));
-vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mock.open }));
+vi.mock("expo-web-browser", () => ({ openBrowserAsync: mock.open }));
 vi.mock("expo-constants", () => ({
   default: {
     get expoConfig() {
@@ -51,78 +74,195 @@ import { getChatGptClient } from "./localFirst/chatgptNative";
 const redirectUri = "http://127.0.0.1:34567/auth/callback";
 const state = "a".repeat(64);
 const callback = redirectUri + "?state=" + state + "&code=synthetic-code";
-function authorize() {
+function authorize(options?: ChatGptAuthorizeOptions) {
   getChatGptClient();
-  return mock.dependencies!.authorize({
-    state,
-    client_id: "dynamic_agent_client",
-  });
+  return mock.dependencies!.authorize(
+    { state, client_id: "dynamic_agent_client" },
+    options,
+  );
+}
+async function respond() {
+  mock.status.mockReturnValue("received");
+  await vi.advanceTimersByTimeAsync(500);
+}
+function recentApps() {
+  mock.appState?.("background");
+  mock.appState?.("active");
 }
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.clearAllMocks();
   mock.generation++;
   mock.scheme = "mykeep";
   mock.start.mockReset().mockResolvedValue(redirectUri);
+  mock.status.mockReset().mockReturnValue("waiting");
   mock.take.mockReset().mockReturnValue(callback);
-  mock.open
-    .mockReset()
-    .mockResolvedValue({ type: "success", url: "mykeep://local/settings" });
+  mock.open.mockReset().mockResolvedValue({ type: "opened" });
+});
+afterEach(() => {
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
 });
 
-it.each(["success", "dismiss", "cancel"])(
-  "finishes a received callback after browser %s, including manual return through recent apps",
-  async (type) => {
-    mock.open.mockResolvedValue({ type });
-    await expect(authorize()).resolves.toEqual({ callback, redirectUri });
-    const [url, returnUri] = mock.open.mock.calls[0];
-    expect(returnUri).toBe("mykeep://local/settings");
-    expect(mock.start).toHaveBeenCalledWith(state, returnUri);
-    expect(new URL(url).searchParams.get("redirect_uri")).toBe(redirectUri);
-    expect(returnUri).not.toContain("synthetic-code");
-    expect(mock.take).toHaveBeenCalledOnce();
-    expect(mock.cancel).toHaveBeenCalledOnce();
-  },
-);
-it("uses the development app return link when launched from the development app", async () => {
-  mock.scheme = "mykeep-dev";
-  await authorize();
-  expect(mock.start).toHaveBeenCalledWith(state, "mykeep-dev://local/settings");
+it("finishes a native callback even if the browser never reports an app return", async () => {
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mock.take).not.toHaveBeenCalled();
+  expect(mock.open).toHaveBeenCalledOnce();
+  expect(
+    new URL(mock.open.mock.calls[0][0]).searchParams.get("redirect_uri"),
+  ).toBe(redirectUri);
+  expect(mock.start).toHaveBeenCalledWith(state, "mykeep://local/settings");
+  await respond();
+  await expect(pending).resolves.toEqual({ callback, redirectUri });
+  expect(mock.take).toHaveBeenCalledOnce();
+  expect(mock.cancel).toHaveBeenCalledOnce();
+  expect(mock.removeAppState).toHaveBeenCalledOnce();
+  expect(mock.removeLink).toHaveBeenCalledOnce();
 });
-it("does not treat a deep link as proof of authentication without the native callback", async () => {
+it("reports waiting without treating the browser launch as login success", async () => {
+  const controller = new AbortController(),
+    onWaiting = vi.fn();
+  const pending = authorize({ signal: controller.signal, onWaiting });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(onWaiting).toHaveBeenCalledOnce();
+  expect(mock.take).not.toHaveBeenCalled();
+  await respond();
+  await pending;
+});
+it("finishes through recent apps with an older native listener", async () => {
+  mock.status.mockReturnValue(undefined);
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  recentApps();
+  await vi.advanceTimersByTimeAsync(1200);
+  await expect(pending).resolves.toEqual({ callback, redirectUri });
+});
+it("accepts a callback arriving just after the foreground event", async () => {
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  recentApps();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(mock.take).not.toHaveBeenCalled();
+  await respond();
+  await expect(pending).resolves.toEqual({ callback, redirectUri });
+});
+it("reports missing approval separately after returning through recent apps", async () => {
   mock.take.mockReturnValue(null);
-  await expect(authorize()).rejects.toThrow("취소했거나 로그인 시간이");
+  const pending = expect(authorize()).rejects.toThrow("CG-A2");
+  await vi.advanceTimersByTimeAsync(0);
+  recentApps();
+  await vi.advanceTimersByTimeAsync(1200);
+  await pending;
   expect(mock.cancel).toHaveBeenCalledOnce();
 });
-it("discards the callback if the Google account session changed while the browser was open", async () => {
-  mock.open.mockImplementation(async () => {
-    mock.generation++;
-    return { type: "dismiss" };
-  });
-  await expect(authorize()).rejects.toThrow("Google 계정이 변경되어");
+it("does not trust a deep link as proof of authentication", async () => {
+  mock.take.mockReturnValue(null);
+  const pending = expect(authorize()).rejects.toThrow("CG-A2");
+  await vi.advanceTimersByTimeAsync(0);
+  mock.link?.({ url: "mykeep://local/settings?code=untrusted-code" });
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(mock.take).not.toHaveBeenCalled();
+  mock.link?.({ url: "mykeep://local/settings" });
+  await vi.advanceTimersByTimeAsync(1200);
+  await pending;
+});
+it("uses the development app's fixed return link", async () => {
+  mock.scheme = "mykeep-dev";
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mock.start).toHaveBeenCalledWith(state, "mykeep-dev://local/settings");
+  await respond();
+  await pending;
+});
+it("discards the callback if the Google account session changed", async () => {
+  const pending = expect(authorize()).rejects.toThrow("Google 계정이 변경되어");
+  await vi.advanceTimersByTimeAsync(0);
+  mock.generation++;
+  await respond();
+  await pending;
   expect(mock.take).not.toHaveBeenCalled();
   expect(mock.cancel).toHaveBeenCalledOnce();
 });
-it("cleans up after the browser fails and lets the next sign-in start", async () => {
-  mock.open.mockRejectedValueOnce(new Error("Browser failed"));
-  await expect(authorize()).rejects.toThrow("Browser failed");
-  mock.open.mockResolvedValueOnce({ type: "dismiss" });
-  await expect(authorize()).resolves.toEqual({ callback, redirectUri });
+it("cleans up a browser failure and lets the next sign-in start", async () => {
+  mock.open.mockRejectedValueOnce(new Error("private browser failure"));
+  await expect(authorize()).rejects.toThrow("CG-A1");
+  expect(mock.removeAppState).toHaveBeenCalledOnce();
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  await respond();
+  await expect(pending).resolves.toEqual({ callback, redirectUri });
   expect(mock.cancel).toHaveBeenCalledTimes(2);
 });
-it("allows only one pending browser login and does not cancel the active listener", async () => {
-  let finish!: (result: { type: string }) => void;
-  mock.open.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  const first = authorize();
-  await vi.waitFor(() => expect(mock.open).toHaveBeenCalledOnce());
+it("allows only one browser login without cancelling the active listener", async () => {
+  const pending = authorize();
+  await vi.advanceTimersByTimeAsync(0);
   await expect(authorize()).rejects.toThrow("다른 ChatGPT 로그인이 진행 중");
   expect(mock.start).toHaveBeenCalledOnce();
   expect(mock.cancel).not.toHaveBeenCalled();
-  finish({ type: "dismiss" });
-  await expect(first).resolves.toEqual({ callback, redirectUri });
+  await respond();
+  await pending;
+});
+it("ends a closed listener with a specific error", async () => {
+  const pending = expect(authorize()).rejects.toThrow("CG-A3");
+  await vi.advanceTimersByTimeAsync(0);
+  mock.status.mockReturnValue("closed");
+  await vi.advanceTimersByTimeAsync(500);
+  await pending;
+  expect(mock.take).not.toHaveBeenCalled();
+});
+it("bounds a browser that never completes or returns", async () => {
+  mock.open.mockImplementationOnce(
+    () =>
+      new Promise(() => {
+        // Simulate a browser that never sends a completion event.
+      }),
+  );
+  const pending = expect(authorize()).rejects.toThrow("CG-A4");
+  await vi.advanceTimersByTimeAsync(600_000);
+  await pending;
   expect(mock.cancel).toHaveBeenCalledOnce();
+  expect(mock.take).not.toHaveBeenCalled();
+});
+it("cancels a pending sign-in and removes listeners before retrying", async () => {
+  const controller = new AbortController();
+  const pending = expect(
+    authorize({ signal: controller.signal, onWaiting: vi.fn() }),
+  ).rejects.toThrow("CG-A5");
+  await vi.advanceTimersByTimeAsync(0);
+  controller.abort();
+  await pending;
+  expect(mock.removeAppState).toHaveBeenCalledOnce();
+  expect(mock.removeLink).toHaveBeenCalledOnce();
+  const retry = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  await respond();
+  await retry;
+});
+it("does not open the browser when cancelled before launch", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    authorize({ signal: controller.signal, onWaiting: vi.fn() }),
+  ).rejects.toThrow("CG-A5");
+  expect(mock.open).not.toHaveBeenCalled();
+});
+it("ignores a late browser failure after a callback and allows retry", async () => {
+  let reject!: (error: Error) => void;
+  mock.open.mockImplementationOnce(
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  const first = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  await respond();
+  await first;
+  reject(new Error("late browser error"));
+  const second = authorize();
+  await vi.advanceTimersByTimeAsync(0);
+  await respond();
+  await second;
+  expect(mock.cancel).toHaveBeenCalledTimes(2);
 });

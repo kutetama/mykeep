@@ -155,6 +155,8 @@ vi.mock("@/lib/localFirst/native", () => ({
 }));
 vi.mock("@/lib/localFirst/chatgptNative", () => ({
   getChatGptClient: () => ({
+    connectionPhase: () => "idle",
+    connectionError: () => "",
     accounts: async () => ({ accounts: [], active: undefined }),
     subscribe: () => () => undefined,
   }),

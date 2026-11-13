@@ -1,13 +1,14 @@
 import { requireOptionalNativeModule } from "expo";
 import { fetch } from "expo/fetch";
 import * as Crypto from "expo-crypto";
-import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
 import * as SecureStore from "../secureStorage";
 import { localAccount, localGeneration } from "./store";
 import { ChatGptClient, ChatGptError, OPENAI_ISSUER } from "./chatgpt";
+import { waitForChatGptCallback } from "./chatgptBrowserSession";
+import type { ChatGptCallbackListener } from "./chatgptBrowserSession";
 
-interface NativeChatGpt {
+interface NativeChatGpt extends ChatGptCallbackListener {
   startCallback(state: string, returnUri: string): Promise<string>;
   takeCallback(): string | null;
   cancelCallback(): void;
@@ -86,7 +87,7 @@ export function getChatGptClient() {
         .replace(/=+$/, ""),
     verifySignature: (input, signature, n, e) =>
       native().verifySignature(input, signature, n, e),
-    authorize: async (params) => {
+    authorize: async (params, options) => {
       if (browserBusy)
         throw new ChatGptError("다른 ChatGPT 로그인이 진행 중입니다.");
       const module = native();
@@ -98,13 +99,14 @@ export function getChatGptClient() {
         const redirectUri = await module.startCallback(params.state, returnUri);
         const url = `${OPENAI_ISSUER}/api/accounts/authorize?${new URLSearchParams({ ...params, redirect_uri: redirectUri })}`;
         // Credentials stay in the loopback listener, never in the app deep link.
-        await WebBrowser.openAuthSessionAsync(url, returnUri);
+        const callback = await waitForChatGptCallback(
+          module,
+          url,
+          returnUri,
+          checkpoint,
+          options,
+        );
         checkpoint();
-        const callback = module.takeCallback();
-        if (!callback)
-          throw new ChatGptError(
-            "ChatGPT 연결을 취소했거나 로그인 시간이 지났습니다.",
-          );
         return { callback, redirectUri };
       } finally {
         module.cancelCallback();

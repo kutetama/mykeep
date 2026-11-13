@@ -38,6 +38,7 @@ public final class LoopbackCallback implements AutoCloseable {
   }
   public String redirectUri() { return "http://127.0.0.1:" + listener.getLocalPort() + "/auth/callback"; }
   public String result() { return callback; }
+  public String status() { return callback != null ? "received" : listener.isClosed() ? "closed" : "waiting"; }
   public boolean isClosed() { return listener.isClosed(); }
   @Override public void close() { try { listener.close(); } catch (Exception ignored) {} }
 

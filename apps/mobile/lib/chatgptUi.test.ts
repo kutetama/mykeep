@@ -10,7 +10,7 @@ import {
   act,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ChatGptAccount } from "./localFirst/chatgpt";
+import type { ChatGptAccount, ChatGptSignInPhase } from "./localFirst/chatgpt";
 import { ChatGptError } from "./localFirst/chatgpt";
 
 const mock = vi.hoisted(() => ({
@@ -19,6 +19,9 @@ const mock = vi.hoisted(() => ({
   active: undefined as string | undefined,
   listener: undefined as (() => void) | undefined,
   provider: "custom" as string | undefined,
+  phase: "idle" as ChatGptSignInPhase,
+  connectionError: "",
+  cancelSignIn: vi.fn(),
   select: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
@@ -68,6 +71,9 @@ vi.mock("@/lib/localFirst/store", () => ({
 }));
 vi.mock("@/lib/localFirst/chatgptNative", () => ({
   getChatGptClient: () => ({
+    connectionPhase: () => mock.phase,
+    connectionError: () => mock.connectionError,
+    cancelSignIn: mock.cancelSignIn,
     accounts: async () => {
       if (mock.accountsError) throw mock.accountsError;
       return { accounts: mock.accounts, active: mock.active };
@@ -95,6 +101,8 @@ beforeEach(() => {
   mock.accountsError = undefined;
   mock.active = undefined;
   mock.provider = "custom";
+  mock.phase = "idle";
+  mock.connectionError = "";
   mock.connect.mockImplementation(async () => {
     mock.active = "oaiapp_test";
     mock.accounts = [
@@ -120,6 +128,73 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
+it.each([true, false])(
+  "reuses the selected registration from the main sign-in button: planEnabled=%s",
+  async (planEnabled) => {
+    mock.active = "oaiapp_saved";
+    mock.accounts = [
+      {
+        clientId: mock.active,
+        label: "saved account",
+        connected: planEnabled,
+        planEnabled,
+      },
+    ];
+    render(createElement(ChatGptSettings));
+    fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+    const button = screen.getByText("Continue with ChatGPT").closest("button")!;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(mock.connect).toHaveBeenCalledWith("oaiapp_saved", !planEnabled),
+    );
+    expect(mock.connect).toHaveBeenCalledOnce();
+    expect(mock.provider).toBe("custom");
+  },
+);
+it("creates a separate registration only through Add account when a saved account exists", async () => {
+  mock.active = "oaiapp_saved";
+  mock.accounts = [
+    {
+      clientId: mock.active,
+      label: "saved account",
+      connected: true,
+      planEnabled: true,
+    },
+  ];
+  render(createElement(ChatGptSettings));
+  fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  const button = (await screen.findByText("다른 ChatGPT 계정 추가")).closest(
+    "button",
+  )!;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() => expect(mock.connect).toHaveBeenCalledWith());
+  expect(mock.connect).toHaveBeenCalledOnce();
+});
+it("keeps a pending sign-in visible after reopening settings and offers cancellation", async () => {
+  mock.phase = "approval";
+  render(createElement(ChatGptSettings));
+  await screen.findByText(/아직 승인 결과가 앱에 도착하지/);
+  fireEvent.click(screen.getByText("로그인 취소"));
+  expect(mock.cancelSignIn).toHaveBeenCalledOnce();
+  expect(
+    screen.getByText("직접 설정한 API 사용").closest("button")?.disabled,
+  ).toBe(true);
+  mock.phase = "exchanging";
+  await act(async () => mock.listener?.());
+  expect(screen.getByText(/ChatGPT 승인 결과를 받았습니다/)).toBeTruthy();
+  expect(screen.queryByText("로그인 취소")).toBeNull();
+});
+it("retains a sign-in failure after settings remount even when the connection panel is closed", async () => {
+  mock.connectionError = "승인 결과가 앱에 도착하지 않았습니다. (CG-A2)";
+  const view = render(createElement(ChatGptSettings));
+  expect((await screen.findByRole("alert")).textContent).toContain("CG-A2");
+  view.unmount();
+  render(createElement(ChatGptSettings));
+  expect((await screen.findByRole("alert")).textContent).toContain("CG-A2");
+  expect(screen.queryByText("Continue with ChatGPT")).toBeNull();
+});
 it("shows the fixed model while keeping a disconnected account and unset AI inactive", async () => {
   mock.provider = undefined;
   mock.active = "oaiapp_test";
@@ -152,6 +227,11 @@ it("keeps the custom API after login and enables fixed Luna only when ChatGPT is
     screen.getByText("ChatGPT로 번역하기").closest("button")?.disabled,
   ).toBe(true);
   fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  await waitFor(() =>
+    expect(
+      screen.getByText("Continue with ChatGPT").closest("button")?.disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByText("Continue with ChatGPT"));
   await waitFor(() =>
     expect(
@@ -199,6 +279,11 @@ it("does not expose raw network error text or auto-switch AI after failure", asy
   mock.connect.mockRejectedValue(new Error("sensitive provider payload"));
   render(createElement(ChatGptSettings));
   fireEvent.click(screen.getByText("ChatGPT 연결 설정"));
+  await waitFor(() =>
+    expect(
+      screen.getByText("Continue with ChatGPT").closest("button")?.disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByText("Continue with ChatGPT"));
   await waitFor(() =>
     expect(screen.getByText(/인터넷 연결을 확인/)).toBeTruthy(),
