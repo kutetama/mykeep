@@ -1,0 +1,21 @@
+{
+  "device": "Android API35 emulator-5554",
+  "previousVersion": "0.5.29",
+  "version": "0.5.30",
+  "source": "synthetic offline account and callback",
+  "productionUpgradeAndSavedBodyVerified": true,
+  "manualReturnLink": true,
+  "recentAppsResume": true,
+  "nativeCallbackResultConsumed": true,
+  "automaticPageNavigationDisabledInTestBrowser": true,
+  "allTests": 815,
+  "productionSha256": "035d93d0213085f6fba4a9a1e5110670008339cceeb64217a6301054926cf7ed",
+  "testedQaSha256": "46f0d2ea499f13b57ae855bed93879aa7ee6c917cd1723859d0d079b267f2649",
+  "exactQaBundle": true,
+  "productionFilesMatch": 1222,
+  "qaDomExportUsesFixtureAssets": true,
+  "limitations": [
+    "No real ChatGPT sign-in or token exchange",
+    "No physical phone installation"
+  ]
+}
