@@ -20,6 +20,8 @@ import * as xTitle from "./localFirst/xTitle";
 import * as presentation from "./localFirst/presentation";
 import * as libraryView from "./localFirst/libraryView";
 import * as labels from "./localFirst/labels";
+import * as capturePreferences from "./localFirst/capturePreferences";
+import * as libraryTools from "./localFirst/libraryTools";
 
 const require = createRequire(resolve("package.json"));
 const presetRequire = createRequire(require.resolve("babel-preset-expo"));
@@ -101,6 +103,7 @@ beforeEach(() => {
     "./savedContent": savedContent,
     "./imageRemoval": imageRemoval,
     "./xTitle": xTitle,
+    "./capturePreferences": capturePreferences,
   }) as typeof store;
   Library = (
     evaluate(compiledLibrary, {
@@ -182,6 +185,8 @@ beforeEach(() => {
         }),
       },
       "@/lib/localFirst/libraryView": libraryView,
+      "@/lib/localFirst/libraryTools": libraryTools,
+      "@/lib/localFirst/xTitle": xTitle,
       "@/lib/localFirst/libraryPosition": {
         // A mount-scoped position session exposes whether AccountLibrary was
         // actually replaced, rather than only receiving the new record array.

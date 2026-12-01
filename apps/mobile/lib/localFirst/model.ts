@@ -3,6 +3,10 @@ import { imageLibrarySchema } from "./images";
 import { translatedRecordTitle } from "./xTitle";
 import { translationFailureReasons } from "./translationValidation";
 
+export const MAX_EXCERPTS = 100;
+export const MAX_EXCERPT_LENGTH = 3000;
+export const MAX_EXCERPT_NOTE = 1000;
+
 export const localRecordSchema = z.object({
   schema: z.literal(1),
   id: z.string().min(1).max(200),
@@ -72,6 +76,19 @@ export const localRecordSchema = z.object({
     .optional(),
   summary: z.string().max(200000).default(""),
   note: z.string().max(100000),
+  excerpts: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        text: z.string().min(1).max(MAX_EXCERPT_LENGTH),
+        note: z.string().max(MAX_EXCERPT_NOTE),
+        version: z.enum(["original", "translation"]),
+        source: z.string().url().max(8192).nullable(),
+        createdAt: z.number().finite(),
+      }),
+    )
+    .max(MAX_EXCERPTS)
+    .optional(),
   tags: z.array(z.string().max(200)).max(100),
   state: z.enum(["pending", "ready", "error"]),
   error: z.string().max(500).optional(),
@@ -168,6 +185,9 @@ export function searchLocal(records: LocalRecord[], query: string) {
           r.translation?.body.replace(/data:image\/[^)\s]+/g, "") ?? "",
           r.summary,
           r.note,
+          r.excerpts
+            ?.map((excerpt) => `${excerpt.text} ${excerpt.note}`)
+            .join("\n") ?? "",
           r.tags.join(" "),
           r.url ?? "",
         ]

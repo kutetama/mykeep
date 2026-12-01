@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/lib/localFirst/savedContent";
 import { libraryPreview } from "@/lib/localFirst/libraryView";
 import { translatedRecordTitle } from "@/lib/localFirst/xTitle";
+import { estimatedReadingMinutes } from "@/lib/localFirst/libraryTools";
 
 export function openLocalArticle(item: LocalRecord, mode = "reader") {
   const openReader = () =>
@@ -68,6 +70,7 @@ export function LibraryRow({
 }) {
   const { settings } = useAppSettings();
   const title = translatedRecordTitle(item);
+  const minutes = useMemo(() => estimatedReadingMinutes(item), [item]);
   const context = libraryPreview(item, query, settings.showNotes);
   const excerpt = context.excerpt;
   if (compact) {
@@ -131,6 +134,11 @@ export function LibraryRow({
               {item.state !== "ready" ? ` · ${savedContentStatus(item)}` : ""}
               {conflicts ? " · 다른 수정본" : ""}
             </Text>
+            {!!minutes && (
+              <Text className="text-xs text-muted-foreground">
+                약 {minutes}분
+              </Text>
+            )}
           </View>
         </Pressable>
         <Pressable
@@ -195,6 +203,7 @@ export function LibraryRow({
           numberOfLines={1}
         >
           {sourceLabel(item)}
+          {minutes ? ` · 약 ${minutes}분` : ""}
         </Text>
         {showDate && (
           <Text className="text-xs text-muted-foreground">
@@ -214,6 +223,7 @@ export function LibraryRow({
       >
         {savedContentStatus(item)}
         {item.archived ? " · 읽은 글" : ""}
+        {item.excerpts?.length ? ` · 발췌 ${item.excerpts.length}개` : ""}
         {item.state === "error" ? " · 열어서 재시도" : ""}
       </Text>
       {conflicts && (

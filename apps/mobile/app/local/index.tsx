@@ -47,6 +47,11 @@ import {
 } from "@/lib/localFirst/libraryView";
 import type { LibrarySpace } from "@/lib/localFirst/libraryView";
 import { useLibraryPosition } from "@/lib/localFirst/libraryPosition";
+import {
+  readRecentReading,
+  RECENT_READING,
+} from "@/lib/localFirst/libraryTools";
+import { translatedRecordTitle } from "@/lib/localFirst/xTitle";
 
 export default function DeviceLibrary() {
   "use no memo";
@@ -132,6 +137,20 @@ function AccountLibrary({
   }
   const progress = useLocalJobStatus();
   const driveError = useLocalSetting("driveSyncError");
+  const recent = readRecentReading(useLocalSetting(RECENT_READING));
+  const continueReading = recent
+    ? records.find(
+        (record) =>
+          record.id === recent.id &&
+          !record.deleted &&
+          !record.archived &&
+          record.state === "ready" &&
+          !!record.body.trim(),
+      )
+    : undefined;
+  const captureFailures = records.filter(
+    (record) => !record.deleted && !!record.url && record.state === "error",
+  ).length;
   const articles = useMemo(
     () =>
       searchLocal(records, deferred)
@@ -307,6 +326,59 @@ function AccountLibrary({
         scrollEventThrottle={32}
         ListHeaderComponent={
           <View className="pb-1">
+            {!deferred.trim() && label === ALL_LABELS && !favouritesOnly && (
+              <>
+                {continueReading &&
+                  recent &&
+                  filter !== "link" &&
+                  readState !== "read" && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`이어서 읽기 · ${translatedRecordTitle(continueReading)}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/local/[id]",
+                          params: {
+                            id: continueReading.id,
+                            revision: continueReading.revision,
+                            resume:
+                              recent.version === "original" ||
+                              continueReading.translation
+                                ? recent.version
+                                : "original",
+                          },
+                        })
+                      }
+                      className="min-h-14 justify-center gap-1 border-b border-border py-2"
+                    >
+                      <Text className="text-xs text-muted-foreground">
+                        이어서 읽기
+                      </Text>
+                      <Text className="font-medium" numberOfLines={2}>
+                        {recent.version === "original"
+                          ? continueReading.title
+                          : translatedRecordTitle(continueReading)}
+                      </Text>
+                    </Pressable>
+                  )}
+                {captureFailures > 0 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    className="min-h-12 justify-center border-b border-border"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/local/search",
+                        params: { attention: "capture" },
+                      })
+                    }
+                  >
+                    <Text className="text-sm text-destructive">
+                      본문 수집 실패 {captureFailures}건 보기
+                    </Text>
+                  </Pressable>
+                )}
+              </>
+            )}
             <View className="min-h-12 flex-row items-center justify-between gap-2 border-b border-border">
               <View className="min-w-0 flex-1 flex-row items-center gap-1">
                 {label !== ALL_LABELS ? (

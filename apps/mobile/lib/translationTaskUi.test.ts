@@ -65,7 +65,7 @@ it("keeps the active article reachable from other screens and shows queued count
   );
   expect(mock.push).toHaveBeenCalledWith({
     pathname: "/local/[id]",
-    params: { id: "one", translated: "1" },
+    params: { id: "one" },
   });
   expect(screen.queryByLabelText("번역 안내 닫기")).toBeNull();
 });
@@ -75,7 +75,7 @@ it("opens a completed translation and only dismisses its notice", () => {
   fireEvent.click(screen.getByRole("button", { name: /번역 완료.*글 열기/ }));
   expect(mock.push).toHaveBeenCalledWith({
     pathname: "/local/[id]",
-    params: { id: "one", translated: "1" },
+    params: { id: "one" },
   });
   fireEvent.click(screen.getByLabelText("번역 안내 닫기"));
   expect(mock.dismiss).toHaveBeenCalledWith("one");

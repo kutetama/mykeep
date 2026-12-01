@@ -12,6 +12,9 @@ import {
 } from "@testing-library/react";
 import type { LocalRecord } from "./localFirst/model";
 import type { TranslationTask } from "./localFirst/translationTasks";
+vi.mock("expo-crypto", () => ({
+  randomUUID: () => "4fdca321-63c0-4a34-8aeb-d52051e32e12",
+}));
 vi.mock("@/lib/useColorScheme", () => ({
   useColorScheme: () => ({
     colors: { primary: "#266960", foreground: "#252c2a" },
@@ -265,6 +268,7 @@ vi.mock("@/lib/localFirst/store", () => ({
     key.startsWith("reading:") ? mock.position : mock.draft.get(key),
   setLocalSetting: (key: string, value: string) => {
     if (key.startsWith("reading:")) mock.savePosition(key, value);
+    if (key === "library:recent-reading") mock.draft.set(key, value);
     if (key.startsWith("draft:")) {
       if (mock.failDraft) throw new Error("disk full");
       mock.draft.set(key, value);
@@ -414,13 +418,13 @@ it("hides only duplicate display titles in both versions while keeping saved bod
   const mountedBody = screen.getByTestId("body");
   const initialOffset = mock.scroll.contentOffset;
   expect(screen.getByTestId("body").textContent).toBe(
-    "\nOriginal prose\n\n```ts\nconst n = 1;\n```",
+    "\n번역 본문\n\n```ts\nconst n = 1;\n```",
   );
-  fireEvent.click(screen.getByText("한국어 번역"));
+  fireEvent.click(screen.getByText("원문"));
   expect(screen.getByTestId("body")).toBe(mountedBody);
   expect(mock.scroll.contentOffset).toBe(initialOffset);
   expect(screen.getByTestId("body").textContent).toBe(
-    "\n번역 본문\n\n```ts\nconst n = 1;\n```",
+    "\nOriginal prose\n\n```ts\nconst n = 1;\n```",
   );
   fireEvent.click(screen.getByLabelText("더보기"));
   fireEvent.click(screen.getByLabelText("Markdown 텍스트 복사"));
@@ -430,7 +434,7 @@ it("hides only duplicate display titles in both versions while keeping saved bod
   expect(mock.record).toEqual(saved);
   expect(mock.edit).not.toHaveBeenCalled();
 });
-it("switches a saved X title with the body language without changing the source or rerunning translation", () => {
+it("opens a saved X translation first, including after reopening from the original", () => {
   mock.record = {
     ...mock.record,
     url: "https://x.com/example/status/123",
@@ -444,13 +448,16 @@ it("switches a saved X title with the body language without changing the source 
     },
   };
   const before = structuredClone(mock.record);
-  render(createElement(Reader));
-  expect(screen.getByRole("heading", { name: "Hello there." })).toBeTruthy();
-  fireEvent.click(screen.getByText("한국어 번역"));
+  const view = render(createElement(Reader));
   expect(screen.getByRole("heading", { name: "안녕하세요." })).toBeTruthy();
+  expect(screen.getByTestId("body").textContent).toContain("내용을 더 봅니다.");
   expect(screen.getByTestId("body").textContent).not.toContain("# X 글");
   fireEvent.click(screen.getByText("원문"));
   expect(screen.getByRole("heading", { name: "Hello there." })).toBeTruthy();
+  expect(screen.getByTestId("body").textContent).toBe(mock.record.body);
+  view.unmount();
+  render(createElement(Reader));
+  expect(screen.getByRole("heading", { name: "안녕하세요." })).toBeTruthy();
   expect(mock.record).toEqual(before);
   expect(mock.translate).not.toHaveBeenCalled();
   expect(mock.edit).not.toHaveBeenCalled();
@@ -509,7 +516,6 @@ it("keeps saved translation review warnings and their original comparison reacha
   };
   render(createElement(Reader));
   fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
-  fireEvent.click(screen.getByText("한국어 번역"));
   expect(screen.getByText("숫자·날짜 1부분 확인 필요")).toBeTruthy();
   fireEvent.click(screen.getByText("원문과 비교"));
   expect(screen.getByText("15 resources")).toBeTruthy();
@@ -540,7 +546,6 @@ it("keeps partial completion visible in focus reading and preserves the original
   };
   render(createElement(Reader));
   fireEvent.click(screen.getByLabelText("집중 읽기 켜기"));
-  fireEvent.click(screen.getByText("한국어 번역"));
   expect(screen.getByText("1부분은 원문으로 남겼습니다")).toBeTruthy();
   expect(screen.getByTestId("body").textContent).toBe(
     mock.record.translation.body,
@@ -573,7 +578,6 @@ it("offers AI selection with no translation request when unselected, while keepi
     translatedAt: 1,
   };
   view.rerender(createElement(Reader));
-  fireEvent.click(screen.getByText("한국어 번역"));
   expect(screen.getByTestId("body").textContent).toBe("기존 번역문");
   expect(mock.translate).not.toHaveBeenCalled();
 });
@@ -590,11 +594,46 @@ it("coalesces frame-rate scroll input into one idle save and keeps the initial o
   });
   expect(mock.savePosition).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1000));
-  expect(mock.savePosition).toHaveBeenCalledTimes(1);
-  expect(mock.savePosition).toHaveBeenLastCalledWith("reading:clip", "1200");
+  expect(mock.savePosition).toHaveBeenCalledExactlyOnceWith(
+    "reading:clip",
+    "1200",
+  );
+  expect(JSON.parse(mock.draft.get("library:recent-reading")!)).toEqual({
+    id: "clip",
+    version: "original",
+  });
   fireEvent.click(screen.getByLabelText("더보기"));
   expect(mock.scroll.contentOffset).toBe(initial);
   expect(mock.scroll.contentOffset.y).toBe(40);
+});
+it("saves the excerpt text and note with the displayed translation's source", () => {
+  mock.record.translation = {
+    title: "번역",
+    body: "첫 문장. 기억할 두 번째 문장.",
+    model: "test",
+    translatedAt: 1,
+  };
+  render(createElement(Reader));
+  const markdown = mock.markdown.mock.calls.at(-1)?.[0];
+  act(() => markdown.onExcerpt("첫 문장. 기억할 두 번째 문장."));
+  fireEvent.change(screen.getByLabelText("발췌할 문장"), {
+    target: { value: "기억할 두 번째 문장." },
+  });
+  fireEvent.change(screen.getByLabelText("발췌 메모 (선택)"), {
+    target: { value: "핵심" },
+  });
+  fireEvent.click(screen.getByText("발췌 저장"));
+  expect(mock.edit).toHaveBeenCalledWith(mock.record, {
+    excerpts: [
+      expect.objectContaining({
+        text: "기억할 두 번째 문장.",
+        note: "핵심",
+        version: "translation",
+        source: mock.record.url,
+      }),
+    ],
+  });
+  expect(mock.translate).not.toHaveBeenCalled();
 });
 it("does not overwrite a restored position from layout events before a user gesture", () => {
   vi.useFakeTimers();
@@ -654,8 +693,6 @@ it("uses the saved source URL for both original and translated body links and sh
     translatedAt: 1,
   };
   render(createElement(Reader));
-  expect(mock.markdown.mock.calls.at(-1)?.[0].sourceUrl).toBe(mock.record.url);
-  fireEvent.click(screen.getByText("한국어 번역"));
   const props = mock.markdown.mock.calls.at(-1)?.[0];
   expect(props).toMatchObject({
     sourceUrl: mock.record.url,
@@ -667,23 +704,30 @@ it("uses the saved source URL for both original and translated body links and sh
     "본문 링크",
     "본문 링크를 열지 못했습니다.",
   );
+  fireEvent.click(screen.getByText("원문"));
+  expect(mock.markdown.mock.calls.at(-1)?.[0]).toMatchObject({
+    sourceUrl: mock.record.url,
+    children: mock.record.body,
+  });
 });
-it("opens the saved original and only translates when requested, then switches between saved versions", async () => {
-  mock.translate.mockImplementation(async () => {
-    mock.record.translation = {
+it("opens the saved original and only translates when requested, then switches between saved versions", () => {
+  mock.translate.mockResolvedValue(undefined);
+  const view = render(createElement(Reader));
+  expect(screen.getByTestId("body").textContent).toBe("Original saved prose");
+  expect(mock.translate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("한국어로 번역"));
+  mock.record = {
+    ...mock.record,
+    translation: {
       title: "번역 제목",
       body: "번역된 본문",
       model: "test",
       translatedAt: 1,
-    };
-  });
-  render(createElement(Reader));
-  expect(screen.getByTestId("body").textContent).toBe("Original saved prose");
-  expect(mock.translate).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("한국어로 번역"));
-  await waitFor(() =>
-    expect(screen.getByTestId("body").textContent).toBe("번역된 본문"),
-  );
+    },
+  };
+  // The store delivers a new record when the background job saves its result.
+  view.rerender(createElement(Reader));
+  expect(screen.getByTestId("body").textContent).toBe("번역된 본문");
   fireEvent.click(screen.getByText("원문"));
   expect(screen.getByTestId("body").textContent).toBe("Original saved prose");
   fireEvent.click(screen.getByText("한국어 번역"));

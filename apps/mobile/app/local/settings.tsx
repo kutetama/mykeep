@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Text } from "@/components/ui/Text";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -460,6 +460,21 @@ export default function LocalSettings() {
               {records.filter((r) => !r.deleted && r.state === "error").length}
               개 다시 시도 필요
             </Text>
+            {records.some(
+              (r) => !r.deleted && !!r.url && r.state === "error",
+            ) && (
+              <Button
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: "/local/search",
+                    params: { attention: "capture" },
+                  })
+                }
+              >
+                <Text>본문 수집에 실패한 글 보기</Text>
+              </Button>
+            )}
             <Text>
               링크와 메모는 폰에 저장됩니다. 본문을 함께 저장하면 원문과 코드
               블록도 인터넷 없이 읽을 수 있습니다. 새 이미지는 가져오지 않으며,

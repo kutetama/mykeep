@@ -83,6 +83,20 @@ function stem(record: LocalRecord) {
 }
 
 function markdown(record: LocalRecord, body: (value: string) => string) {
+  const excerpts = record.excerpts?.map((excerpt) => {
+    const quoted = excerpt.text
+      .split(/\r?\n/)
+      .map((line) => `> ${line.replace(/[\\`*_[\]<>#!|~]/g, "\\$&")}`)
+      .join("\n");
+    return [
+      excerpt.version === "translation" ? "**번역문 발췌**" : "**원문 발췌**",
+      quoted,
+      excerpt.note ? `내 메모: ${excerpt.note}` : "",
+      excerpt.source ? `출처: ${excerpt.source}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  });
   const metadata = {
     id: record.id,
     title: record.title,
@@ -117,6 +131,7 @@ function markdown(record: LocalRecord, body: (value: string) => string) {
           ]
         : []),
       ...(record.note ? [`## 내 메모\n\n${record.note}`] : []),
+      ...(excerpts?.length ? [`## 발췌\n\n${excerpts.join("\n\n")}`] : []),
       ...(record.state !== "ready"
         ? [
             "> 본문 수집이 완료되지 않았습니다. 현재 폰에 보관된 내용만 내보냈습니다.",

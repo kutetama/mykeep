@@ -18,6 +18,7 @@ import {
   Type,
 } from "lucide-react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { randomUUID } from "expo-crypto";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { GroupMarkdown } from "@/components/groups/GroupUI";
@@ -38,6 +39,7 @@ import {
 import { useLocalReaderPosition } from "@/lib/localFirst/readerPosition";
 import { readerDisplayBody } from "@/lib/localFirst/readerBody";
 import type { LocalRecord, RecordFields } from "@/lib/localFirst/model";
+import { MAX_EXCERPTS } from "@/lib/localFirst/model";
 import {
   translateLocalRecord,
   useLocalJobStatus,
@@ -85,14 +87,16 @@ import {
   savedContentStatus,
   SAVED_CONTENT_LABELS,
 } from "@/lib/localFirst/savedContent";
-import { RecordLabels } from "@/components/local/Labels";
+import { LocalSheet, RecordLabels } from "@/components/local/Labels";
+import { ExcerptEditor } from "@/components/local/ExcerptEditor";
+import type { ReaderVersion } from "@/lib/localFirst/libraryTools";
 import { translatedRecordTitle } from "@/lib/localFirst/xTitle";
 function Reader({
   record,
-  openTranslation,
+  resumeOriginal,
 }: {
   record: LocalRecord;
-  openTranslation: boolean;
+  resumeOriginal: boolean;
 }) {
   const { settings } = useAppSettings();
   const reducedMotion = useReducedMotion();
@@ -100,16 +104,29 @@ function Reader({
   const insets = useSafeAreaInsets();
   const provider = translationProvider(useLocalSetting("aiProvider"));
   const task = useTranslationTasks().find((item) => item.id === record.id);
-  const [chosenTranslation, setTranslated] = useState<boolean>();
-  const translated = chosenTranslation ?? openTranslation;
+  const [showOriginal, setShowOriginal] = useState(resumeOriginal);
+  const visibleTranslation = showOriginal ? undefined : record.translation;
+  const displayVersion: ReaderVersion = visibleTranslation
+    ? "translation"
+    : "original";
+  const [excerptDraft, setExcerptDraft] = useState<{
+    text: string;
+    version: ReaderVersion;
+    source: string | null;
+  }>();
+  const [showExcerpts, setShowExcerpts] = useState(false);
+  const openExcerpt = useCallback(
+    (text: string) => {
+      setExcerptDraft({ text, version: displayVersion, source: record.url });
+    },
+    [displayVersion, record.url],
+  );
   const translating = task?.state === "running" || task?.state === "queued";
   const translationProgress = translating ? task.message : "";
-  const displayed =
-    translated && record.translation ? record.translation : record;
-  const displayedTitle =
-    translated && record.translation
-      ? translatedRecordTitle(record)
-      : record.title;
+  const displayed = visibleTranslation ?? record;
+  const displayedTitle = visibleTranslation
+    ? translatedRecordTitle(record)
+    : record.title;
   const withoutStoredHeading = readerDisplayBody(
     displayed.body,
     displayed.title,
@@ -178,7 +195,11 @@ function Reader({
       setExporting(false);
     }
   }
-  const position = useLocalReaderPosition(record.id);
+  const position = useLocalReaderPosition(
+    record.id,
+    displayVersion,
+    !!record.body.trim(),
+  );
   const onLinkError = useCallback((message: string) => {
     setError(message);
     if (message) Alert.alert("본문 링크", message);
@@ -284,7 +305,7 @@ function Reader({
           onPress={() => setMore(true)}
         />
       </LocalHeader>
-      <ReadingTransition translated={!!(translated && record.translation)}>
+      <ReadingTransition translated={!!visibleTranslation}>
         <KeyboardAwareScrollView
           className="flex-1 bg-background"
           contentContainerStyle={{
@@ -391,14 +412,14 @@ function Reader({
               <View className="flex-row flex-wrap gap-2">
                 <LocalFilter
                   label="원문"
-                  selected={!(translated && record.translation)}
-                  onPress={() => setTranslated(false)}
+                  selected={!visibleTranslation}
+                  onPress={() => setShowOriginal(true)}
                 />
                 {record.translation ? (
                   <LocalFilter
                     label="한국어 번역"
-                    selected={translated}
-                    onPress={() => setTranslated(true)}
+                    selected={!!visibleTranslation}
+                    onPress={() => setShowOriginal(false)}
                   />
                 ) : provider === "none" ? (
                   <Button
@@ -419,7 +440,7 @@ function Reader({
                     accessibilityState={{ busy: translating }}
                     onPress={() => {
                       setError("");
-                      setTranslated(true);
+                      setShowOriginal(false);
                       router.setParams({ revision: undefined });
                       const generation = localGeneration();
                       void translateLocalRecord(record).catch(
@@ -445,8 +466,8 @@ function Reader({
                   </Button>
                 )}
               </View>
-              {translated && record.translation && (
-                <TranslationReview translation={record.translation} />
+              {visibleTranslation && (
+                <TranslationReview translation={visibleTranslation} />
               )}
               {!!translationProgress && (
                 <View className="gap-1">
@@ -467,6 +488,16 @@ function Reader({
           {!!error && error !== task?.message && (
             <Text className="text-destructive">{error}</Text>
           )}
+          {!!record.excerpts?.length && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="self-start"
+              onPress={() => setShowExcerpts(true)}
+            >
+              <Text>발췌 {record.excerpts.length}개 보기</Text>
+            </Button>
+          )}
           {!!record.body && (
             <GroupMarkdown
               images={record.images}
@@ -476,6 +507,7 @@ function Reader({
               lineHeight={lineHeight}
               fontFamily={fontFamily}
               strongFontFamily={strongFontFamily}
+              onExcerpt={openExcerpt}
             >
               {displayBody}
             </GroupMarkdown>
@@ -537,6 +569,92 @@ function Reader({
           }}
         />
       )}
+      {excerptDraft && (
+        <ExcerptEditor
+          text={excerptDraft.text}
+          onClose={() => setExcerptDraft(undefined)}
+          onSave={(text, note) => {
+            const excerpts = record.excerpts ?? [];
+            if (excerpts.length >= MAX_EXCERPTS)
+              throw new Error(
+                `이 글에서 발췌는 ${MAX_EXCERPTS}개까지 저장할 수 있습니다.`,
+              );
+            try {
+              editLocal(record, {
+                excerpts: [
+                  ...excerpts,
+                  {
+                    ...excerptDraft,
+                    id: randomUUID(),
+                    text,
+                    note,
+                    createdAt: Date.now(),
+                  },
+                ],
+              });
+              router.setParams({ revision: undefined });
+            } catch {
+              throw new Error(
+                "이 글의 수정본이 바뀌었습니다. 글을 다시 열고 발췌해 주세요.",
+              );
+            }
+            setExcerptDraft(undefined);
+            showSaveFeedback(record.id, "발췌를 이 기기에 저장했습니다.");
+          }}
+        />
+      )}
+      {showExcerpts && (
+        <LocalSheet title="저장한 발췌" onClose={() => setShowExcerpts(false)}>
+          {(record.excerpts ?? []).map((excerpt) => (
+            <View
+              key={excerpt.id}
+              className="gap-2 border-b border-border pb-3"
+            >
+              <Text className="text-xs text-muted-foreground">
+                {excerpt.version === "translation" ? "번역문" : "원문"} ·{" "}
+                {new Date(excerpt.createdAt).toLocaleDateString("ko-KR")}
+              </Text>
+              <Text selectable>{excerpt.text}</Text>
+              {!!excerpt.note && <Text selectable>{excerpt.note}</Text>}
+              {!!excerpt.source && (
+                <Text selectable className="text-xs text-muted-foreground">
+                  {excerpt.source}
+                </Text>
+              )}
+              <Button
+                size="sm"
+                variant="plain"
+                className="self-start"
+                onPress={() =>
+                  Alert.alert("이 발췌를 삭제할까요?", "", [
+                    { text: "취소", style: "cancel" },
+                    {
+                      text: "삭제",
+                      style: "destructive",
+                      onPress: () => {
+                        if (
+                          update({
+                            excerpts: record.excerpts?.filter(
+                              (item) => item.id !== excerpt.id,
+                            ),
+                          })
+                        ) {
+                          if (record.excerpts?.length === 1)
+                            setShowExcerpts(false);
+                        } else {
+                          setShowExcerpts(false);
+                        }
+                      },
+                    },
+                  ])
+                }
+              >
+                <Text>발췌 삭제</Text>
+              </Button>
+            </View>
+          ))}
+        </LocalSheet>
+      )}
       <Modal
         visible={more}
         transparent
@@ -581,6 +699,20 @@ function Reader({
                 </View>
                 <LocalIcon icon={ChevronRight} size={16} />
               </Pressable>
+            )}
+            {!!displayBody && (
+              <Button
+                variant="plain"
+                onPress={() => {
+                  setMore(false);
+                  Alert.alert(
+                    "발췌하기",
+                    "원문이나 번역문에서 문단을 길게 누르면 원하는 문장을 발췌할 수 있습니다.",
+                  );
+                }}
+              >
+                <Text>발췌하는 방법</Text>
+              </Button>
             )}
             <Pressable
               accessibilityRole="button"
@@ -663,10 +795,10 @@ export default function LocalArticle() {
   "use no memo";
   // This external account epoch must be read on every subscribed record render.
   // Compiler caching would keep the previous account's reader state alive.
-  const { id, revision, translated } = useLocalSearchParams<{
+  const { id, revision, resume } = useLocalSearchParams<{
     id: string;
     revision?: string;
-    translated?: string;
+    resume?: string;
   }>();
   const record = useLocalRecord(id, revision);
   if (!record)
@@ -683,9 +815,9 @@ export default function LocalArticle() {
     );
   return (
     <Reader
-      key={`${localGeneration()}:${record.id}`}
+      key={`${localGeneration()}:${record.id}:${resume ?? ""}`}
       record={record}
-      openTranslation={translated === "1"}
+      resumeOriginal={resume === "original"}
     />
   );
 }

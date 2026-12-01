@@ -35,6 +35,30 @@ function unpack(input = record) {
 }
 
 describe("offline Obsidian export", () => {
+  it("keeps translated excerpts and their context when the current body changes", () => {
+    const withExcerpt: LocalRecord = {
+      ...record,
+      excerpts: [
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          text: "기억할 문장\n두 번째 문장",
+          note: "다시 조사할 부분",
+          version: "translation",
+          source: "https://example.test/previous",
+          createdAt: record.createdAt,
+        },
+      ],
+    };
+    for (const markdown of [
+      obsidianText(withExcerpt),
+      unpack(withExcerpt).text,
+    ]) {
+      expect(markdown).toContain("**번역문 발췌**");
+      expect(markdown).toContain("> 기억할 문장\n> 두 번째 문장");
+      expect(markdown).toContain("다시 조사할 부분");
+      expect(markdown).toContain("https://example.test/previous");
+    }
+  });
   it("produces a portable Markdown note and exact local image bytes", () => {
     const { files, text, archive } = unpack();
     const path = Object.keys(files).find((p) => p.startsWith("attachments/"))!;

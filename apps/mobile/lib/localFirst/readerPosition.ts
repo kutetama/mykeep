@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { localGeneration, localSetting, setLocalSetting } from "./store";
+import { RECENT_READING } from "./libraryTools";
+import type { ReaderVersion } from "./libraryTools";
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 
-export function useLocalReaderPosition(id: string) {
+export function useLocalReaderPosition(
+  id: string,
+  version: ReaderVersion,
+  canResume: boolean,
+) {
   const generation = localGeneration();
+  const [initialVersion] = useState(version);
   const session = useMemo(() => {
-    const key = `reading:${id}`;
-    const stored = Number(localSetting(key) ?? 0);
+    const keyFor = (mode: ReaderVersion) =>
+      mode === "original" ? `reading:${id}` : `reading:${id}:translation`;
+    let mode = initialVersion;
+    const stored = Number(localSetting(keyFor(mode)) ?? 0);
     const initial = Number.isFinite(stored) ? Math.max(0, stored) : 0;
     let latest = initial;
     let saved = initial;
@@ -21,8 +30,13 @@ export function useLocalReaderPosition(id: string) {
       timer = undefined;
       if (generation !== localGeneration() || latest === saved) return;
       try {
-        setLocalSetting(key, String(latest));
+        setLocalSetting(keyFor(mode), String(latest));
         saved = latest;
+        if (canResume && latest > 40) {
+          const entry = JSON.stringify({ id, version: mode });
+          if (localSetting(RECENT_READING) !== entry)
+            setLocalSetting(RECENT_READING, entry);
+        }
       } catch {
         // Position writes must not interrupt reading. Retry at the next boundary.
       }
@@ -57,8 +71,14 @@ export function useLocalReaderPosition(id: string) {
       onScrollEndDrag: finish,
       onMomentumScrollEnd: finish,
       pause,
+      changeVersion(next: ReaderVersion) {
+        if (mode === next) return;
+        pause();
+        mode = next;
+      },
     };
-  }, [id, generation]);
+  }, [id, generation, initialVersion, canResume]);
+  useEffect(() => session.changeVersion(version), [session, version]);
   useFocusEffect(useCallback(() => session.pause, [session]));
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {

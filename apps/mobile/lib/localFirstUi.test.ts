@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { LocalRecord } from "./localFirst/model";
 const mock = vi.hoisted(() => ({
   replace: vi.fn(),
   create: vi.fn(),
@@ -22,6 +23,7 @@ const mock = vi.hoisted(() => ({
   queue: vi.fn(),
   session: null as { id: string } | null | undefined,
   feedback: vi.fn(),
+  records: [] as LocalRecord[],
 }));
 interface Props {
   children?: ReactNode;
@@ -119,6 +121,8 @@ vi.mock("@/lib/localFirst/store", () => ({
   localGeneration: () => mock.generation,
   localSetting: (key: string) => mock.settings.get(key),
   setLocalSetting: (key: string, value: string) => mock.setSetting(key, value),
+  useLocalRecords: () => mock.records,
+  useLocalSetting: (key: string) => mock.settings.get(key),
 }));
 vi.mock("@/lib/localFirst/native", () => ({
   processLocalQueue: async () => mock.queue(),
@@ -145,6 +149,7 @@ beforeEach(() => {
   mock.account = "account-a";
   mock.generation = 1;
   mock.settings.clear();
+  mock.records = [];
   mock.setSetting
     .mockReset()
     .mockImplementation((key: string, value: string) =>
@@ -260,7 +265,7 @@ it("does not create a second memo if draft cleanup fails after the first save", 
 
 it("does not reopen the reader after the user has already returned home during cleanup", async () => {
   mock.pending = "https://example.test/shared";
-  mock.create.mockReturnValue({ id: "saved-shared" });
+  mock.create.mockReturnValue({ id: "saved-shared", state: "pending" });
   let resolve!: () => void;
   mock.clear.mockReturnValue(
     new Promise<void>((done) => {
@@ -268,13 +273,8 @@ it("does not reopen the reader after the user has already returned home during c
     }),
   );
   const view = render(createElement(Capture));
-  await waitFor(() =>
-    expect(
-      (screen.getByLabelText("저장할 링크") as HTMLInputElement).value,
-    ).toBe(mock.pending),
-  );
-  fireEvent.click(screen.getByText("폰에 저장"));
-  expect(mock.clear).toHaveBeenCalledOnce();
+  fireEvent.click(await screen.findByText("본문도 저장"));
+  await waitFor(() => expect(mock.clear).toHaveBeenCalledOnce());
   view.unmount();
   resolve();
   await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
@@ -292,6 +292,7 @@ it("captures an Android shared URL inside the guarded layout and acknowledges af
   mock.pending = "https://example.com/article";
   mock.create.mockReturnValue({ id: "saved", state: "pending" });
   render(createElement(Capture));
+  fireEvent.click(await screen.findByText("라벨·메모 추가"));
   await waitFor(() =>
     expect(
       (screen.getByLabelText("저장할 링크") as HTMLInputElement).value,
@@ -326,16 +327,7 @@ it("lets a shared link be saved without starting body collection", async () => {
   mock.pending = "https://example.test/bookmark";
   mock.create.mockReturnValue({ id: "bookmark" });
   render(createElement(Capture));
-  await waitFor(() =>
-    expect(screen.getByRole("radio", { name: "링크만 저장" })).toBeTruthy(),
-  );
-  fireEvent.click(screen.getByRole("radio", { name: "링크만 저장" }));
-  expect(
-    screen
-      .getByRole("radio", { name: "링크만 저장" })
-      .getAttribute("aria-checked"),
-  ).toBe("true");
-  fireEvent.click(screen.getByText("폰에 저장"));
+  fireEvent.click(await screen.findByRole("button", { name: "링크만 저장" }));
   await waitFor(() =>
     expect(mock.create).toHaveBeenCalledWith(
       mock.pending,
@@ -346,7 +338,52 @@ it("lets a shared link be saved without starting body collection", async () => {
     ),
   );
   expect(mock.queue).not.toHaveBeenCalled();
+  await waitFor(() => expect(mock.clear).toHaveBeenCalledOnce());
+});
+it("previews an X alias duplicate and opens it without starting a new save", async () => {
+  mock.pending = "https://twitter.com/i/web/status/12345?s=20";
+  mock.records = [
+    {
+      id: "existing",
+      revision: "current",
+      title: "Already saved",
+      url: "https://x.com/example/status/12345",
+      body: "Saved",
+      deleted: false,
+    } as LocalRecord,
+  ];
+  render(createElement(Capture));
+  expect(await screen.findByText("이미 저장됨")).toBeTruthy();
+  fireEvent.click(screen.getByText("기존 글 열기"));
+  await waitFor(() =>
+    expect(mock.replace).toHaveBeenCalledWith({
+      pathname: "/local/[id]",
+      params: { id: "existing", revision: "current" },
+    }),
+  );
+  expect(mock.create).not.toHaveBeenCalled();
   expect(mock.clear).toHaveBeenCalledOnce();
+});
+it("applies a source preset to the quick save while honoring a different save choice", async () => {
+  mock.pending = "https://example.test/second";
+  mock.settings.set(
+    "capture:source-defaults",
+    JSON.stringify([
+      ["example.test", { captureMode: "link", labels: ["내 목록"] }],
+    ]),
+  );
+  mock.create.mockReturnValue({ id: "article", state: "pending" });
+  render(createElement(Capture));
+  expect(await screen.findByText(/example.test 기본값.*내 목록/)).toBeTruthy();
+  fireEvent.click(screen.getByText("본문도 저장"));
+  expect(mock.create).toHaveBeenCalledWith(
+    mock.pending,
+    "",
+    undefined,
+    "article",
+    ["내 목록"],
+  );
+  expect(mock.queue).toHaveBeenCalledOnce();
 });
 it("keeps note-only saves independent of link capture choices", async () => {
   mock.create.mockReturnValue({ id: "note" });
@@ -373,12 +410,7 @@ it("keeps the shared URL when local persistence fails", async () => {
     throw new Error("저장 공간 부족");
   });
   render(createElement(Capture));
-  await waitFor(() =>
-    expect(
-      (screen.getByLabelText("저장할 링크") as HTMLInputElement).value,
-    ).toBe(mock.pending),
-  );
-  fireEvent.click(screen.getByText("폰에 저장"));
+  fireEvent.click(await screen.findByText("본문도 저장"));
   await waitFor(() => expect(screen.getByText("저장 공간 부족")).toBeTruthy());
   expect(mock.clear).not.toHaveBeenCalled();
   expect(mock.replace).not.toHaveBeenCalled();

@@ -465,6 +465,33 @@ it("upgrades a duplicate bookmark to body capture and keeps personal properties"
     favourite: true,
   });
 });
+it("matches X share variants while preserving the stored link and avoiding unrelated merges", () => {
+  const post = createLocal(
+    "https://x.com/example/status/12345",
+    "기존",
+    undefined,
+    "link",
+  );
+  const same = createLocal(
+    "https://twitter.com/i/web/status/12345?s=20",
+    "새 메모",
+    undefined,
+    "link",
+  );
+  const other = createLocal(
+    "https://x.com/example/status/12346",
+    "",
+    undefined,
+    "link",
+  );
+  expect(same).toMatchObject({
+    id: post.id,
+    url: post.url,
+    note: "기존\n\n새 메모",
+  });
+  expect(other.id).not.toBe(post.id);
+  expect(localRecords()).toHaveLength(2);
+});
 it("never downgrades a saved article or removes its translation when re-saved as link-only", () => {
   const article = editLocal(createLocal("https://example.test/rich"), {
     state: "ready",

@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => ({
   generation: 1,
   sortOrder: "desc",
   localSettings: new Map<string, string>(),
+  attention: undefined as string | undefined,
 }));
 interface Props {
   children?: ReactNode;
@@ -66,7 +67,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("expo-router", () => ({
   router: { push: mock.push },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({ attention: mock.attention }),
 }));
 vi.mock("lucide-react-native", () => ({
   Layers: () => null,
@@ -123,7 +124,8 @@ vi.mock("@/components/local/LibraryRow", () => ({
 }));
 vi.mock("@/lib/localFirst/store", () => ({
   useLocalRecords: () => mock.records,
-  useLocalSetting: () => undefined,
+  useLocalSetting: (key: string) =>
+    mock.localSettings.get(`${mock.account}:${key}`),
   localAccount: () => mock.account,
   localGeneration: () => mock.generation,
   localSetting: (key: string) =>
@@ -170,12 +172,72 @@ const saved: LocalRecord = {
   favourite: false,
   archived: false,
 };
+it("opens the capture failure list from the library and only shows failed links", () => {
+  mock.records = [
+    saved,
+    {
+      ...saved,
+      id: "failed",
+      revision: "failed-r",
+      title: "실패한 X 글",
+      body: "",
+      state: "error",
+    },
+  ];
+  const library = render(createElement(Library));
+  fireEvent.click(screen.getByText("본문 수집 실패 1건 보기"));
+  expect(mock.push).toHaveBeenCalledWith({
+    pathname: "/local/search",
+    params: { attention: "capture" },
+  });
+  library.unmount();
+  mock.attention = "capture";
+  render(createElement(Search));
+  expect(
+    screen.getAllByTestId("saved-row").map((row) => row.textContent),
+  ).toEqual(["실패한 X 글"]);
+});
+it("stores and restores a combined view with a source, reading state and translation", () => {
+  mock.records = [
+    saved,
+    {
+      ...saved,
+      id: "x",
+      title: "번역된 X 글",
+      revision: "x-r",
+      url: "https://x.com/test/status/1",
+      translation: {
+        title: "번역",
+        body: "번역 본문",
+        model: "test",
+        translatedAt: 1,
+      },
+    },
+  ];
+  const first = render(createElement(Search));
+  for (const label of ["X", "안 읽음", "번역 있음"])
+    fireEvent.click(screen.getByText(label));
+  fireEvent.click(screen.getByText("저장한 보기"));
+  fireEvent.change(screen.getByLabelText("보기 이름"), {
+    target: { value: "나중에 읽을 X 번역" },
+  });
+  fireEvent.click(screen.getByText("현재 조건 저장"));
+  first.unmount();
+  render(createElement(Search));
+  expect(screen.getAllByTestId("saved-row")).toHaveLength(2);
+  fireEvent.click(screen.getByText("저장한 보기"));
+  fireEvent.click(screen.getByText("나중에 읽을 X 번역"));
+  expect(
+    screen.getAllByTestId("saved-row").map((row) => row.textContent),
+  ).toEqual(["번역된 X 글"]);
+});
 beforeEach(() => {
   mock.push.mockClear();
   mock.localSettings.clear();
   mock.account = "account-a";
   mock.generation = 1;
   mock.sortOrder = "desc";
+  mock.attention = undefined;
   mock.records = [
     saved,
     {

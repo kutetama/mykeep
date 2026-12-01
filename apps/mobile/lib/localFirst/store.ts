@@ -12,6 +12,7 @@ import type { CaptureMode, LocalRecord, RecordFields } from "./model";
 import { hasSavedBody } from "./savedContent";
 import { imageRemovalPatch } from "./imageRemoval";
 import { xTitlePatch } from "./xTitle";
+import { findSavedCapture } from "./capturePreferences";
 
 // Authoritative device library. Never cleared by server logout/cache eviction.
 const legacyStorage = createMMKV({ id: "mykeep-device-library-v1" });
@@ -143,7 +144,7 @@ export function createLocal(
 ) {
   const labels = normalizeLocalTags(tags);
   if (url) {
-    const duplicate = localRecords().find((r) => !r.deleted && r.url === url);
+    const duplicate = findSavedCapture(localRecords(), url);
     if (duplicate) {
       const patch: Partial<RecordFields> = {};
       if (labels.length) {

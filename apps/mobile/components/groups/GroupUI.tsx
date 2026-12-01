@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Text as NativeText, View } from "react-native";
 import Markdown from "react-native-markdown-display";
+import type { ASTNode } from "react-native-markdown-display";
 import { SavedBodyImage } from "@/components/local/SavedBodyImage";
 import { imageSource } from "@/lib/localFirst/images";
 import type { ImageLibrary } from "@/lib/localFirst/images";
@@ -11,6 +12,13 @@ import { createBodyMarkdown, resolveBodyLink } from "@/lib/localFirst/links";
 import { readerTypography } from "@/lib/editorialTypography";
 
 const bodyMarkdown = createBodyMarkdown();
+function inlineText(node: ASTNode): string {
+  if (node.type === "image") return "";
+  if (node.type === "softbreak" || node.type === "hardbreak") return "\n";
+  return node.children.length
+    ? node.children.map(inlineText).join("")
+    : node.content;
+}
 export const roles = { admin: "관리자", editor: "편집자", viewer: "읽기 전용" };
 export function Action({
   title,
@@ -57,6 +65,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   images,
   sourceUrl,
   onLinkError,
+  onExcerpt,
 }: {
   children: string;
   fontSize?: number;
@@ -66,6 +75,7 @@ export const GroupMarkdown = memo(function GroupMarkdown({
   images?: ImageLibrary;
   sourceUrl?: string | null;
   onLinkError?: (message: string) => void;
+  onExcerpt?: (text: string) => void;
 }) {
   const { colors, darkColors } = useColorScheme();
   const typography = readerTypography(fontSize, lineHeight);
@@ -74,6 +84,30 @@ export const GroupMarkdown = memo(function GroupMarkdown({
       <Markdown
         markdownit={bodyMarkdown}
         rules={{
+          ...(onExcerpt && {
+            textgroup: (node: ASTNode, children, _parent, styles) => {
+              const openExcerpt = () => {
+                const value = inlineText(node).trim();
+                if (value) onExcerpt(value);
+              };
+              return (
+                <NativeText
+                  key={node.key}
+                  style={styles.textgroup}
+                  onLongPress={openExcerpt}
+                  accessibilityActions={[
+                    { name: "excerpt", label: "이 문단 발췌" },
+                  ]}
+                  onAccessibilityAction={(event) => {
+                    if (event.nativeEvent.actionName === "excerpt")
+                      openExcerpt();
+                  }}
+                >
+                  {children}
+                </NativeText>
+              );
+            },
+          }),
           image: (node) => (
             <SavedBodyImage
               key={node.key}

@@ -11,6 +11,7 @@ import * as deletion from "./localFirst/deletion";
 import * as savedContent from "./localFirst/savedContent";
 import * as imageRemoval from "./localFirst/imageRemoval";
 import * as xTitle from "./localFirst/xTitle";
+import * as capturePreferences from "./localFirst/capturePreferences";
 
 const require = createRequire(resolve("package.json"));
 const presetRequire = createRequire(require.resolve("babel-preset-expo"));
@@ -57,6 +58,7 @@ beforeEach(() => {
     "./savedContent": savedContent,
     "./imageRemoval": imageRemoval,
     "./xTitle": xTitle,
+    "./capturePreferences": capturePreferences,
   };
   const exports = {};
   new Function("require", "exports", compiled)((name: string) => {

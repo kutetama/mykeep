@@ -28,6 +28,13 @@ export function searchContext(record: LocalRecord, query: string) {
     ["제목에서 찾음", translatedRecordTitle(record)],
     ["원문 제목에서 찾음", record.title],
     ["내 메모에서 찾음", record.note],
+    ...(record.excerpts ?? []).map(
+      (excerpt) =>
+        [
+          "발췌에서 찾음",
+          [excerpt.text, excerpt.note].filter(Boolean).join(" · "),
+        ] as const,
+    ),
     ["태그에서 찾음", record.tags.join(" ")],
     ["출처에서 찾음", record.url ?? sourceLabel(record)],
     ["본문에서 찾음", record.body],
